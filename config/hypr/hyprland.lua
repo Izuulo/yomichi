@@ -263,6 +263,7 @@ hl.window_rule({ match = { title = "^(Open|Save|Select).*(File|Folder|As).*$" },
 hl.window_rule({ match = { class = "^(org.pulseaudio.pavucontrol|com.saivert.pwvucontrol|blueman-manager|nm-connection-editor)$" }, float = true, size = "(monitor_w*0.5) (monitor_h*0.6)", center = true })
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, float = true, pin = true, keep_aspect_ratio = true })
 hl.window_rule({ match = { class = "^(org.kde.plasma.emojier)$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^(kdesystemsettings|systemsettings)$" }, opacity = "0.94 0.94" })   -- kitty-like glass (Dolphin gets it from Kvantum KittyGlass instead)
 -- Scratch apps
 hl.window_rule({ match = { class = "^([Ss]potify)$" }, workspace = "special:music" })
 hl.window_rule({ match = { initial_title = "^(Spotify|Spotify Free)$" }, workspace = "special:music" })

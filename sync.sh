@@ -10,6 +10,10 @@ CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfet
 mkdir -p config
 for c in "${CONFIGS[@]}"; do [ -e ~/.config/$c ] && $R ~/.config/$c/ config/$c/; done
 cp ~/.config/starship.toml config/
+# KittyGlass look for Dolphin + System Settings (Kvantum theme is in config/Kvantum).
+# dolphinrc itself isn't synced (full of state): it needs [UiSettings] ColorScheme=KittyGlass and [KDE] widgetStyle=kvantum.
+mkdir -p config/kde
+cp ~/.local/share/color-schemes/KittyGlass.colors ~/.config/systemsettingsrc config/kde/
 
 # strip secrets from copied configs (fill them back in by hand on the new machine)
 if [ -f config/skwd-wall/config.json ]; then
