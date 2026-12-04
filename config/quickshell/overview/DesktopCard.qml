@@ -71,11 +71,13 @@ Item {
                     ScreencopyView {
                         id: cap
                         anchors.fill: parent
-                        captureSource: card.ov.open ? mini.modelData.wayland : null
+                        // kept between opens, so the strip shows the last picture instantly;
+                        // a fresh one is taken once the open animation has finished
+                        captureSource: mini.modelData.wayland
                         live: false
                         Connections {
-                            target: card.ov
-                            function onOpenSerialChanged() { if (card.ov.open) cap.captureFrame() }
+                            target: card.win
+                            function onSettledChanged() { if (card.win.settled) cap.captureFrame() }
                         }
                     }
                     // fallback while there's no frame yet

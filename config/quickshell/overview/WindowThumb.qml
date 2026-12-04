@@ -134,7 +134,13 @@ Item {
                 id: cap
                 anchors.fill: parent
                 captureSource: thumb.win.visible ? thumb.toplevel.wayland : null
-                live: thumb.win.ov.open
+                // one frame when opening, then a refresh every second (each capture is a CPU copy, see notes)
+                live: false
+            }
+            Timer {
+                interval: 1000; repeat: true
+                running: thumb.win.settled && thumb.win.ov.open && !thumb.dragging
+                onTriggered: cap.captureFrame()
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {

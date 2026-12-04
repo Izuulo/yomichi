@@ -26,6 +26,13 @@ PanelWindow {
         target: win.ov
         function onOpenChanged() { if (win.ov.open) goTimer.restart(); else { goTimer.stop(); win.go = false } }
     }
+    // true once the open animation is done: expensive capture work waits for it (captures go through the CPU)
+    property bool settled: false
+    Timer { id: settleTimer; interval: 340; onTriggered: win.settled = true }
+    Connections {
+        target: win.ov
+        function onOpenChanged() { if (win.ov.open) settleTimer.restart(); else { settleTimer.stop(); win.settled = false } }
+    }
     Behavior on p { NumberAnimation { duration: win.ov.open ? 240 : 190; easing.type: win.ov.open ? Easing.OutQuart : Easing.OutCubic } }
 
     visible: ov.open || p > 0.001
@@ -288,7 +295,7 @@ PanelWindow {
             ScreencopyView {
                 anchors.fill: parent
                 captureSource: ghost.on && ghost.src ? ghost.src.wayland : null
-                live: true
+                live: false
             }
         }
     }
