@@ -3,11 +3,17 @@
 -- Add any additional keymaps here
 
 -- Back to the dashboard: Space D, or :Dashboard
--- Snacks.dashboard() on its own opens a floating window over the file when a file is open. Giving it the
--- current window and a fresh scratch buffer makes it take over the window like the startup dashboard
--- (your files stay open as buffers).
+-- Like starting nvim fresh: closes the explorer and any splits, closes the open files (asks first about
+-- unsaved changes; cancelling stops it), then shows the dashboard full-window. Plain Snacks.dashboard()
+-- would only open it as a float on top of whatever is open.
 local function dashboard()
-  Snacks.dashboard.open({ win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_create_buf(false, true) })
+  for _, picker in ipairs(Snacks.picker.get()) do picker:close() end   -- explorer sidebar, open pickers
+  Snacks.bufdelete.all()
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[b].buflisted and vim.bo[b].modified then return end      -- you chose Cancel on unsaved changes
+  end
+  pcall(vim.cmd, "silent! only")
+  Snacks.dashboard.open({ win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() })
 end
 vim.keymap.set("n", "<leader>D", dashboard, { desc = "Dashboard" })
-vim.api.nvim_create_user_command("Dashboard", dashboard, { desc = "Open the dashboard" })
+vim.api.nvim_create_user_command("Dashboard", dashboard, { desc = "Back to the dashboard" })
