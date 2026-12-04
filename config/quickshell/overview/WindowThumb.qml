@@ -16,16 +16,38 @@ Item {
     readonly property string address: "0x" + toplevel.address.replace(/^0x/, "")
     readonly property Item bodyItem: body
     readonly property var ov: win.ov
-    // another window is being dragged over this one: dropping swaps the two (reorder)
+    // is a global point inside this thumb's own slot? (the slot, not where the thumb is drawn: while it makes
+    // room it moves away from the pointer, and testing the drawn spot would make it flip back and forth)
+    function slotHit(gx, gy) {
+        if (!parent || !win.isHere(gx, gy)) return false
+        const a = parent.mapToItem(null, to.x, to.y)
+        const x = gx - win.gx0, y = gy - win.gy0
+        return x >= a.x && x <= a.x + to.w && y >= a.y && y <= a.y + to.h
+    }
+    // another window of this desktop is held over this one: dropping swaps the two (reorder)
     readonly property bool dropHot: ov.dragKind === "window" && !!ov.dragData && ov.dragData.address !== address
-        && ov.dragData.mon === (win.screen?.name ?? "") && win.hit(body, ov.dragX, ov.dragY)
+        && ov.dragData.wsId === (toplevel.workspace?.id ?? -2) && ov.dragData.mon === (win.screen?.name ?? "")
+        && slotHit(ov.dragX, ov.dragY)
+    // ...and makes room: it slides into the dragged window's slot (fitted, keeping its own shape), showing the swap
+    readonly property var shown: {
+        const s = dropHot ? ov.dragData.slot : null
+        if (!s) return to
+        const k = Math.min(s.w / Math.max(1, to.w), s.h / Math.max(1, to.h))
+        const w = to.w * k, h = to.h * k
+        return { x: s.x + (s.w - w) / 2, y: s.y + (s.h - h) / 2, w: w, h: h }
+    }
+    // the dragged window is over a desktop card it can move to
+    readonly property bool overCard: dragging && !away && (() => {
+        const cd = win.cardAt(ov.dragX, ov.dragY)
+        return !!cd && cd.wsId !== (toplevel.workspace?.id ?? -1)
+    })()
 
     // Laid out once at its final slot; the open/close motion is a pure GPU transform (no per-frame
     // resizing of the capture or re-clipping), so it stays smooth.
-    x: to.x
-    y: to.y
-    width: to.w
-    height: to.h
+    x: shown.x
+    y: shown.y
+    width: shown.w
+    height: shown.h
     transform: [
         Scale {
             origin.x: 0; origin.y: 0
@@ -77,7 +99,8 @@ Item {
             // global position, so the other monitor's overlay can take the drop too
             const g = thumb.win.toGlobal(ma, mouse.x, mouse.y)
             thumb.ov.dragMove("window", { address: thumb.address, wsId: thumb.toplevel.workspace?.id ?? -1,
-                mon: thumb.win.screen?.name ?? "", appId: thumb.toplevel.wayland?.appId ?? "", toplevel: thumb.toplevel }, g.x, g.y)
+                mon: thumb.win.screen?.name ?? "", appId: thumb.toplevel.wayland?.appId ?? "", toplevel: thumb.toplevel,
+                slot: thumb.to }, g.x, g.y)
         }
         onReleased: {
             if (!thumb.dragging) return
@@ -107,8 +130,10 @@ Item {
         property real dh: thumb.dropHot ? 1 : 0
         Behavior on dh { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         // shrink to roughly desktop-card size, so it's clear it can be dropped on one
-        property real dragScale: thumb.dragging ? Math.min(0.5, thumb.win.cardW * 1.8 / Math.max(1, thumb.width)) : thumb.gone ? 0.3 : 1
-        Behavior on dragScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        // and smaller still over a desktop card ("drop it in there")
+        property real dragScale: thumb.overCard ? Math.min(0.35, thumb.win.cardW * 0.9 / Math.max(1, thumb.width))
+            : thumb.dragging ? Math.min(0.5, thumb.win.cardW * 1.8 / Math.max(1, thumb.width)) : thumb.gone ? 0.3 : 1
+        Behavior on dragScale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         scale: dragScale * (1 + (0.03 * hz + 0.05 * dh) * thumb.p)
         opacity: thumb.gone || thumb.away ? 0 : thumb.dragging ? 0.92 : 1
         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -158,6 +183,28 @@ Item {
                     const e = DesktopEntries.heuristicLookup(id)
                     return Quickshell.iconPath(e?.icon ?? id, true)
                 }
+            }
+        }
+
+        // green + badge on the corner while it's over a desktop card (counter-scaled, so it stays the same size)
+        Rectangle {
+            property real on: thumb.overCard ? 1 : 0
+            Behavior on on { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            visible: on > 0.01
+            z: 5
+            width: 34; height: 34; radius: 17
+            x: body.width - width / 2; y: -height / 2
+            scale: on / Math.max(0.01, body.scale)
+            color: "#34c759"
+            border.width: 2
+            border.color: "white"
+            Text {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -1
+                text: "+"
+                color: "white"
+                font.pixelSize: 26
+                font.weight: Font.Bold
             }
         }
 

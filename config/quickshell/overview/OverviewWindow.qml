@@ -316,11 +316,15 @@ PanelWindow {
         readonly property var src: win.ov.dragData?.toplevel ?? null
         readonly property var sz: src?.lastIpcObject?.size ?? [16, 10]
         readonly property real k: Math.min(320 / Math.max(1, sz[0]), 220 / Math.max(1, sz[1]))
+        readonly property bool overCard: on && (() => {
+            const cd = win.cardAt(win.ov.dragX, win.ov.dragY)
+            return !!cd && cd.wsId !== (win.ov.dragData?.wsId ?? -1)
+        })()
         visible: on || opacity > 0
         opacity: on ? 0.92 : 0
-        scale: on ? 1 : 0.8
+        scale: !on ? 0.8 : overCard ? Math.min(0.6, win.cardW * 0.9 / Math.max(1, width)) : 1
         Behavior on opacity { NumberAnimation { duration: 120 } }
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         z: 100
         width: sz[0] * k; height: sz[1] * k
         x: win.ov.dragX - win.gx0 - width / 2
@@ -336,6 +340,18 @@ PanelWindow {
                 captureSource: ghost.on && ghost.src ? ghost.src.wayland : null
                 live: false
             }
+        }
+        Rectangle {   // green + over a desktop card, same as the real thumb
+            property real pop: ghost.overCard ? 1 : 0
+            Behavior on pop { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            visible: pop > 0.01
+            width: 34; height: 34; radius: 17
+            x: ghost.width - width / 2; y: -height / 2
+            scale: pop / Math.max(0.01, ghost.scale)
+            color: "#34c759"
+            border.width: 2
+            border.color: "white"
+            Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "+"; color: "white"; font.pixelSize: 26; font.weight: Font.Bold }
         }
     }
 }

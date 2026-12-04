@@ -30,16 +30,17 @@ Item {
 
     width: win.cardW
     height: win.cardH + 26
-    z: dragging ? 10 : 0
+    z: dragging ? 10 : dropHot ? 5 : 0
 
     // the part that follows the pointer while the card is being dragged
     Item {
         id: body
         width: card.width
         height: card.height
-        scale: card.dragging ? 1.06 : tap.pressed ? 0.96 : card.dropHot ? 1.07 : hover.hovered ? 1.03 : 1
+        // a window held over it: grows to say "drop it in here" (a desktop held over it: a little, it's a swap)
+        scale: card.dragging ? 1.06 : tap.pressed ? 0.96 : card.dropHot ? (card.ov.dragKind === "window" ? 1.22 : 1.07) : hover.hovered ? 1.03 : 1
         opacity: card.dragging ? 0.9 : 1
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
         // spring back into the row after a drop (but follow the pointer 1:1 while dragging)
         Behavior on x { enabled: !card.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on y { enabled: !card.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -51,7 +52,7 @@ Item {
             radius: 12
             color: card.c.surface_container
             border.width: card.active || card.dropHot || card.dragging ? 3 : 1
-            border.color: card.dropHot ? card.c.tertiary : card.active || card.dragging ? card.c.primary : Qt.alpha(card.c.outline, 0.5)
+            border.color: card.dropHot ? (card.ov.dragKind === "window" ? "#34c759" : card.c.tertiary) : card.active || card.dragging ? card.c.primary : Qt.alpha(card.c.outline, 0.5)
 
             Image {
                 anchors.fill: parent

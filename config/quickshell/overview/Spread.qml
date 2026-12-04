@@ -16,7 +16,7 @@ Item {
     function thumbAt(gx, gy, exceptAddress) {
         for (let i = 0; i < rep.count; i++) {
             const t = rep.itemAt(i)
-            if (t && t.address !== exceptAddress && win.hit(t.bodyItem, gx, gy)) return t
+            if (t && t.address !== exceptAddress && t.slotHit(gx, gy)) return t
         }
         return null
     }
