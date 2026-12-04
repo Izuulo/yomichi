@@ -68,23 +68,15 @@ Item {
                     readonly property var g: card.win.geom(modelData)
                     x: g.x * card.s; y: g.y * card.s
                     width: g.w * card.s; height: g.h * card.s
-                    ScreencopyView {
+                    ShaderEffectSource {   // mirror of the shared capture (OverviewWindow capRep)
                         id: cap
+                        readonly property var src: { void card.win.capCount; return card.win.capFor(mini.modelData) }
+                        readonly property bool hasContent: !!src && src.hasContent
                         anchors.fill: parent
-                        // kept between opens, so the strip shows the last picture instantly;
-                        // a fresh one is taken once the open animation has finished
-                        captureSource: kick ? null : mini.modelData.wayland
-                        live: false
-                        property bool kick: false
-                        Connections {
-                            target: card.win
-                            // fresh picture once opened; a dead context (failed capture) is re-created instead
-                            function onSettledChanged() {
-                                if (!card.win.settled) return
-                                if (cap.hasContent) cap.captureFrame()
-                                else { cap.kick = true; Qt.callLater(() => cap.kick = false) }
-                            }
-                        }
+                        sourceItem: src
+                        live: card.win.visible
+                        textureSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+                        visible: hasContent
                     }
                     // fallback while there's no frame yet
                     Rectangle {

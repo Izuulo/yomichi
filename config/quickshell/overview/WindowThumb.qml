@@ -129,24 +129,16 @@ Item {
             radius: (8 + 4 * thumb.p) / Math.max(0.01, thumb.from.w / Math.max(1, thumb.to.w) * (1 - thumb.p) + thumb.p)
             // transparent until the first frame arrives: at open the thumb sits right on the real window,
             // so showing nothing is invisible, whereas a grey box + app icon flashed for a frame or two
-            color: cap.hasContent || noFrame.stale ? thumb.c.surface_container : "transparent"
-            ScreencopyView {
+            color: cap.hasContent || noFrame.stale || thumb.p > 0.5 ? thumb.c.surface_container : "transparent"
+            // mirror of this window's shared capture (OverviewWindow capRep)
+            ShaderEffectSource {
                 id: cap
+                readonly property var src: { void thumb.win.capCount; return thumb.win.capFor(thumb.toplevel) }
+                readonly property bool hasContent: !!src && src.hasContent
                 anchors.fill: parent
-                // The capture stays set up while closed (holding the last frame), so opening shows a picture at once;
-                // live only while open. Captures are GPU copies thanks to the gbm shim (overview-daemon.sh).
-                captureSource: kick ? null : thumb.toplevel.wayland
-                live: thumb.win.ov.open
-                // captures occasionally fail for good (the context ends): re-create it until a frame arrives
-                property bool kick: false
-                property int tries: 0
-                Timer {
-                    interval: 150; repeat: true
-                    running: thumb.win.ov.open && !cap.hasContent && cap.tries < 8
-                    onTriggered: { cap.tries++; cap.kick = true; Qt.callLater(() => cap.kick = false) }
-                }
-                onHasContentChanged: if (hasContent) tries = 0
-                Connections { target: thumb.win.ov; function onOpenChanged() { cap.tries = 0 } }
+                sourceItem: src
+                live: true
+                visible: hasContent
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {

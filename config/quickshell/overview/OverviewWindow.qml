@@ -99,6 +99,45 @@ PanelWindow {
         return out
     }
     
+    // ---------- window captures ----------
+    // One live capture per window on this monitor's desktops, kept for the daemon's lifetime. The spread thumbs
+    // and the desktop-card minis only mirror these (ShaderEffectSource = GPU texture copy), so a thumb that is
+    // (re)created while sliding between desktops, swapping or refreshing has a picture on its very first frame.
+    readonly property var capWins: {
+        void Hyprland.toplevels.values.length
+        return Hyprland.toplevels.values.filter(t => t.wayland && t.workspace && t.workspace.id > off && t.workspace.id <= off + ov.link)
+    }
+    readonly property int capCount: capRep.count
+    function capFor(t) {
+        for (let i = 0; i < capRep.count; i++) { const c = capRep.itemAt(i); if (c && c.modelData === t) return c }
+        return null
+    }
+    Item {
+        visible: false
+        Repeater {
+            id: capRep
+            model: ScriptModel { values: win.capWins }
+            ScreencopyView {
+                id: cv
+                required property var modelData
+                width: Math.max(16, modelData.lastIpcObject?.size?.[0] ?? 800)
+                height: Math.max(16, modelData.lastIpcObject?.size?.[1] ?? 500)
+                captureSource: kick ? null : modelData.wayland
+                live: win.ov.open
+                // a capture occasionally fails for good (its context ends): re-create it until a frame arrives
+                property bool kick: false
+                property int tries: 0
+                Timer {
+                    interval: 200; repeat: true
+                    running: win.ov.open && !cv.hasContent && cv.tries < 8
+                    onTriggered: { cv.tries++; cv.kick = true; Qt.callLater(() => cv.kick = false) }
+                }
+                onHasContentChanged: if (hasContent) tries = 0
+                Connections { target: win.ov; function onOpenChanged() { if (!cv.hasContent) cv.tries = 0 } }
+            }
+        }
+    }
+
     // ---------- background: the wallpaper, blurred + dimmed ----------
     Image {
         id: wall
