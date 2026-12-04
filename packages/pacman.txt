@@ -52,7 +52,6 @@ cava
 char-white
 chwd
 cliphist
-cmatrix
 cpupower
 cryptsetup
 curl
