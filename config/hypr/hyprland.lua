@@ -318,6 +318,36 @@ bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
 bind("SUPER + ALT + Space", hl.dsp.window.float())
 bind("SUPER + P", hl.dsp.window.pin())
 bind("CTRL + SUPER + Backslash", hl.dsp.window.center())
+
+-- Super+B: float the focused window into the bottom half of the LG (eye level for videos).
+-- Press again on a window that's already there to tile it back.
+local function lg_bottom_rect()
+    local m = hl.get_monitor(SIDE)
+    if not m then return nil end
+    local W, H = m.width, m.height
+    if m.transform % 2 == 1 then W, H = H, W end   -- portrait: logical size is swapped
+    local g = 8
+    return m, m.x + g, m.y + math.floor(H / 2) + g / 2, W - 2 * g, math.floor(H / 2) - g - g / 2
+end
+function toggle_lg_bottom(w)   -- global so it can be tested via hyprctl repl
+    w = w or hl.get_active_window()
+    if not w then return end
+    local m, x, y, cw, ch = lg_bottom_rect()
+    if not m then return end
+    local sel = "address:" .. w.address
+    local at = w.at or {}
+    if w.floating and math.abs((at[1] or at.x or 0) - x) < 4 and math.abs((at[2] or at.y or 0) - y) < 4 then
+        hl.dispatch(hl.dsp.window.float({ action = "disable", window = sel }))
+        return
+    end
+    if not (w.monitor and w.monitor.name == SIDE) and m.active_workspace then
+        hl.dispatch(hl.dsp.window.move({ workspace = m.active_workspace.id, window = sel, follow = false }))
+    end
+    hl.dispatch(hl.dsp.window.float({ action = "enable", window = sel }))
+    hl.dispatch(hl.dsp.window.resize({ x = cw, y = ch, window = sel }))
+    hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = sel }))
+end
+bind("SUPER + B", function() toggle_lg_bottom() end)
 bind("SUPER + J", hl.dsp.layout("togglesplit"))
 bind("ALT + TAB", hl.dsp.window.cycle_next(), rep)
 bind("SHIFT + ALT + TAB", hl.dsp.window.cycle_next({ next = false }), rep)

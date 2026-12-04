@@ -140,5 +140,6 @@
   "postProcessOnRestore": true,
   "paper": {
     "engine": "awww"
-  }
+  },
+  "selectorUi": "minimal"
 }
