@@ -133,14 +133,20 @@ Item {
             ScreencopyView {
                 id: cap
                 anchors.fill: parent
-                captureSource: thumb.win.visible ? thumb.toplevel.wayland : null
-                // one frame when opening, then a refresh every second (each capture is a CPU copy, see notes)
-                live: false
-            }
-            Timer {
-                interval: 1000; repeat: true
-                running: thumb.win.settled && thumb.win.ov.open && !thumb.dragging
-                onTriggered: cap.captureFrame()
+                // The capture stays set up while closed (holding the last frame), so opening shows a picture at once;
+                // live only while open. Captures are GPU copies thanks to the gbm shim (overview-daemon.sh).
+                captureSource: kick ? null : thumb.toplevel.wayland
+                live: thumb.win.ov.open
+                // captures occasionally fail for good (the context ends): re-create it until a frame arrives
+                property bool kick: false
+                property int tries: 0
+                Timer {
+                    interval: 150; repeat: true
+                    running: thumb.win.ov.open && !cap.hasContent && cap.tries < 8
+                    onTriggered: { cap.tries++; cap.kick = true; Qt.callLater(() => cap.kick = false) }
+                }
+                onHasContentChanged: if (hasContent) tries = 0
+                Connections { target: thumb.win.ov; function onOpenChanged() { cap.tries = 0 } }
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {

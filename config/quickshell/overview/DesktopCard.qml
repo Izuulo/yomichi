@@ -73,11 +73,17 @@ Item {
                         anchors.fill: parent
                         // kept between opens, so the strip shows the last picture instantly;
                         // a fresh one is taken once the open animation has finished
-                        captureSource: mini.modelData.wayland
+                        captureSource: kick ? null : mini.modelData.wayland
                         live: false
+                        property bool kick: false
                         Connections {
                             target: card.win
-                            function onSettledChanged() { if (card.win.settled) cap.captureFrame() }
+                            // fresh picture once opened; a dead context (failed capture) is re-created instead
+                            function onSettledChanged() {
+                                if (!card.win.settled) return
+                                if (cap.hasContent) cap.captureFrame()
+                                else { cap.kick = true; Qt.callLater(() => cap.kick = false) }
+                            }
                         }
                     }
                     // fallback while there's no frame yet

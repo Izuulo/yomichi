@@ -117,7 +117,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
-    hl.exec_cmd("env QS_DISABLE_DMABUF=1 qs -c overview -d")   -- Mission Control daemon (Super+Tab)
+    hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/overview-daemon.sh")   -- Mission Control daemon (Super+Tab)
 end)
 
 ---------------------------------------------------------------------------
