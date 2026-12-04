@@ -61,7 +61,7 @@ Item {
                 asynchronous: true
             }
             Repeater {
-                model: card.win.windowsOn(card.wsId)
+                model: ScriptModel { values: card.win.windowsOn(card.wsId) }
                 Item {
                     id: mini
                     required property var modelData

@@ -101,8 +101,11 @@ ShellRoot {
     function dragEnd() {
         const k = dragKind, d = dragData, x = dragX, y = dragY
         dragKind = ""; dragData = null; dragX = -1e9; dragY = -1e9
+        dropResult = ""
         if (k !== "") dropped(k, d, x, y)
+        return dropResult     // what the drop did: "" (nothing, spring back) | "move" | "swap"
     }
+    property string dropResult: ""
 
     function addSpace() { hyprRepl("return spaces_add()"); refreshSoon.restart() }
     function removeSpace(n) { hyprRepl("return spaces_remove(" + n + ")"); refreshSoon.restart() }

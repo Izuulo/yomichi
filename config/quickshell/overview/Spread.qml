@@ -1,6 +1,7 @@
 // One desktop's windows, spread out. OverviewWindow keeps two of these so switching desktops slides
 // the old one out and the new one in (like Ctrl+←/→ in macOS Mission Control).
 import QtQuick
+import Quickshell
 
 Item {
     id: spread
@@ -22,7 +23,7 @@ Item {
 
     Repeater {
         id: rep
-        model: spread.wins
+        model: ScriptModel { values: spread.wins }   // diffs the list, so thumbs survive refreshes
         WindowThumb {
             required property var modelData
             required property int index

@@ -38,28 +38,55 @@ Item {
         }
     ]
     // hover / drag highlight, animated on its own so it never lags the motion
-    property real hl: (hover.hovered && thumb.win.ov.open) || ma.drag.active || dropHot ? 1 : 0
+    property real hl: (hover.hovered && thumb.win.ov.open) || thumb.dragging || dropHot ? 1 : 0
     Behavior on hl { NumberAnimation { duration: 120 } }
-    z: ma.drag.active ? 10 : hover.hovered ? 2 : 1
+    z: thumb.dragging ? 10 : hover.hovered ? 2 : 1
+
+    // ---- dragging ----
+    // Pick it up and it shrinks toward the pointer (so it ends up centred under it), follows 1:1, and on release
+    // either glides back to its slot (dropped on nothing), or fades out where it was dropped (moved away).
+    property bool dragging: false
+    property bool moved: false          // this press turned into a drag (so it's not a click)
+    property bool gone: false           // dropped onto another desktop / monitor: hide until the refresh removes it
+    property point press: Qt.point(0, 0)
+    property point ptr: Qt.point(0, 0)
+    property real grab: 0               // 0 -> 1 right after pickup: from "held where grabbed" to "centred under the pointer"
+    NumberAnimation { id: grabAnim; target: thumb; property: "grab"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+    Timer { id: unGone; interval: 900; onTriggered: thumb.gone = false }   // in case the move didn't happen
+    // pointer is over the other monitor: the ghost over there takes over
+    readonly property bool away: dragging && !thumb.win.isHere(ov.dragX, ov.dragY) && ov.dragX > -1e8
+
+    // slot changes (a swap, a window closing) glide instead of jumping
+    Behavior on x { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on width { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on height { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
     // under the body, so the close button above it gets its clicks first
     MouseArea {
         id: ma
         anchors.fill: parent
-        drag.target: body
-        drag.threshold: 12
+        onPressed: mouse => { thumb.press = Qt.point(mouse.x, mouse.y); thumb.moved = false }
         onPositionChanged: mouse => {
-            if (!drag.active) return
+            if (!pressed) return
+            if (!thumb.dragging) {
+                if (Math.hypot(mouse.x - thumb.press.x, mouse.y - thumb.press.y) < 12) return
+                thumb.dragging = true; thumb.moved = true; grabAnim.restart()
+            }
+            thumb.ptr = Qt.point(mouse.x, mouse.y)
             // global position, so the other monitor's overlay can take the drop too
             const g = thumb.win.toGlobal(ma, mouse.x, mouse.y)
             thumb.ov.dragMove("window", { address: thumb.address, wsId: thumb.toplevel.workspace?.id ?? -1,
-                mon: thumb.win.screen?.name ?? "", appId: thumb.toplevel.wayland?.appId ?? "" }, g.x, g.y)
+                mon: thumb.win.screen?.name ?? "", appId: thumb.toplevel.wayland?.appId ?? "", toplevel: thumb.toplevel }, g.x, g.y)
         }
         onReleased: {
-            if (drag.active) thumb.ov.dragEnd()
-            body.x = 0; body.y = 0
+            if (!thumb.dragging) return
+            const r = thumb.ov.dragEnd()
+            if (r === "move") { thumb.gone = true; unGone.restart() }
+            thumb.dragging = false
         }
-        onClicked: if (!drag.active && !closeHover.hovered) thumb.win.ov.focusWindow(thumb.address)
+        onCanceled: { if (thumb.dragging) { thumb.dragging = false; thumb.ov.dragKind = ""; thumb.ov.dragData = null } }
+        onClicked: if (!thumb.moved && !closeHover.hovered) thumb.win.ov.focusWindow(thumb.address)
     }
 
     // the part that actually moves when dragging
@@ -67,16 +94,24 @@ Item {
         id: body
         width: thumb.width
         height: thumb.height
+        // while dragging: offset so the pointer keeps its grip, easing into "centred under the pointer" as it shrinks
+        property real dx: thumb.dragging ? (thumb.ptr.x - thumb.press.x) * (1 - thumb.grab) + (thumb.ptr.x - width / 2) * thumb.grab : 0
+        property real dy: thumb.dragging ? (thumb.ptr.y - thumb.press.y) * (1 - thumb.grab) + (thumb.ptr.y - height / 2) * thumb.grab : 0
+        x: dx; y: dy
+        Behavior on x { enabled: !thumb.dragging && !thumb.gone; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on y { enabled: !thumb.dragging && !thumb.gone; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         // hover zoom is multiplied by p, so while closing it melts away with the motion and the thumb
         // lands at exactly the real window's size (no 3% snap at the end)
         property real hz: hover.hovered && thumb.win.ov.open ? 1 : 0
         Behavior on hz { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         property real dh: thumb.dropHot ? 1 : 0
         Behavior on dh { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        property real dragScale: ma.drag.active ? Math.min(0.55, thumb.win.cardW * 1.4 / Math.max(1, thumb.width)) : 1
-        Behavior on dragScale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        // shrink to roughly desktop-card size, so it's clear it can be dropped on one
+        property real dragScale: thumb.dragging ? Math.min(0.5, thumb.win.cardW * 1.8 / Math.max(1, thumb.width)) : thumb.gone ? 0.3 : 1
+        Behavior on dragScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         scale: dragScale * (1 + (0.03 * hz + 0.05 * dh) * thumb.p)
-        opacity: ma.drag.active ? 0.85 : 1
+        opacity: thumb.gone || thumb.away ? 0 : thumb.dragging ? 0.92 : 1
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         // soft shadow
         Rectangle {
@@ -124,7 +159,7 @@ Item {
 
         // close window (hover)
         Rectangle {
-            visible: hover.hovered && !ma.drag.active && thumb.p > 0.95
+            visible: hover.hovered && !thumb.dragging && thumb.p > 0.95
             x: -10; y: -10
             width: 26; height: 26; radius: 13
             color: closeHover.hovered ? thumb.c.error : thumb.c.surface_container_high
@@ -147,7 +182,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.bottom
         anchors.topMargin: 10
-        visible: thumb.p > 0.9 && !ma.drag.active
+        visible: thumb.p > 0.9 && !thumb.dragging
         opacity: hover.hovered ? 1 : 0.0
         Behavior on opacity { NumberAnimation { duration: 140 } }
         width: Math.min(titleText.implicitWidth + 24, Math.max(160, thumb.width))

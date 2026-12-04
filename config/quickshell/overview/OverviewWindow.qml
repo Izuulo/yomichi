@@ -41,6 +41,8 @@ PanelWindow {
         void Hyprland.toplevels.values.length
         return Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.id === wsId
             && t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false && !t.lastIpcObject.hidden)
+            // reading order of where they really are, so swapping two windows swaps their spots in the spread too
+            .sort((a, b) => (a.lastIpcObject.at[1] - b.lastIpcObject.at[1]) || (a.lastIpcObject.at[0] - b.lastIpcObject.at[0]))
     }
     function geom(t) {   // window rect relative to this monitor
         const o = t.lastIpcObject
@@ -250,34 +252,43 @@ PanelWindow {
             if (!d || !win.isHere(gx, gy)) return
             const card = win.cardAt(gx, gy)
             if (kind === "desktop") {          // reorder desktops (only within the strip it came from)
-                if (card && d.mon === win.screen.name && card.num !== d.num) win.ov.swapDesktops(d.num, card.num, d.mon)
+                if (card && d.mon === win.screen.name && card.num !== d.num) { win.ov.swapDesktops(d.num, card.num, d.mon); win.ov.dropResult = "swap" }
                 return
             }
-            if (card) { if (card.wsId !== d.wsId) win.ov.moveWindow(d.address, card.wsId); return }
+            if (card) { if (card.wsId !== d.wsId) { win.ov.moveWindow(d.address, card.wsId); win.ov.dropResult = "move" } return }
             const t = spreadNow.thumbAt(gx, gy, d.address)
-            if (t && spreadNow.wsId === d.wsId) { win.ov.swapWindows(d.address, t.address); return }   // reorder
-            if (win.shownId > 0 && win.shownId !== d.wsId) win.ov.moveWindow(d.address, win.shownId)  // other monitor
+            if (t && spreadNow.wsId === d.wsId) { win.ov.swapWindows(d.address, t.address); win.ov.dropResult = "swap"; return }   // reorder
+            if (win.shownId > 0 && win.shownId !== d.wsId) { win.ov.moveWindow(d.address, win.shownId); win.ov.dropResult = "move" }  // other monitor
         }
     }
-    // stand-in for a window dragged over from the other monitor (the real thumb can't leave its own overlay)
-    Rectangle {
+    // stand-in for a window dragged over from the other monitor (the real thumb can't leave its own overlay):
+    // a live capture of the same window, so it looks like the window itself crossed over
+    Item {
+        id: ghost
         readonly property bool on: win.ov.dragKind === "window" && !!win.ov.dragData
             && win.ov.dragData.mon !== (win.screen?.name ?? "") && win.isHere(win.ov.dragX, win.ov.dragY)
-        visible: on
+        readonly property var src: win.ov.dragData?.toplevel ?? null
+        readonly property var sz: src?.lastIpcObject?.size ?? [16, 10]
+        readonly property real k: Math.min(320 / Math.max(1, sz[0]), 220 / Math.max(1, sz[1]))
+        visible: on || opacity > 0
+        opacity: on ? 0.92 : 0
+        scale: on ? 1 : 0.8
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
         z: 100
-        width: 200; height: 124; radius: 14
+        width: sz[0] * k; height: sz[1] * k
         x: win.ov.dragX - win.gx0 - width / 2
         y: win.ov.dragY - win.gy0 - height / 2
-        color: Qt.alpha(win.c.surface_container_high, 0.88)
-        border.width: 2
-        border.color: win.c.primary
-        IconImage {
-            anchors.centerIn: parent
-            implicitSize: 56
-            source: {
-                const id = win.ov.dragData?.appId ?? ""
-                const e = DesktopEntries.heuristicLookup(id)
-                return id ? Quickshell.iconPath(e?.icon ?? id, true) : ""
+        ClippingRectangle {
+            anchors.fill: parent
+            radius: 12
+            color: win.c.surface_container
+            border.width: 2
+            border.color: win.c.primary
+            ScreencopyView {
+                anchors.fill: parent
+                captureSource: ghost.on && ghost.src ? ghost.src.wayland : null
+                live: true
             }
         }
     }
