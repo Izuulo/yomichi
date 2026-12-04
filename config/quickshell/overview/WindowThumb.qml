@@ -76,6 +76,12 @@ Item {
     property point ptr: Qt.point(0, 0)
     property real grab: 0               // 0 -> 1 right after pickup: from "held where grabbed" to "centred under the pointer"
     NumberAnimation { id: grabAnim; target: thumb; property: "grab"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+    // after a drop that doesn't move the window away: 0 -> 1 from "small, under the pointer" to "full size in its slot"
+    property real land: 1
+    readonly property bool landing: land < 1
+    property point landFrom: Qt.point(0, 0)      // visual centre at release, in the thumb's parent's coordinates
+    property real landScale: 1
+    NumberAnimation { id: landAnim; target: thumb; property: "land"; from: 0; to: 1; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
     Timer { id: unGone; interval: 900; onTriggered: thumb.gone = false }   // in case the move didn't happen
     // pointer is over the other monitor: the ghost over there takes over
     readonly property bool away: dragging && !thumb.win.isHere(ov.dragX, ov.dragY) && ov.dragX > -1e8
@@ -108,6 +114,13 @@ Item {
             if (!thumb.dragging) return
             const r = thumb.ov.dragEnd()
             if (r === "move") { thumb.gone = true; unGone.restart() }
+            else {
+                // land: grow back to full size out of where it is now (under the pointer), position and size on one curve
+                thumb.landFrom = Qt.point(thumb.x + body.x + body.width / 2, thumb.y + body.y + body.height / 2)
+                thumb.landScale = body.scale
+                thumb.land = 0
+                landAnim.restart()
+            }
             thumb.dragging = false
         }
         onCanceled: { if (thumb.dragging) { thumb.dragging = false; thumb.ov.dragKind = ""; thumb.ov.dragData = null } }
@@ -120,11 +133,13 @@ Item {
         width: thumb.width
         height: thumb.height
         // while dragging: offset so the pointer keeps its grip, easing into "centred under the pointer" as it shrinks
-        property real dx: thumb.dragging ? (thumb.ptr.x - thumb.press.x) * (1 - thumb.grab) + (thumb.ptr.x - width / 2) * thumb.grab : 0
-        property real dy: thumb.dragging ? (thumb.ptr.y - thumb.press.y) * (1 - thumb.grab) + (thumb.ptr.y - height / 2) * thumb.grab : 0
+        property real dx: thumb.dragging ? (thumb.ptr.x - thumb.press.x) * (1 - thumb.grab) + (thumb.ptr.x - width / 2) * thumb.grab
+            : thumb.landing ? (thumb.landFrom.x - thumb.x - width / 2) * (1 - thumb.land) : 0
+        property real dy: thumb.dragging ? (thumb.ptr.y - thumb.press.y) * (1 - thumb.grab) + (thumb.ptr.y - height / 2) * thumb.grab
+            : thumb.landing ? (thumb.landFrom.y - thumb.y - height / 2) * (1 - thumb.land) : 0
         x: dx; y: dy
-        Behavior on x { enabled: !thumb.dragging && !thumb.gone; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
-        Behavior on y { enabled: !thumb.dragging && !thumb.gone; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on x { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on y { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         // hover zoom is multiplied by p, so while closing it melts away with the motion and the thumb
         // lands at exactly the real window's size (no 3% snap at the end)
         property real hz: hover.hovered && thumb.win.ov.open ? 1 : 0
@@ -136,7 +151,8 @@ Item {
         property real dragScale: thumb.overCard ? Math.min(0.35, thumb.win.cardW * 0.9 / Math.max(1, thumb.width))
             : thumb.dragging ? Math.min(0.5, thumb.win.cardW * 1.8 / Math.max(1, thumb.width)) : thumb.gone ? 0.3 : 1
         Behavior on dragScale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        scale: dragScale * (1 + (0.03 * hz + 0.05 * dh) * thumb.p)
+        readonly property real zoom: 1 + (0.03 * hz + 0.05 * dh) * thumb.p
+        scale: thumb.landing ? thumb.landScale + (zoom - thumb.landScale) * thumb.land : dragScale * zoom
         opacity: thumb.gone || thumb.away ? 0 : thumb.dragging ? 0.92 : 1
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
