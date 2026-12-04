@@ -12,7 +12,16 @@ Item {
     width: win.width
     height: win.height
 
+    function thumbAt(gx, gy, exceptAddress) {
+        for (let i = 0; i < rep.count; i++) {
+            const t = rep.itemAt(i)
+            if (t && t.address !== exceptAddress && win.hit(t.bodyItem, gx, gy)) return t
+        }
+        return null
+    }
+
     Repeater {
+        id: rep
         model: spread.wins
         WindowThumb {
             required property var modelData

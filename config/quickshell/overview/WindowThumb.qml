@@ -14,6 +14,11 @@ Item {
     readonly property var c: win.c
     readonly property real p: win.p
     readonly property string address: "0x" + toplevel.address.replace(/^0x/, "")
+    readonly property Item bodyItem: body
+    readonly property var ov: win.ov
+    // another window is being dragged over this one: dropping swaps the two (reorder)
+    readonly property bool dropHot: ov.dragKind === "window" && !!ov.dragData && ov.dragData.address !== address
+        && ov.dragData.mon === (win.screen?.name ?? "") && win.hit(body, ov.dragX, ov.dragY)
 
     // Laid out once at its final slot; the open/close motion is a pure GPU transform (no per-frame
     // resizing of the capture or re-clipping), so it stays smooth.
@@ -33,7 +38,7 @@ Item {
         }
     ]
     // hover / drag highlight, animated on its own so it never lags the motion
-    property real hl: (hover.hovered && thumb.win.ov.open) || ma.drag.active ? 1 : 0
+    property real hl: (hover.hovered && thumb.win.ov.open) || ma.drag.active || dropHot ? 1 : 0
     Behavior on hl { NumberAnimation { duration: 120 } }
     z: ma.drag.active ? 10 : hover.hovered ? 2 : 1
 
@@ -43,8 +48,15 @@ Item {
         anchors.fill: parent
         drag.target: body
         drag.threshold: 12
+        onPositionChanged: mouse => {
+            if (!drag.active) return
+            // global position, so the other monitor's overlay can take the drop too
+            const g = thumb.win.toGlobal(ma, mouse.x, mouse.y)
+            thumb.ov.dragMove("window", { address: thumb.address, wsId: thumb.toplevel.workspace?.id ?? -1,
+                mon: thumb.win.screen?.name ?? "", appId: thumb.toplevel.wayland?.appId ?? "" }, g.x, g.y)
+        }
         onReleased: {
-            if (drag.active) body.Drag.drop()
+            if (drag.active) thumb.ov.dragEnd()
             body.x = 0; body.y = 0
         }
         onClicked: if (!drag.active && !closeHover.hovered) thumb.win.ov.focusWindow(thumb.address)
@@ -59,16 +71,12 @@ Item {
         // lands at exactly the real window's size (no 3% snap at the end)
         property real hz: hover.hovered && thumb.win.ov.open ? 1 : 0
         Behavior on hz { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        property real dh: thumb.dropHot ? 1 : 0
+        Behavior on dh { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         property real dragScale: ma.drag.active ? Math.min(0.55, thumb.win.cardW * 1.4 / Math.max(1, thumb.width)) : 1
         Behavior on dragScale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        scale: dragScale * (1 + 0.03 * hz * thumb.p)
+        scale: dragScale * (1 + (0.03 * hz + 0.05 * dh) * thumb.p)
         opacity: ma.drag.active ? 0.85 : 1
-
-        Drag.active: ma.drag.active
-        Drag.keys: ["hypr-window"]
-        Drag.source: thumb
-        Drag.hotSpot.x: width / 2
-        Drag.hotSpot.y: height / 2
 
         // soft shadow
         Rectangle {

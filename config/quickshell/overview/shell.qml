@@ -81,6 +81,29 @@ ShellRoot {
         if (andClose) close()
         else refreshSoon.restart()
     }
+    function swapWindows(a, b) {   // reorder: the two windows trade places in the tiling layout
+        hypr('hl.dsp.window.swap({ window = "address:' + a + '", other = "address:' + b + '" })')
+        refreshSoon.restart()
+    }
+    function swapDesktops(a, b, monitorName) {   // a, b = desktop numbers 1..spaces
+        hyprRepl('return spaces_swap(' + a + ', ' + b + ', "' + monitorName + '")'); refreshSoon.restart()
+    }
+
+    // ---- dragging, shared by every monitor's overlay ----
+    // Wayland keeps sending the pointer to the surface where the drag started, even over the other monitor,
+    // so the source reports global (layout) coordinates here and every overlay hit-tests its own targets.
+    property string dragKind: ""          // "" | "window" | "desktop"
+    property var dragData: null           // window: { address, wsId, mon, appId }   desktop: { num, mon }
+    property real dragX: -1e9
+    property real dragY: -1e9
+    signal dropped(string kind, var data, real gx, real gy)
+    function dragMove(kind, data, gx, gy) { dragKind = kind; dragData = data; dragX = gx; dragY = gy }
+    function dragEnd() {
+        const k = dragKind, d = dragData, x = dragX, y = dragY
+        dragKind = ""; dragData = null; dragX = -1e9; dragY = -1e9
+        if (k !== "") dropped(k, d, x, y)
+    }
+
     function addSpace() { hyprRepl("return spaces_add()"); refreshSoon.restart() }
     function removeSpace(n) { hyprRepl("return spaces_remove(" + n + ")"); refreshSoon.restart() }
 
@@ -101,7 +124,7 @@ ShellRoot {
     Timer { id: closing; interval: 260 }
 
     function show() { if (open) return; closing.stop(); refresh(); openSerial++; open = true }
-    function close() { if (!open) return; closing.restart(); open = false }
+    function close() { if (!open) return; dragKind = ""; dragData = null; closing.restart(); open = false }
 
     // Keep geometry fresh while open (windows move, close, open)
     Connections {

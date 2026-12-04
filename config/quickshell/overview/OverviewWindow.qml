@@ -4,6 +4,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Widgets
 
 PanelWindow {
     id: win
@@ -155,6 +156,7 @@ PanelWindow {
             spacing: 26
 
             Repeater {
+                id: cardRep
                 model: win.ov.spaces
                 DesktopCard {
                     required property int index
@@ -221,8 +223,62 @@ PanelWindow {
         x: -win.dir * win.width * win.slide
     }
     Spread {
+        id: spreadNow
         win: ovw
         wsId: win.shownId
         x: win.dir * win.width * (1 - win.slide)
+    }
+
+    // ---------- drag & drop (state lives in ov: a drag may start on one monitor and end on the other) ----------
+    readonly property real gx0: mon?.x ?? 0     // this monitor's origin in Hyprland's global layout
+    readonly property real gy0: mon?.y ?? 0
+    function toGlobal(item, x, y) { const p = item.mapToItem(null, x, y); return Qt.point(p.x + gx0, p.y + gy0) }
+    function hit(item, gx, gy) {    // global point inside item as drawn (scale transforms included)?
+        if (!item || !item.visible) return false
+        const a = item.mapToItem(null, 0, 0), b = item.mapToItem(null, item.width, item.height)
+        const x = gx - gx0, y = gy - gy0
+        return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y)
+    }
+    function isHere(gx, gy) { return gx >= gx0 && gx < gx0 + width && gy >= gy0 && gy < gy0 + height }
+    function cardAt(gx, gy) {
+        for (let i = 0; i < cardRep.count; i++) { const c = cardRep.itemAt(i); if (c && hit(c.frameItem, gx, gy)) return c }
+        return null
+    }
+    Connections {
+        target: win.ov
+        function onDropped(kind, d, gx, gy) {
+            if (!d || !win.isHere(gx, gy)) return
+            const card = win.cardAt(gx, gy)
+            if (kind === "desktop") {          // reorder desktops (only within the strip it came from)
+                if (card && d.mon === win.screen.name && card.num !== d.num) win.ov.swapDesktops(d.num, card.num, d.mon)
+                return
+            }
+            if (card) { if (card.wsId !== d.wsId) win.ov.moveWindow(d.address, card.wsId); return }
+            const t = spreadNow.thumbAt(gx, gy, d.address)
+            if (t && spreadNow.wsId === d.wsId) { win.ov.swapWindows(d.address, t.address); return }   // reorder
+            if (win.shownId > 0 && win.shownId !== d.wsId) win.ov.moveWindow(d.address, win.shownId)  // other monitor
+        }
+    }
+    // stand-in for a window dragged over from the other monitor (the real thumb can't leave its own overlay)
+    Rectangle {
+        readonly property bool on: win.ov.dragKind === "window" && !!win.ov.dragData
+            && win.ov.dragData.mon !== (win.screen?.name ?? "") && win.isHere(win.ov.dragX, win.ov.dragY)
+        visible: on
+        z: 100
+        width: 200; height: 124; radius: 14
+        x: win.ov.dragX - win.gx0 - width / 2
+        y: win.ov.dragY - win.gy0 - height / 2
+        color: Qt.alpha(win.c.surface_container_high, 0.88)
+        border.width: 2
+        border.color: win.c.primary
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: 56
+            source: {
+                const id = win.ov.dragData?.appId ?? ""
+                const e = DesktopEntries.heuristicLookup(id)
+                return id ? Quickshell.iconPath(e?.icon ?? id, true) : ""
+            }
+        }
     }
 }

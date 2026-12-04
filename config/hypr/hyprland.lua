@@ -129,6 +129,7 @@ local MAIN, SIDE, LINK = "DP-3", "DP-1", 5
 -- "Desktops" (Mission Control, Super+Tab): N pairs are kept alive (persistent); the overview's + / x
 -- change N at runtime. N lives in ~/.cache/hypr-spaces so it survives reloads.
 local SPACES_FILE = home .. "/.cache/hypr-spaces"
+local linked, syncing = true, false   -- set properly below (Super+K section)
 local function read_spaces()
     local f = io.open(SPACES_FILE, "r"); if not f then return LINK end
     local n = tonumber(f:read("*l") or ""); f:close()
@@ -184,13 +185,39 @@ function spaces_remove(k)
     return spaces
 end
 function spaces_count() return spaces end
+-- swap desktops a and b (Mission Control: drag a desktop card onto another). Linked: both monitors' halves
+-- move together; unlinked: only monitor `mon`. Whoever was looking at a or b keeps looking at the same windows.
+function spaces_swap(a, b, mon)
+    if a == b or a < 1 or b < 1 or a > spaces or b > spaces then return false end
+    local offs = {}
+    if linked or mon == nil then offs = { 0, LINK } else offs = { (mon == SIDE) and LINK or 0 } end
+    local moves = {}
+    for _, w in ipairs(hl.get_windows()) do
+        local id = w.workspace and w.workspace.id
+        for _, off in ipairs(offs) do
+            if id == off + a then moves[#moves + 1] = { w.address, off + b }
+            elseif id == off + b then moves[#moves + 1] = { w.address, off + a } end
+        end
+    end
+    for _, m in ipairs(moves) do
+        hl.dispatch(hl.dsp.window.move({ workspace = m[2], window = "address:" .. m[1], follow = false }))
+    end
+    syncing = true
+    for _, off in ipairs(offs) do
+        local m = hl.get_monitor(off == 0 and MAIN or SIDE)
+        local cur = m and m.active_workspace and m.active_workspace.id
+        if cur == off + a then m:set_workspace(off + b) elseif cur == off + b then m:set_workspace(off + a) end
+    end
+    syncing = false
+    return true
+end
 
 -- Super+K toggles the link; state survives reloads (matugen reloads Hyprland on every wallpaper change)
 local UNLINKED_FLAG = home .. "/.cache/hypr-workspaces-unlinked"
 local function file_exists(p) local f = io.open(p, "r"); if f then f:close() return true end return false end
-local linked = not file_exists(UNLINKED_FLAG)
+linked = not file_exists(UNLINKED_FLAG)
 
-local syncing = false
+syncing = false
 local function sync_linked(from_main)
     if syncing or not linked then return end
     local a, b, f = hl.get_monitor(MAIN), hl.get_monitor(SIDE), hl.get_active_monitor()
