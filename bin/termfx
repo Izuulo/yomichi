@@ -4,7 +4,6 @@
 set -u
 
 declare -A FX=(
-  [matrix]="cmatrix -ab -u 4 -C white"
   [rain]="cmatrix -ab -u 6 -C cyan -r"
   [pipes]="pipes.sh -p 4 -t 1 -t 3 -f 60 -r 6000 -R"
   [bonsai]="cbonsai -S -w 3 -L 48 -M 6 -c '&,*,@'"
@@ -15,7 +14,6 @@ declare -A FX=(
   [pokemon]="pokemon-colorscripts -r"
 )
 DESC=(
-  "matrix    Matrix code rain (white)"
   "rain      rainbow Matrix rain"
   "pipes     pipes growing across the screen"
   "bonsai    a bonsai tree grows, then another"
@@ -29,7 +27,7 @@ DESC=(
 run() {
   local name=$1
   if [[ $name == random ]]; then
-    local keys=(matrix rain pipes bonsai aquarium stars nyan)
+    local keys=(rain pipes bonsai aquarium stars nyan)
     name=${keys[RANDOM % ${#keys[@]}]}
   fi
   [[ -n ${FX[$name]:-} ]] || { echo "termfx: unknown '$name' (try: ${!FX[*]} random)" >&2; exit 1; }
