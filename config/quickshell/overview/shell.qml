@@ -85,6 +85,12 @@ ShellRoot {
         hypr('hl.dsp.window.swap({ window = "address:' + a + '", other = "address:' + b + '" })')
         refreshSoon.restart()
     }
+    // a window swap that was dropped but Hyprland hasn't reported back yet: { a, b, aSlot, bSlot, aIdx, bIdx }.
+    // The two thumbs hold their swapped spots from the moment of the drop, so they don't bounce back to the
+    // old spots and then animate again when the new order arrives. Spread clears it once the order has changed.
+    property var pendingSwap: null
+    Timer { id: pendingTimeout; interval: 1500; onTriggered: root.pendingSwap = null }
+    function holdSwap(info) { pendingSwap = info; pendingTimeout.restart() }
     function swapDesktops(a, b, monitorName) {   // a, b = desktop numbers 1..spaces
         hyprRepl('return spaces_swap(' + a + ', ' + b + ', "' + monitorName + '")'); refreshSoon.restart()
     }

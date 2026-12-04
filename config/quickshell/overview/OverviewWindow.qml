@@ -303,7 +303,12 @@ PanelWindow {
             }
             if (card) { if (card.wsId !== d.wsId) { win.ov.moveWindow(d.address, card.wsId); win.ov.dropResult = "move" } return }
             const t = spreadNow.thumbAt(gx, gy, d.address)
-            if (t && spreadNow.wsId === d.wsId) { win.ov.swapWindows(d.address, t.address); win.ov.dropResult = "swap"; return }   // reorder
+            if (t && spreadNow.wsId === d.wsId) {   // reorder
+                const ws = spreadNow.wins
+                win.ov.holdSwap({ a: d.address, b: t.address, aSlot: d.slot, bSlot: t.to,
+                                  aIdx: ws.indexOf(d.toplevel), bIdx: ws.indexOf(t.toplevel) })
+                win.ov.swapWindows(d.address, t.address); win.ov.dropResult = "swap"; return
+            }
             if (win.shownId > 0 && win.shownId !== d.wsId) { win.ov.moveWindow(d.address, win.shownId); win.ov.dropResult = "move" }  // other monitor
         }
     }

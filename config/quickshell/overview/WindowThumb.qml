@@ -30,7 +30,9 @@ Item {
         && slotHit(ov.dragX, ov.dragY)
     // ...and makes room: it slides into the dragged window's slot (fitted, keeping its own shape), showing the swap
     readonly property var shown: {
-        const s = dropHot ? ov.dragData.slot : null
+        const ps = ov.pendingSwap   // dropped swap, waiting for Hyprland: stay in the swapped spot
+        const s = ps && ps.a === address ? ps.bSlot : ps && ps.b === address ? ps.aSlot
+                : dropHot ? ov.dragData.slot : null
         if (!s) return to
         const k = Math.min(s.w / Math.max(1, to.w), s.h / Math.max(1, to.h))
         const w = to.w * k, h = to.h * k

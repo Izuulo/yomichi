@@ -9,6 +9,15 @@ Item {
     property int wsId: -1
     readonly property var wins: wsId > 0 ? win.windowsOn(wsId) : []
     readonly property var slots: win.layout(wins)
+    // a dropped swap has landed (the two windows traded places in the order): the thumbs can follow their real slots again
+    onWinsChanged: {
+        const ps = win.ov.pendingSwap
+        if (!ps || ps.aIdx < 0 || ps.bIdx < 0) return
+        const a = wins[ps.bIdx], b = wins[ps.aIdx]
+        if (a && b && String(a.address).replace(/^0x/, "") === String(ps.a).replace(/^0x/, "")
+                   && String(b.address).replace(/^0x/, "") === String(ps.b).replace(/^0x/, ""))
+            win.ov.pendingSwap = null
+    }
 
     width: win.width
     height: win.height
