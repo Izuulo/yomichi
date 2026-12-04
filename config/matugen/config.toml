@@ -61,3 +61,8 @@ output_path = "~/.config/quickshell/lockscreen/colors.json"
 input_path  = "~/.config/matugen/templates/nvim-colors.lua"
 output_path = "~/.config/nvim/lua/matugen_colors.lua"
 post_hook   = "~/.config/nvim/matugen-reload.sh"
+
+# Tankobon desktop app (M204): the app watches this file and retints live
+[templates.tankobon]
+input_path  = "~/.config/matugen/templates/tankobon.json"
+output_path = "~/.config/tankobon/wallpaper.json"
