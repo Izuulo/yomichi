@@ -1,0 +1,4 @@
+#!/bin/sh
+# NVIDIA + Wayland: WebKitGTK dies with "Error 71 (Protocol error)" without this
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+exec "$HOME/.local/lib/anime-picker/mal-ranker" "$@"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Steam launch wrapper: stops the gpu-screen-recorder replay buffer while the game runs,
+# then turns it back on. Usage in Steam launch options: finals-launch %command%
+gsr() { env -u LD_PRELOAD -u LD_LIBRARY_PATH flatpak run --command=gsr-ui-cli com.dec05eba.gpu_screen_recorder "$1"; }
+
+# Skip Proton helpers this game does not need: Xalia (controller UI helper) and raw-HID
+# polling of the Wooting keyboard (winedevice.exe was burning ~6% of a core on it).
+export PROTON_USE_XALIA=0 PROTON_DISABLE_HIDRAW=0x31E3/0x1342
+
+# Replay already off: leave it off afterwards too.
+pgrep -f 'gpu-screen-recorder .*-replay-storage' >/dev/null || exec game-performance "$@"
+
+gsr stop-replay
+trap 'gsr start-replay' EXIT
+trap 'exit' TERM INT HUP
+game-performance "$@"

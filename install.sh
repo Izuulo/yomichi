@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Deploy this repo onto a (new) machine. Anything it would overwrite is moved to ~/.dotfiles-backup/<timestamp>/ first.
+# Root-level bits (SDDM theme, udev rules) are only printed, never run.
+set -euo pipefail
+cd "$(dirname "$0")"
+BK=~/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)
+
+put() {  # put <src in repo> <dest>
+  local src=$1 dest=$2
+  if [ -e "$dest" ] || [ -L "$dest" ]; then mkdir -p "$BK/$(dirname "${dest#$HOME/}")"; mv "$dest" "$BK/${dest#$HOME/}"; fi
+  mkdir -p "$(dirname "$dest")"
+  cp -a "$src" "$dest"
+  echo "  $dest"
+}
+
+echo "config -> ~/.config"
+for d in config/*; do put "$d" ~/.config/"$(basename "$d")"; done
+echo "home"
+put home/.Xresources ~/.Xresources
+put home/.icons/default ~/.icons/default
+put home/.icons/WhiteSur-cursors ~/.icons/WhiteSur-cursors
+echo "scripts -> ~/.local/bin"
+for f in bin/*; do put "$f" ~/.local/bin/"$(basename "$f")"; done
+echo "wallpapers"
+put wallpapers ~/Pictures/Wallpapers
+mkdir -p ~/Pictures/login-choices && put system/sddm/fuji-dusk ~/Pictures/login-choices/fuji-dusk
+
+[ -d "$BK" ] && echo "backups of replaced files: $BK"
+cat <<EOF
+
+Root steps (run yourself; review first):
+  sudo cp system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+  sudo cp -r system/sddm/fuji-dusk /usr/share/sddm/themes/   # then see system/sddm/switch-to-sddm.sh
+Then read README.md step 5 (monitors, API keys).
+EOF

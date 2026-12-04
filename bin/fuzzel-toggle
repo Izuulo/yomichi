@@ -1,0 +1,5 @@
+#!/bin/sh
+# Toggle fuzzel: close it if already open, otherwise launch it.
+# Bound to Alt+Space via ~/.local/share/applications/fuzzel-launcher.desktop
+pkill -x fuzzel 2>/dev/null && exit 0
+exec fuzzel "$@"

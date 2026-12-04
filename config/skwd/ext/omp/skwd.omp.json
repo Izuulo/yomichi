@@ -1,0 +1,137 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+  "version": 3,
+  "final_space": true,
+  "console_title_template": "{{ .Shell }} in {{ .Folder }}",
+  "palette": {
+    "primary": "#ffffff",
+    "on-primary": "#1a1a1a",
+    "primary-container": "#d9d9d9",
+    "on-primary-container": "#111111",
+    "tertiary": "#cfcfcf",
+    "on-tertiary": "#1f1f1f",
+    "tertiary-container": "#8a8a8a",
+    "on-tertiary-container": "#000000",
+    "surface": "#121212",
+    "surface-variant": "#3d3d3d",
+    "on-surface-variant": "#cccccc",
+    "error": "#ffb4ab",
+    "on-error": "#690005",
+    "outline": "#8f8f8f"
+  },
+  "blocks": [
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "segments": [
+        {
+          "type": "time",
+          "style": "powerline",
+          "powerline_symbol": "",
+          "foreground": "p:on-primary",
+          "background": "p:primary",
+          "foreground_templates": [
+            "{{ .Env.SKWD_ON_PRIMARY }}"
+          ],
+          "background_templates": [
+            "{{ .Env.SKWD_PRIMARY }}"
+          ],
+          "template": " {{ .CurrentDate | date \"15:04\" }} "
+        },
+        {
+          "type": "path",
+          "style": "powerline",
+          "powerline_symbol": "",
+          "foreground": "p:on-tertiary",
+          "background": "p:tertiary",
+          "foreground_templates": [
+            "{{ .Env.SKWD_ON_TERTIARY }}"
+          ],
+          "background_templates": [
+            "{{ .Env.SKWD_TERTIARY }}"
+          ],
+          "template": "  {{ .Path }} ",
+          "properties": {
+            "style": "agnoster_short",
+            "max_depth": 3
+          }
+        },
+        {
+          "type": "git",
+          "style": "powerline",
+          "powerline_symbol": "",
+          "foreground": "p:on-primary",
+          "background": "p:primary",
+          "foreground_templates": [
+            "{{ .Env.SKWD_ON_PRIMARY }}"
+          ],
+          "background_templates": [
+            "{{ .Env.SKWD_PRIMARY }}"
+          ],
+          "template": "  {{ .HEAD }}{{ if .Working.Changed }}  {{ .Working.String }}{{ end }}{{ if .Staging.Changed }}  {{ .Staging.String }}{{ end }} ",
+          "properties": {
+            "branch_icon": "",
+            "fetch_status": true,
+            "fetch_stash_count": true
+          }
+        },
+        {
+          "type": "status",
+          "style": "powerline",
+          "powerline_symbol": "",
+          "foreground": "p:on-error",
+          "background": "p:error",
+          "foreground_templates": [
+            "{{ .Env.SKWD_ON_ERROR }}"
+          ],
+          "background_templates": [
+            "{{ .Env.SKWD_ERROR }}"
+          ],
+          "template": "  {{ .Code }} "
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "right",
+      "overflow": "hide",
+      "segments": [
+        {
+          "type": "executiontime",
+          "style": "powerline",
+          "powerline_symbol": "",
+          "invert_powerline": true,
+          "foreground": "p:on-surface-variant",
+          "background": "p:surface-variant",
+          "foreground_templates": [
+            "{{ .Env.SKWD_ON_SURFACE_VARIANT }}"
+          ],
+          "background_templates": [
+            "{{ .Env.SKWD_SURFACE_VARIANT }}"
+          ],
+          "template": "  {{ .FormattedMs }} ",
+          "properties": {
+            "threshold": 2000,
+            "style": "roundrock"
+          }
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "text",
+          "style": "plain",
+          "foreground": "p:primary",
+          "foreground_templates": [
+            "{{ .Env.SKWD_PRIMARY }}"
+          ],
+          "template": "❯ "
+        }
+      ]
+    }
+  ]
+}

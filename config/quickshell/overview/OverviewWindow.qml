@@ -1,0 +1,228 @@
+// One monitor's Mission Control: desktop strip on top, current desktop's windows spread out below.
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+
+PanelWindow {
+    id: win
+    readonly property var ovw: win
+    required property var ov
+    readonly property var c: ov.colors
+
+    readonly property var mon: Hyprland.monitorFor(screen)
+    readonly property int off: ov.offsetFor(screen?.name ?? "")
+    readonly property int activeId: mon?.activeWorkspace?.id ?? -1
+    readonly property bool isFocused: Hyprland.focusedMonitor === mon
+
+    // 0 = closed (thumbnails sit exactly on the real windows), 1 = fully open
+    // `go` flips a moment after the overlay is mapped, so the animation never runs while nothing is on screen yet
+    property bool go: false
+    property real p: ov.open && go ? 1 : 0
+    Timer { id: goTimer; interval: 45; onTriggered: win.go = true }
+    Connections {
+        target: win.ov
+        function onOpenChanged() { if (win.ov.open) goTimer.restart(); else { goTimer.stop(); win.go = false } }
+    }
+    Behavior on p { NumberAnimation { duration: win.ov.open ? 240 : 190; easing.type: win.ov.open ? Easing.OutQuart : Easing.OutCubic } }
+
+    visible: ov.open || p > 0.001
+    color: "transparent"
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "quickshell-overview"
+    WlrLayershell.keyboardFocus: ov.open && isFocused ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    // ---------- data ----------
+    function windowsOn(wsId) {
+        void Hyprland.toplevels.values.length
+        return Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.id === wsId
+            && t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false && !t.lastIpcObject.hidden)
+    }
+    function geom(t) {   // window rect relative to this monitor
+        const o = t.lastIpcObject
+        return { x: o.at[0] - (mon?.x ?? 0), y: o.at[1] - (mon?.y ?? 0), w: o.size[0], h: o.size[1] }
+    }
+    readonly property var current: windowsOn(activeId)
+
+    // ---------- layout ----------
+    readonly property real stripH: 190
+    readonly property real cardH: 104
+    readonly property real cardW: cardH * width / Math.max(1, height)
+    readonly property rect area: Qt.rect(90, stripH + 30, width - 180, height - stripH - 110)
+
+    // Pick the row count that lets the windows be as big as possible; never upscale.
+    function layout(list) {
+        const n = list.length
+        if (n === 0) return []
+        const gap = 36
+        let best = null
+        for (let rows = 1; rows <= n; rows++) {
+            const cols = Math.ceil(n / rows)
+            const cw = (area.width - gap * (cols - 1)) / cols
+            const ch = (area.height - gap * (rows - 1) - 34 * rows) / rows   // 34 = title under each
+            if (cw <= 0 || ch <= 0) continue
+            let total = 0
+            const sizes = list.map(t => {
+                const g = geom(t)
+                const s = Math.min(1, cw / g.w, ch / g.h)
+                total += g.w * s * g.h * s
+                return { w: g.w * s, h: g.h * s }
+            })
+            if (!best || total > best.total) best = { rows, cols, cw, ch, sizes, total }
+        }
+        if (!best) return list.map(t => geom(t))
+        const out = []
+        const rowH = best.ch + 34
+        const top = area.y + (area.height - (best.rows * rowH + gap * (best.rows - 1))) / 2
+        for (let r = 0; r < best.rows; r++) {
+            const items = best.sizes.slice(r * best.cols, (r + 1) * best.cols)
+            const rowW = items.reduce((a, s) => a + s.w, 0) + gap * (items.length - 1)
+            let x = area.x + (area.width - rowW) / 2
+            items.forEach(s => {
+                out.push({ x: x, y: top + r * (rowH + gap) + (best.ch - s.h) / 2, w: s.w, h: s.h })
+                x += s.w + gap
+            })
+        }
+        return out
+    }
+    
+    // ---------- background: the wallpaper, blurred + dimmed ----------
+    Image {
+        id: wall
+        anchors.fill: parent
+        source: win.ov.wallpaper
+        fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(win.width / 2, win.height / 2)
+        cache: false
+        visible: false
+    }
+    MultiEffect {
+        anchors.fill: parent
+        source: wall
+        opacity: win.p
+        blurEnabled: true
+        blurMax: 48
+        blur: 0.55
+        brightness: 0.04
+        saturation: 0.3
+    }
+    Rectangle { anchors.fill: parent; color: win.c.surface; opacity: 0.08 * win.p }
+
+    Item {
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Escape) { win.ov.close(); event.accepted = true }
+            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                const n = event.key - Qt.Key_0
+                if (n <= win.ov.spaces) win.ov.gotoWorkspace(win.off + n, false)
+                event.accepted = true
+            }
+            else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                win.step(event.key === Qt.Key_Right ? 1 : -1); event.accepted = true
+            }
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && win.current.length > 0) {
+                win.ov.focusWindow(win.current[0].address); event.accepted = true
+            }
+        }
+        // click on nothing = close (onto the desktop being shown); scroll = slide between desktops
+        MouseArea {
+            anchors.fill: parent
+            onClicked: win.ov.close()
+            onWheel: wheel => {
+                if (slideAnim.running) return
+                const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x
+                if (d !== 0) win.step(d < 0 ? 1 : -1)
+            }
+        }
+    }
+
+    // ---------- the desktop strip ----------
+    Item {
+        id: strip
+        width: parent.width
+        height: win.stripH
+        y: -win.stripH * 0.6 * (1 - win.p)
+        opacity: win.p
+
+        Row {
+            id: cards
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 34
+            spacing: 26
+
+            Repeater {
+                model: win.ov.spaces
+                DesktopCard {
+                    required property int index
+                    num: index + 1
+                    wsId: win.off + index + 1
+                    win: ovw
+                }
+            }
+            // + new desktop
+            Rectangle {
+                visible: win.ov.spaces < win.ov.link
+                width: win.cardH * 0.7
+                height: win.cardH
+                radius: 14
+                color: addHover.hovered ? Qt.alpha(win.c.primary, 0.22) : Qt.alpha(win.c.surface_container, 0.5)
+                border.width: 1
+                border.color: Qt.alpha(win.c.primary, addHover.hovered ? 0.8 : 0.25)
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: win.c.on_surface
+                    font.pixelSize: 38
+                    font.weight: Font.Light
+                }
+                HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: win.ov.addSpace() }
+            }
+        }
+    }
+
+    // ---------- the spread-out windows (two layers, so switching desktops slides) ----------
+    property int shownId: -1
+    property int prevId: -1
+    property int dir: 1          // +1 = new desktop comes in from the right
+    property real slide: 1
+    NumberAnimation { id: slideAnim; target: win; property: "slide"; from: 0; to: 1; duration: win.ov.open ? 380 : 190; easing.type: Easing.OutCubic }
+    onActiveIdChanged: {
+        // also while the close animation runs, so the content never swaps in one frame
+        if (visible && shownId > 0 && activeId > 0 && activeId !== shownId) {
+            prevId = shownId
+            dir = activeId > shownId ? 1 : -1
+            shownId = activeId
+            slideAnim.restart()
+        } else {
+            shownId = activeId
+        }
+    }
+    Component.onCompleted: shownId = activeId
+    Connections {   // re-sync silently when opening (the desktop may have changed while closed)
+        target: win.ov
+        function onOpenChanged() { if (win.ov.open) { slideAnim.stop(); win.slide = 1; win.shownId = win.activeId } }
+    }
+    function step(d) {   // slide to the neighbouring desktop
+        const cur = activeId - off
+        const n = cur + d
+        if (cur >= 1 && n >= 1 && n <= ov.spaces) ov.gotoWorkspace(off + n, false)
+    }
+
+    Spread {
+        win: ovw
+        wsId: win.prevId
+        visible: slideAnim.running
+        x: -win.dir * win.width * win.slide
+    }
+    Spread {
+        win: ovw
+        wsId: win.shownId
+        x: win.dir * win.width * (1 - win.slide)
+    }
+}

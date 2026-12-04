@@ -1,0 +1,7 @@
+com.dec05eba.gpu_screen_recorder
+com.heroicgameslauncher.hgl
+com.jetbrains.IntelliJ-IDEA-Community
+com.pokemmo.PokeMMO
+com.vysp3r.ProtonPlus
+org.prismlauncher.PrismLauncher
+org.vinegarhq.Sober

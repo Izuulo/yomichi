@@ -1,0 +1,70 @@
+// Lean Hyprland bar: ASUS (DP-3) only, separate rounded pills. Colours: colors.css (matugen).
+{
+    "output": "DP-3",
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "spacing": 0,
+    "reload_style_on_change": true,
+
+    "modules-left": ["hyprland/workspaces", "cpu", "memory", "custom/gputemp", "mpris", "custom/cava"],
+    "modules-center": [],
+    "modules-right": ["tray", "network", "pulseaudio", "clock", "custom/power"],
+
+    "hyprland/workspaces": {
+        "all-outputs": false,   // only the ASUS half of each linked pair (1-5)
+        "format": "{icon}",
+        "format-icons": { "active": "", "visible": "", "urgent": "", "empty": "", "default": "" },
+        "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'm-1' })\"",
+        "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'm+1' })\""
+    },
+    "cpu": { "interval": 3, "format": " {usage}%", "tooltip": true },
+    "memory": { "interval": 5, "format": " {percentage}%", "tooltip-format": "{used:0.1f} / {total:0.1f} GiB" },
+    "custom/gputemp": {
+        "exec": "nvidia-smi --query-gpu=temperature.gpu,utilization.gpu --format=csv,noheader,nounits | awk -F', ' '{printf \"{\\\"text\\\":\\\"%s°\\\",\\\"tooltip\\\":\\\"RTX 5070 Ti  %s°C  %s%% load\\\"}\\n\", $1, $1, $2}'",
+        "return-type": "json",
+        "interval": 5,
+        "format": "󰢮 {}"
+    },
+    "mpris": {
+        "format": "{player_icon} {title} · {artist}",
+        "format-paused": "{status_icon} {title} · {artist}",
+        "player-icons": { "default": "󰎆", "spotify": "", "brave": "" },
+        "status-icons": { "paused": "" },
+        "title-len": 28, "artist-len": 18,
+        "tooltip-format": "{player}: {title} · {artist} ({album})"
+    },
+    "custom/cava": {
+        "exec": "~/.config/waybar/cava.sh",
+        "format": "{}",
+        "tooltip": false,
+        "on-click": "playerctl play-pause"
+    },
+    "tray": { "icon-size": 16, "spacing": 10 },
+    "network": {
+        "format-wifi": "󰖩 {essid}",
+        "format-ethernet": "󰈀 wired",
+        "format-disconnected": "󰖪 offline",
+        "tooltip-format": "{ifname}  {ipaddr}\n {bandwidthDownBytes}   {bandwidthUpBytes}",
+        "interval": 5,
+        "on-click": "nm-connection-editor"
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰝟 muted",
+        "format-icons": { "headphone": "󰋋", "default": ["󰕿", "󰖀", "󰕾"] },
+        "scroll-step": 5,
+        "on-click": "pwvucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "clock": {
+        "format": "󰃭 {:%a %d %b   %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>",
+        "calendar": { "mode": "month", "format": { "today": "<b><u>{}</u></b>" } }
+    },
+    "custom/power": {
+        "format": "⏻",
+        "tooltip": false,
+        "on-click": "~/.config/hypr/scripts/powermenu.sh"
+    }
+}
