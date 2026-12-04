@@ -1,5 +1,6 @@
 anydesk-bin
 bambustudio-bin
+cbonsai
 claude-cowork-service
 claude-desktop-extra
 expressvpn
@@ -7,6 +8,7 @@ kwin-effects-better-blur-dx
 linux-wallpaperengine-git
 notion-app-enhanced
 osu-lazer-bin
+pipes.sh
 plasma6-applets-panel-colorizer
 plasma6-wallpapers-smart-video-wallpaper-reborn
 protonhax-git

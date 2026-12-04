@@ -6,6 +6,8 @@ alsa-plugins
 alsa-utils
 amd-ucode
 ark
+asciiquarium
+astroterm
 awesome-terminal-fonts
 awww
 base
@@ -51,6 +53,7 @@ cava
 char-white
 chwd
 cliphist
+cmatrix
 cpupower
 cryptsetup
 curl
@@ -148,6 +151,7 @@ linux-cachyos-nvidia-open
 linux-firmware
 localsend
 logrotate
+lolcat
 lsb-release
 lsscsi
 lvm2
@@ -181,6 +185,7 @@ npm
 nss-mdns
 nvidia-settings
 nvidia-utils
+nyancat
 obsidian
 ollama
 ollama-cuda
@@ -217,6 +222,7 @@ plocate
 plymouth
 plymouth-kcm
 podman
+pokemon-colorscripts-git
 polkit-gnome
 poppler-glib
 power-profiles-daemon
@@ -266,6 +272,7 @@ ttf-jetbrains-mono-nerd
 ttf-liberation
 ttf-meslo-nerd
 ttf-opensans
+tty-clock
 ufw
 ufw-extras
 unrar

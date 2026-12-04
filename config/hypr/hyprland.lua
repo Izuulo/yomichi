@@ -258,6 +258,7 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 -- Don't let the screen idle/lock while anything is fullscreen (videos, games)
 hl.window_rule({ match = { class = ".*" }, idle_inhibit = "fullscreen" })
 hl.window_rule({ match = { class = "^cava$" }, float = true, size = { 900, 260 }, move = { "(monitor_w-900)/2", "monitor_h-320" }, no_focus = false })
+hl.window_rule({ match = { class = "^termfx$" }, float = true, size = "(monitor_w*0.6) (monitor_h*0.6)", center = true })
 -- Dialogs
 hl.window_rule({ match = { title = "^(Open|Save|Select).*(File|Folder|As).*$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(org.pulseaudio.pavucontrol|com.saivert.pwvucontrol|blueman-manager|nm-connection-editor)$" }, float = true, size = "(monitor_w*0.5) (monitor_h*0.6)", center = true })
@@ -286,6 +287,7 @@ hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
+hl.layer_rule({ match = { namespace = "^skwd-wall" }, no_anim = true })            -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
 
 ---------------------------------------------------------------------------
 -- Keybinds (mostly the same as Caelestia's, so muscle memory carries over)
@@ -300,6 +302,7 @@ bind("SUPER + Space",   exec("pkill -x rofi || rofi -show drun"))
 bind("SUPER + T", exec(terminal))
 bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim (LazyVim)
 bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))  -- music visualiser, toggle
+bind("SUPER + ALT + A", exec("kitty --class termfx -e termfx"))  -- terminal animations menu (~/.local/bin/termfx)
 bind("SUPER + W", exec(browser))
 bind("SUPER + C", exec(editor))
 bind("SUPER + E", exec(files))

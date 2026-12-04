@@ -29,7 +29,7 @@ $R ~/.icons/WhiteSur-cursors/ home/.icons/WhiteSur-cursors/
 
 # own scripts in ~/.local/bin (text only, no downloaded binaries)
 mkdir -p bin
-for f in fuzzel-toggle finals-launch fleasion-launch palesp-launch anime-picker; do
+for f in fuzzel-toggle finals-launch fleasion-launch palesp-launch anime-picker termfx; do
   [ -f ~/.local/bin/$f ] && cp ~/.local/bin/$f bin/
 done
 
