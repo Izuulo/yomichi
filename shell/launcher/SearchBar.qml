@@ -1,0 +1,82 @@
+// Glyph + text field. All keyboard handling lives here (faces get focus while open; Esc returns).
+// A face can take text from the bar: while its `barHint` isn't "", the bar is editable with that hint, Enter calls
+// `barSubmit(text)` (true clears the bar) and other keys go to `barKey(event)` (true when the face used the key).
+import QtQuick
+
+Item {
+    id: bar
+    required property var sp
+    required property var api
+    readonly property var c: api.colors
+    readonly property var faceManifest: sp.face ? sp.manifestOf(sp.face) : null
+    readonly property var barFace: sp.face && sp.faceItem && sp.faceItem.barHint !== undefined ? sp.faceItem : null
+    readonly property string barHint: barFace ? barFace.barHint : ""
+    onBarHintChanged: if (barHint && sp.open) input.forceActiveFocus()
+
+    Text {
+        id: glyph
+        x: 20
+        anchors.verticalCenter: parent.verticalCenter
+        text: String.fromCodePoint(bar.faceManifest ? 0xF004D : 0xF0349)   // arrow-left : magnify
+        font.family: bar.api.font
+        font.pixelSize: 22
+        color: bar.c.on_surface_variant
+        MouseArea { anchors.fill: parent; enabled: !!bar.faceManifest; cursorShape: Qt.PointingHandCursor; onClicked: bar.sp.closeFace() }
+    }
+
+    TextInput {
+        id: input
+        anchors { left: glyph.right; leftMargin: 14; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+        font.family: bar.api.font
+        font.pixelSize: 22
+        color: bar.c.on_surface
+        selectionColor: bar.c.primary
+        selectedTextColor: bar.c.on_primary
+        readOnly: !!bar.faceManifest && !bar.barHint
+        focus: true
+        clip: true
+        onTextEdited: if (!bar.faceManifest) bar.sp.text = text
+
+        Text {
+            anchors.fill: parent
+            verticalAlignment: Text.AlignVCenter
+            visible: !input.text || (!!bar.faceManifest && !bar.barHint)
+            text: bar.barHint || (bar.faceManifest ? bar.faceManifest.faceTitle : "Spotlight Search")
+            font: input.font
+            color: Qt.alpha(bar.c.on_surface_variant, 0.6)
+        }
+
+        Keys.onPressed: event => {
+            const ctrl = event.modifiers & Qt.ControlModifier
+            const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+            if (bar.barFace) {
+                if (enter && !ctrl && bar.barHint && input.text.trim()) {
+                    if (!event.isAutoRepeat && bar.barFace.barSubmit(input.text)) input.text = ""
+                    event.accepted = true
+                    return
+                }
+                // Ctrl+C with a selection copies it as usual; everything else the face can take first.
+                const copying = ctrl && event.key === Qt.Key_C && input.selectedText !== ""
+                if (!copying && bar.barFace.barKey(event)) { event.accepted = true; return }
+                if (enter) { event.accepted = true; return }
+            }
+            if (event.key === Qt.Key_Escape) {
+                if (bar.sp.face) bar.sp.closeFace(); else bar.sp.hide()
+            } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
+                bar.sp.move(1)
+            } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
+                bar.sp.move(-1)
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                bar.sp.activate(undefined, { ctrl: !!ctrl })   // flushes a pending rebuild, then runs the selected item
+            } else return
+            event.accepted = true
+        }
+    }
+
+    Connections {
+        target: bar.sp
+        function onTextChanged() { if (input.text !== bar.sp.text) input.text = bar.sp.text }
+        function onOpenChanged() { if (bar.sp.open) input.forceActiveFocus() }
+        function onFaceChanged() { input.text = bar.sp.text; if (!bar.sp.face) input.forceActiveFocus() }
+    }
+}

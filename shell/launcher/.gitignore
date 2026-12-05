@@ -1,0 +1,6 @@
+# local backups from in-place edits
+.backup-*/
+# Claude Code session checklists
+.claude/
+# Lumen plugin lives in github.com/Izuulo/lumen-search (integrations/spotlight/lumen), symlinked in
+plugins/lumen
