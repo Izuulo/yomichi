@@ -24,6 +24,8 @@ echo "home"
 put home/.Xresources ~/.Xresources
 put home/.icons/default ~/.icons/default
 put home/.icons/WhiteSur-cursors ~/.icons/WhiteSur-cursors
+gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true
+echo "  icons: install WhiteSur-icon-theme (github.com/vinceliuice/WhiteSur-icon-theme) into ~/.local/share/icons"
 echo "scripts -> ~/.local/bin"
 for f in bin/*; do put "$f" ~/.local/bin/"$(basename "$f")"; done
 echo "wallpapers"
