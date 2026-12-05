@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=*.bak* --exclude=.claude"
 
 # ~/.config apps (the Hyprland desktop + its tools)
-CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole
+CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole xdg-desktop-portal
          gtk-3.0 gtk-4.0 qt6ct Kvantum yazi btop skwd skwd-wall spicetify xsettingsd)
 mkdir -p config
 for c in "${CONFIGS[@]}"; do [ -e ~/.config/$c ] && $R ~/.config/$c/ config/$c/; done
@@ -41,6 +41,7 @@ mkdir -p bin
 for f in fuzzel-toggle finals-launch fleasion-launch palesp-launch anime-picker termfx theme-mode; do
   [ -f ~/.local/bin/$f ] && cp ~/.local/bin/$f bin/
 done
+ln -sfn theme-mode bin/tm
 
 # wallpapers + SDDM login theme
 $R ~/Pictures/Wallpapers/ wallpapers/

@@ -12,10 +12,10 @@ style = stereo
 [color]
 gradient = 1
 gradient_count = 4
-gradient_color_1 = '#bf916b'
-gradient_color_2 = '#8d9da1'
-gradient_color_3 = '#76a1ac'
-gradient_color_4 = '#2c5761'
+gradient_color_1 = '#e2e2e2'
+gradient_color_2 = '#c6c6c6'
+gradient_color_3 = '#ffffff'
+gradient_color_4 = '#5e5e5e'
 [smoothing]
 noise_reduction = 85
 monstercat = 1
