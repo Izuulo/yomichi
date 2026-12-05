@@ -1,6 +1,6 @@
 <script lang="ts">
   import { conversations } from './conversations.svelte';
-  import { groupByDay } from './history';
+  import { groupByDay, highlight } from './history';
 
   let {
     mode,
@@ -28,7 +28,20 @@
   /** The chat asking "Delete this chat?", if any. */
   let confirming = $state<number | null>(null);
 
-  const groups = $derived(groupByDay(conversations.list));
+  /** Narrows the list to chats whose title contains this, ignoring case. */
+  let filter = $state('');
+  const needle = $derived(filter.trim().toLowerCase());
+  const shown = $derived(needle
+    ? conversations.list.filter((c) => c.title.toLowerCase().includes(needle))
+    : conversations.list);
+  const groups = $derived(groupByDay(shown));
+
+  function onsearchkey(event: KeyboardEvent) {
+    if (event.key === 'Escape' && filter) {
+      event.stopPropagation();
+      filter = '';
+    }
+  }
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'Escape' && confirming !== null) {
@@ -42,6 +55,17 @@
   {onpointerenter} {onpointerleave}>
   <!-- Room for the window's sidebar toggle, which stays put above this. -->
   <div class="head" data-tauri-drag-region></div>
+
+  <label class="search">
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" bind:value={filter} onkeydown={onsearchkey} placeholder="Search chats"
+      aria-label="Search chats" spellcheck="false" autocomplete="off" />
+    {#if filter}
+      <button class="clear" aria-label="Clear search" title="Clear" onclick={() => (filter = '')}>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    {/if}
+  </label>
 
   <div class="actions">
     <button class="action" onclick={onnew}>
@@ -64,7 +88,7 @@
                 <button class="word" autofocus onclick={() => (confirming = null)}>Cancel</button>
               {:else}
                 <button class="open" aria-current={chat.id === current ? 'page' : undefined}
-                  title={chat.title} onclick={() => onopen(chat.id)}>{chat.title}</button>
+                  title={chat.title} onclick={() => onopen(chat.id)}>{#each highlight(chat.title, filter) as part, p (p)}{#if part.match}<b>{part.text}</b>{:else}{part.text}{/if}{/each}</button>
                 <button class="remove" aria-label={`Delete “${chat.title}”`} title="Delete"
                   onclick={() => (confirming = chat.id)}>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/></svg>
@@ -75,6 +99,9 @@
         </ul>
       </section>
     {/each}
+    {#if needle && conversations.list.length && !shown.length}
+      <p class="empty">No chats match “{filter.trim()}”.</p>
+    {/if}
     {#if conversations.loaded && !conversations.list.length && !conversations.error}
       <p class="empty">Your chats will show up here.</p>
     {/if}
@@ -108,6 +135,26 @@
   .sidebar.hidden { transform: translateX(calc(-100% - 24px)); }
   @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
   .head { height: 40px; flex: none; }
+  .search {
+    display: flex; align-items: center; gap: 8px; flex: none;
+    padding: 0 6px 0 10px; height: 32px; border-radius: 8px;
+    background: var(--field); color: var(--muted);
+    transition: background 180ms var(--ease);
+  }
+  .search:focus-within { background: var(--hover); box-shadow: inset 0 0 0 1px var(--rule); }
+  .search input {
+    flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none;
+    color: var(--fg); font: inherit; font-size: 13.5px;
+  }
+  .search input::placeholder { color: var(--muted); opacity: 0.8; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .clear {
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .clear:hover { color: var(--fg); background: var(--hover); }
+  .open b { font-weight: 600; color: var(--fg); }
   .actions { display: flex; flex-direction: column; gap: 2px; }
   .action {
     display: flex; align-items: center; gap: 10px; width: 100%;
