@@ -424,8 +424,6 @@ end
 bind("SUPER + TAB", hl.dsp.global("quickshell:overview"))   -- Mission Control (qs -c overview daemon; scripts/overview.sh starts it by hand)
 bind("SUPER + K", toggle_link)   -- link / unlink the two monitors' workspaces (toast says which)
 toggle_workspace_link = toggle_link   -- global, so scripts can run: hyprctl eval "toggle_workspace_link()"
-bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "m+1" }))
-bind("SUPER + mouse_up",   hl.dsp.focus({ workspace = "m-1" }))
 bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))
 bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))
 -- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor.
@@ -451,6 +449,9 @@ local function step_workspace(dir)
 end
 bind("CTRL + SUPER + Right", function() step_workspace(1) end)
 bind("CTRL + SUPER + Left",  function() step_workspace(-1) end)
+-- Super+scroll: same no-wrap stepping (stops + bounces at the first/last workspace)
+bind("SUPER + mouse_down", function() step_workspace(1) end)
+bind("SUPER + mouse_up",   function() step_workspace(-1) end)
 bind("SUPER + S",       hl.dsp.workspace.toggle_special("special"))
 bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special" }))
 bind("SUPER + M",       hl.dsp.workspace.toggle_special("music"))
