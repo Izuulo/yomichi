@@ -2,7 +2,7 @@ schema_version = 1
 
 [browser]
 always_show_tab_bar = false
-background_opacity = 0.7
+background_opacity = 0.35
 operations_button = "never"
 show_new_folder_button = false
 show_preview = false
