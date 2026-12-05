@@ -1,0 +1,10 @@
+{
+  "appearance": { "dim": 0.35, "blur": false, "panelOpacity": 0.86, "position": "upper" },
+  "web": { "browser": "brave", "engine": "https://search.brave.com/search?q={query}" },
+  "plugins": { "disabled": [] },
+  "shortcuts": [
+    { "keyword": "gh", "name": "GitHub", "type": "url", "target": "https://github.com", "search": "https://github.com/search?q={query}" },
+    { "keyword": "ff", "name": "Firefox", "type": "app", "target": "firefox" },
+    { "keyword": "top", "name": "btop", "type": "command", "target": "kitty -e btop" }
+  ]
+}

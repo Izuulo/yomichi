@@ -2,6 +2,7 @@
 // A face can take text from the bar: while its `barHint` isn't "", the bar is editable with that hint, Enter calls
 // `barSubmit(text)` (true clears the bar) and other keys go to `barKey(event)` (true when the face used the key).
 import QtQuick
+import "core"
 
 Item {
     id: bar
@@ -18,17 +19,17 @@ Item {
         x: 20
         anchors.verticalCenter: parent.verticalCenter
         text: String.fromCodePoint(bar.faceManifest ? 0xF004D : 0xF0349)   // arrow-left : magnify
-        font.family: bar.api.font
-        font.pixelSize: 22
-        color: bar.c.on_surface_variant
-        MouseArea { anchors.fill: parent; enabled: !!bar.faceManifest; cursorShape: Qt.PointingHandCursor; onClicked: bar.sp.closeFace() }
+        font.family: bar.api.monoFont
+        font.pixelSize: Math.round(22 * bar.api.textScale)
+        color: back.containsMouse ? bar.c.on_surface : bar.c.on_surface_variant
+        Press { id: back; anchors.margins: -8; enabled: !!bar.faceManifest; hoverScale: 1.15; pressScale: 0.85; onClicked: bar.sp.closeFace() }
     }
 
     TextInput {
         id: input
         anchors { left: glyph.right; leftMargin: 14; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
         font.family: bar.api.font
-        font.pixelSize: 22
+        font.pixelSize: Math.round(22 * bar.api.textScale)
         color: bar.c.on_surface
         selectionColor: bar.c.primary
         selectedTextColor: bar.c.on_primary

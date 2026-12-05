@@ -1,5 +1,6 @@
 // One result: icon (or Nerd Font glyph), title, dim subtitle. Highlighted when selected.
 import QtQuick
+import "core"
 
 Rectangle {
     id: row
@@ -28,8 +29,8 @@ Rectangle {
         visible: !icon.visible
         anchors.centerIn: icon
         text: row.entry && row.entry.glyph ? row.entry.glyph : String.fromCodePoint(0xF0214)   // file
-        font.family: row.api.font
-        font.pixelSize: 20
+        font.family: row.api.monoFont
+        font.pixelSize: Math.round(20 * row.api.textScale)
         color: row.fg
     }
     Text {
@@ -39,7 +40,7 @@ Rectangle {
         elide: Text.ElideRight
         text: row.entry ? row.entry.title : ""
         font.family: row.api.font
-        font.pixelSize: 15
+        font.pixelSize: Math.round(15 * row.api.textScale)
         color: row.fg
     }
     Text {
@@ -49,14 +50,13 @@ Rectangle {
         text: visible ? row.entry.subtitle : ""
         elide: Text.ElideMiddle
         font.family: row.api.font
-        font.pixelSize: 12
+        font.pixelSize: Math.round(12 * row.api.textScale)
         color: row.fg
         opacity: 0.6
     }
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+    Press {
+        hoverScale: 1
+        pressScale: 0.97
         onClicked: row.clicked()
         onPositionChanged: row.hovered()   // only on real pointer motion, not when rows slide under a parked cursor
     }

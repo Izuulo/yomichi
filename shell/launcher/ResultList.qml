@@ -64,7 +64,7 @@ ListView {
             anchors.bottomMargin: 5
             text: d.isHeader ? d.title.toUpperCase() : ""
             font.family: list.api.font
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * list.api.textScale)
             font.letterSpacing: 1
             font.weight: Font.DemiBold
             color: list.c.on_surface_variant

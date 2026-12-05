@@ -1,6 +1,6 @@
 // Spotlight search: one search bar that results, previews and plugin "faces" unfold out of.
 // Daemon: `qs -c spotlight -d -n` (hyprland.lua). Toggle: ~/.config/hypr/scripts/spotlight.sh
-// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | setText <text> | dump
+// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | faceWith <id> <arg> | setText <text> | dump
 // Testing without taking keyboard focus: SPOTLIGHT_NOFOCUS=1. Plugins: plugins/<id>/, see README.md.
 import QtQuick
 import Quickshell
@@ -10,6 +10,8 @@ import "lib/query.js" as Query
 import "lib/rank.js" as Rank
 import "lib/plugins.js" as Plugins
 import "lib/usage.js" as Usage
+import "lib/settings.js" as Settings
+import "lib/browser.js" as Browser
 
 ShellRoot {
     id: root
@@ -53,17 +55,52 @@ ShellRoot {
     }
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.home + "/.cache/spotlight"])
 
+    // ---- settings (~/.config/spotlight/settings.json, or $SPOTLIGHT_SETTINGS for tests; see lib/settings.js) ----
+    readonly property string settingsPath: Quickshell.env("SPOTLIGHT_SETTINGS") || root.home + "/.config/spotlight/settings.json"
+    property var settings: Settings.defaults()
+    FileView {
+        id: settingsFile
+        path: root.settingsPath
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: {
+            const t = text()
+            if (!t.trim()) { root.settings = Settings.defaults(); return }
+            // A half-edited file keeps the last good settings, so saving from the face can't wipe it to defaults.
+            try { root.settings = Settings.normalize(JSON.parse(t)) }
+            catch (e) { console.warn("spotlight: settings.json is not valid JSON, keeping the last good settings:", e) }
+        }
+    }
+    function saveSettings(next) {
+        settings = Settings.normalize(next)
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")"', "sh", root.settingsPath])
+        settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
+    }
+    // Plugins turned off in Settings stay loaded; they just aren't asked, so turning one back on is instant.
+    readonly property var live: Plugins.enabledOnly(manifests, settings.plugins.disabled)
+    function enabled(id) { return live.some(m => m.id === id) }
+    onSettingsChanged: if (open && face === "") search()
+
     // ---- what plugins get (root.api; the id differs so `api: root.api` bindings can't bind to themselves) ----
     readonly property QtObject api: apiObj
     QtObject {
         id: apiObj
         readonly property string home: root.home
         readonly property var colors: root.colors
-        readonly property string font: "JetBrainsMono Nerd Font"
+        // The text font (Settings → Appearance → Fonts). monoFont stays the monospaced Nerd Font: icon glyphs and code.
+        readonly property string font: root.settings.appearance.font || monoFont
+        readonly property string monoFont: "JetBrainsMono Nerd Font"
+        readonly property real textScale: root.settings.appearance.textSize   // search bar and results
+        readonly property var settings: root.settings
+        readonly property var manifests: root.manifests
+        function saveSettings(next) { root.saveSettings(next) }
         function close() { root.hide() }
         function openFace(id, arg) { root.openFace(id, arg) }
         function closeFace() { root.closeFace() }
         function run(argv) { Quickshell.execDetached(argv) }
+        // Opens a URL in the browser from Settings, here: a new tab in its window on this workspace, else a new window.
+        function openUrl(url) { root.openUrl(url) }
         function copy(text) { Quickshell.execDetached(["wl-copy", "--", text]) }
         function hypr(lua) { Quickshell.execDetached(["hyprctl", "dispatch", lua]) }
         function usageBoost(key) { return Usage.boost(root.usage, key, Date.now()) }
@@ -77,10 +114,33 @@ ShellRoot {
         }
     }
 
+    // ---- opening URLs on the current workspace (lib/browser.js) ----
+    property var urlQueue: []
+    function openUrl(url) {
+        urlQueue = urlQueue.concat([url])
+        if (!clientsProc.running) clientsProc.running = true
+    }
+    Process {
+        id: clientsProc
+        command: ["hyprctl", "-j", "clients"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let clients = []
+                try { clients = JSON.parse(text) } catch (e) { console.warn("spotlight: hyprctl clients:", e) }
+                const cmd = root.settings.web.browser
+                const ws = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+                const addr = Browser.windowOn(clients, ws, Browser.key(cmd))
+                const urls = root.urlQueue
+                root.urlQueue = []
+                for (const u of urls) Quickshell.execDetached(["sh", "-c", Browser.script(cmd, u, addr)])
+            }
+        }
+    }
+
     // ---- plugins: every plugins/*/plugin.json ----
     property var manifests: []
     property var providers: ({})
-    property var prefixes: ({})
+    readonly property var prefixes: Plugins.prefixMap(live)
     Process {
         running: true
         command: ["sh", "-c", 'for f in "$1"/plugins/*/plugin.json; do [ -e "$f" ] || continue; printf "%s\\t" "$(dirname "$f")"; tr -d "\\n" < "$f"; echo; done', "sh", root.dir]
@@ -110,7 +170,6 @@ ShellRoot {
         }
         manifests = list
         providers = provs
-        prefixes = Plugins.prefixMap(list)
         console.info("spotlight: plugins", list.map(m => m.id).join(", "))
         search()
     }
@@ -130,7 +189,7 @@ ShellRoot {
         for (const id in providers) {
             const p = providers[id]
             const mine = parsed.plugin === id
-            const active = parsed.plugin === "" || mine
+            const active = root.enabled(id) && (parsed.plugin === "" || mine)
             const t = active ? parsed.term : ""
             p.term = t
             p.prefixed = mine
@@ -175,7 +234,7 @@ ShellRoot {
             groups.push({ plugin: m.id, section: m.section, order: m.order, weight: m.weight, items: p.results })
         }
         if (parsed.plugin === "") {
-            const faces = Plugins.faceResults(manifests, parsed.term)
+            const faces = Plugins.faceResults(live, parsed.term)
             if (faces.length) groups.push({ plugin: "faces", section: "Panels", order: 15, weight: 1, items: faces })
         }
         // A prefix ("@", ">", "/", "=") means one plugin only: show all of its rows, not 5.
@@ -236,13 +295,37 @@ ShellRoot {
         function show(): void { root.show() }
         function hide(): void { root.hide() }
         function face(id: string): void { root.openFace(id) }
+        function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
         function setText(text: string): void { root.text = text }
         function dump(): string {
             const v = root.view
             return JSON.stringify({
-                open: root.open, screen: root.screenName, face: root.face, selected: root.selected, hint: root.prefixHint,
+                open: root.open, screen: root.screenName, look: root.settings.appearance,
+                shortcuts: root.settings.shortcuts.length, disabled: root.settings.plugins.disabled, face: root.face, selected: root.selected, hint: root.prefixHint,
                 rows: v.rows.map(r => r.kind === "header" ? "# " + r.title : v.items[r.index].title)
             })
+        }
+    }
+
+    // The backdrop: blur on -> the "backdrop" namespace (blurred by the Hyprland rule), else a plain dim, else none.
+    Variants {
+        model: root.settings.appearance.blur ? Quickshell.screens : []
+        Backdrop {
+            required property var modelData
+            screen: modelData
+            screenName: modelData.name
+            sp: root
+            ns: "quickshell-spotlight-backdrop"
+        }
+    }
+    Variants {
+        model: !root.settings.appearance.blur && root.settings.appearance.dim > 0 ? Quickshell.screens : []
+        Backdrop {
+            required property var modelData
+            screen: modelData
+            screenName: modelData.name
+            sp: root
+            ns: "quickshell-spotlight-dim"
         }
     }
 

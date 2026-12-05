@@ -24,7 +24,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !big.visible
             text: d.entry && d.entry.glyph ? d.entry.glyph : String.fromCodePoint(0xF0214)
-            font.family: d.api ? d.api.font : ""
+            font.family: d.api ? d.api.monoFont : ""
             font.pixelSize: 64
             color: d.c.on_surface_variant
         }
