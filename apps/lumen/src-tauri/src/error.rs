@@ -8,6 +8,12 @@ pub enum ProviderError {
     MissingKey(&'static str),
     #[error("{0} rejected the key")]
     Rejected(&'static str),
+    /// 403 with a reason, e.g. the Orchestrator needing paid credits. The key itself works.
+    #[error("{provider} won't allow this: {message}")]
+    Forbidden {
+        provider: &'static str,
+        message: String,
+    },
     #[error("this model needs a higher {0} usage tier")]
     TierTooLow(&'static str),
     #[error("{0} doesn't offer that model for this key")]
@@ -49,6 +55,7 @@ pub fn from_status(
 ) -> ProviderError {
     let message = error_message(body);
     match status {
+        403 if !message.is_empty() => ProviderError::Forbidden { provider, message },
         401 | 403 => ProviderError::Rejected(provider),
         402 => ProviderError::TierTooLow(provider),
         404 => ProviderError::UnknownModel(provider),
@@ -148,6 +155,22 @@ mod tests {
                 provider: "P",
                 status: 503
             }
+        );
+    }
+
+    #[test]
+    fn forbidden_with_reason_is_not_a_bad_key() {
+        let body = r#"{"error":{"message":"The Orchestrator API requires paid credits.","type":"restricted_api_key","code":403}}"#;
+        assert_eq!(
+            from_status("Perplexity", 403, None, body),
+            ProviderError::Forbidden {
+                provider: "Perplexity",
+                message: "The Orchestrator API requires paid credits.".into()
+            }
+        );
+        assert_eq!(
+            from_status("P", 403, None, ""),
+            ProviderError::Rejected("P")
         );
     }
 

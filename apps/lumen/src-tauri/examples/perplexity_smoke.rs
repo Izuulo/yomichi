@@ -19,7 +19,25 @@ async fn main() {
         std::process::exit(2);
     };
     let client = reqwest::Client::new();
-    let orchestrator = Orchestrator::new(client.clone(), key.clone());
+    let search = PerplexitySearch::new(client.clone(), key.clone());
+    let outcome = search
+        .search(&SearchRequest {
+            query: "boiling point of water at 3000 m",
+            results: 3,
+            depth: Depth::Fast,
+        })
+        .await
+        .unwrap_or_else(|err| fail("search", err));
+    println!(
+        "search: 200, {} results, cost ${:.3}",
+        outcome.sources.len(),
+        outcome.cost_usd.unwrap_or(0.0)
+    );
+    for source in &outcome.sources {
+        println!("  - {} ({} chars)", source.url, source.excerpt.len());
+    }
+
+    let orchestrator = Orchestrator::new(client, key);
 
     let models = match orchestrator.list_models().await {
         Ok(models) => models,
@@ -78,24 +96,6 @@ async fn main() {
             usage.tokens_out,
             cost.unwrap_or(0.0)
         );
-    }
-
-    let search = PerplexitySearch::new(client, key);
-    let outcome = search
-        .search(&SearchRequest {
-            query: "boiling point of water at 3000 m",
-            results: 3,
-            depth: Depth::Fast,
-        })
-        .await
-        .unwrap_or_else(|err| fail("search", err));
-    println!(
-        "search: 200, {} results, cost ${:.3}",
-        outcome.sources.len(),
-        outcome.cost_usd.unwrap_or(0.0)
-    );
-    for source in &outcome.sources {
-        println!("  - {} ({} chars)", source.url, source.excerpt.len());
     }
 }
 

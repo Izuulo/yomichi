@@ -153,7 +153,7 @@
 
     <div class="field">
       {#if settings.answer_provider === 'perplexity'}
-        <label for="model">Model <span>{modelsNote}</span></label>
+        <label for="model">Model {#if modelsNote === 'Loading models…'}<span>{modelsNote}</span>{/if}</label>
         {#if models.length}
           <select id="model" value={settings.perplexity_model}
             onchange={(e) => update({ perplexity_model: e.currentTarget.value })}>
@@ -168,6 +168,7 @@
           <input id="model" value={settings.perplexity_model} disabled
             title={perplexityReady ? '' : 'Add a Perplexity key to pick a model'} />
         {/if}
+        {#if modelsNote && modelsNote !== 'Loading models…'}<p class="note" role="status">{modelsNote}</p>{/if}
       {:else}
         <label for="model">Model</label>
         <input id="model" value={settings.gemini_model} spellcheck="false"
@@ -238,6 +239,7 @@
   }
   .pill.quiet { background: var(--pill); color: var(--muted); }
   .pill.quiet:hover { color: var(--danger); }
+  .note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--danger); }
   .error { margin: 0; font-size: 13px; color: var(--danger); }
   .foot { font-size: 12.5px; color: var(--muted); }
 </style>
