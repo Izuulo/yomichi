@@ -45,7 +45,8 @@ Item {
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             sourceSize.width: 760
-            source: pv.kind === "image" ? "file://" + pv.path : ""
+            // encode each segment: "#", "?" and "%" in a file name would otherwise break the URL
+            source: pv.kind === "image" ? "file://" + pv.path.split("/").map(encodeURIComponent).join("/") : ""
         }
         Rectangle {
             width: parent.width

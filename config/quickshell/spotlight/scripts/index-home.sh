@@ -10,8 +10,8 @@ out="$HOME/.cache/spotlight/home.db"
 mkdir -p "${out%/*}"
 prune=()
 for d in "$HOME"/.[!.]* "$HOME"/config-backup-*; do
-    [ -d "$d" ] && [ ! -L "$d" ] && [ "$d" != "$HOME/.config" ] && prune+=("$d")
+    [ -d "$d" ] && [ ! -L "$d" ] && [ "$d" != "$HOME/.config" ] && prune+=(--add-single-prunepath "$d")   # one flag per path: -e splits on spaces
 done
-nice -n 19 ionice -c 3 updatedb -l 0 -U "$HOME" -o "$out.tmp" -e "${prune[*]}" \
+nice -n 19 ionice -c 3 updatedb -l 0 -U "$HOME" -o "$out.tmp" "${prune[@]}" \
   -n ".git .hg .svn node_modules target .cache .cargo .rustup .npm __pycache__ .venv venv Steam compatdata .wine"
 mv -f "$out.tmp" "$out"
