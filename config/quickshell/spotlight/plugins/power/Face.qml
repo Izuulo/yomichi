@@ -1,5 +1,5 @@
 // Power face: unfolds out of Spotlight (type "power"/"shutdown", or `ipc call spotlight face power`).
-// Left/Right/Tab move, Enter or a click runs the button, Esc folds back to the search.
+// Left/Right/Tab move, Enter or a click runs the button (not in the first 300 ms, never on key repeat), Esc folds back to the search.
 import QtQuick
 
 FocusScope {
@@ -17,13 +17,21 @@ FocusScope {
         { label: "Reboot", glyph: 0xF0709, argv: ["systemctl", "reboot"] },
         { label: "Shut down", glyph: 0xF0425, argv: ["systemctl", "poweroff"] }
     ]
-    function run(i) { face.api.run(buttons[i].argv); face.api.close() }
+    // Safety: these buttons lock, log out or power off. A held Enter (key repeat) or a double-click
+    // on the "Open Power" result must not fall through into the face, so nothing runs until the
+    // face has been open for 300 ms, and key repeats never run a button. Space is not an activator.
+    property bool armed: false
+    Timer { interval: 300; running: true; onTriggered: face.armed = true }
+    function run(i) {
+        if (!armed) return
+        face.api.run(buttons[i].argv); face.api.close()
+    }
 
     focus: true
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) current = (current + 1) % buttons.length
         else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) current = (current + buttons.length - 1) % buttons.length
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) run(current)
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) run(current) }
         else return
         event.accepted = true
     }
