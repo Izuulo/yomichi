@@ -85,17 +85,6 @@ FocusScope {
             }
         }
     }
-    Text {
-        x: side.x + 4
-        anchors { bottom: parent.bottom; bottomMargin: 14 }
-        width: side.width
-        wrapMode: Text.WordWrap
-        text: "Ctrl+Tab  next tab\n↑ ↓  move   ← →  change\nEsc  back to search"
-        color: Qt.alpha(face.c.on_surface_variant, 0.7)
-        font.family: face.font
-        font.pixelSize: 11
-        lineHeight: 1.3
-    }
     Rectangle { x: side.x + side.width + 11; y: 12; width: 1; height: face.height - 24; color: Qt.alpha(face.c.outline, 0.25) }
 
     Loader {

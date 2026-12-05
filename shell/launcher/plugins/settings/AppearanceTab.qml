@@ -99,7 +99,7 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 2
                 label: "Copy the Hyprland blur rule"
-                note: tab.copied ? "Copied: paste it into ~/.config/hypr/hyprland.lua" : "Enter copies the two lines blur needs"
+                note: tab.copied ? "Copied: paste it into ~/.config/hypr/hyprland.lua" : "Copies the two lines blur needs"
                 onClicked: { tab.current = 2; tab.change(2, 0) }
                 Text { text: tab.copied ? "󰄬" : "󰆏"; color: tab.c.on_surface_variant; font.family: tab.monoFont; font.pixelSize: 16 }
             }
@@ -143,7 +143,7 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 5
                 label: "Font"
-                note: "For the search bar, results and these settings. Enter to choose"
+                note: "For the search bar, results and these settings"
                 onClicked: { tab.current = 5; tab.openPicker() }
                 Text {
                     text: (tab.look.font || "Default") + "   ›"
@@ -217,7 +217,7 @@ FocusScope {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: tab.fonts.length + (tab.fonts.length === 1 ? " font" : " fonts") + "   ·   ↑ ↓ choose, Enter picks"
+                text: tab.fonts.length + (tab.fonts.length === 1 ? " font" : " fonts")
                 color: tab.c.on_surface_variant
                 font.family: tab.font
                 font.pixelSize: 11
