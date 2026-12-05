@@ -32,5 +32,5 @@ BEGIN { n = split(chars, c, "") }
     }
     if (total == 0) { if (!silent) { print "{\"text\":\"\"}"; fflush() } silent = 1; next }
     silent = 0
-    printf "{\"text\":\"%s\\n%s\"}\n", top, bot; fflush()
+    printf "{\"text\":\"<span line_height=\\\"0.9\\\">%s\\n%s</span>\"}\n", top, bot; fflush()
 }'
