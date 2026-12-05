@@ -4,19 +4,19 @@
 -- Old theme (0x96f, to match cmux): re-add the "0x96f-org/0x96f.nvim" spec (lazy = false,
 -- priority = 1000, config = require("0x96f").setup()) and set colorscheme = "0x96f" to go back.
 -- Dashboard accent = the fastfetch art's accent (~/.config/fastfetch/art/tint.sh uses the same rule):
--- the wallpaper's primary colour, or red when theme-mode is mono / the primary is grey.
-local RED = "#e94646"
-local accent = RED
+-- the wallpaper's primary colour, or white when theme-mode is mono / the primary is grey.
+local WHITE = "#ffffff"
+local accent = WHITE
 local function pick_accent(primary)
   local f = io.open(vim.fn.expand("~/.cache/hypr-theme-mode"))
   local mode = f and vim.trim(f:read("*a")) or ""
   if f then f:close() end
-  if mode == "mono" or type(primary) ~= "string" then return RED end
+  if mode == "mono" or type(primary) ~= "string" then return WHITE end
   local r, g, b = tonumber(primary:sub(2, 3), 16) / 255, tonumber(primary:sub(4, 5), 16) / 255, tonumber(primary:sub(6, 7), 16) / 255
   local mx, mn = math.max(r, g, b), math.min(r, g, b)
   local l, d = (mx + mn) / 2, mx - mn
   local sat = d == 0 and 0 or d / (1 - math.abs(2 * l - 1))
-  return sat < 0.08 and RED or primary
+  return sat < 0.08 and WHITE or primary
 end
 
 local function palette()

@@ -2,7 +2,7 @@
 # Fastfetch logo: logo.txt (braille art) -> logo.png, one pixel block per braille dot so kitty can draw it
 # smaller than text without dropping dots. Dots take the theme accent:
 #   theme-mode wallpaper -> matugen primary (the "keys" colour in config.jsonc)
-#   theme-mode mono, or a grey primary -> red #e94646
+#   theme-mode mono, or a grey primary -> white
 # Run by matugen (fastfetch template post_hook). The nvim dashboard shows the same logo.png and uses the
 # same accent rule for its icons (plugins/colorscheme.lua).
 art=~/.config/fastfetch/art
@@ -18,7 +18,7 @@ src, out, h, mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].strip()
 invert = sys.argv[5] == "1"
 r, g, b = (int(h[i:i+2], 16) for i in (1, 3, 5))
 sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[2]
-accent = (0xe9, 0x46, 0x46) if mode == "mono" or sat < 0.08 else (r, g, b)
+accent = (0xff, 0xff, 0xff) if mode == "mono" or sat < 0.08 else (r, g, b)
 
 lines = open(src, encoding="utf-8").read().rstrip("\n").split("\n")
 cols = max(len(l) for l in lines)
