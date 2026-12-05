@@ -337,14 +337,22 @@ PanelWindow {
         ClippingRectangle {
             anchors.fill: parent
             radius: 12
-            color: win.c.surface_container
+            color: ghostCap.hasContent ? "transparent" : win.c.surface_container   // keep translucent apps see-through
             border.width: 2
             border.color: win.c.primary
-            ScreencopyView {
+            // drawn through a ShaderEffectSource: a ScreencopyView drawn directly is treated as opaque by Qt
+            // (translucent apps turn solid/dark), while the mirror keeps the capture's alpha
+            Item {
+                visible: false
                 anchors.fill: parent
-                captureSource: ghost.on && ghost.src ? ghost.src.wayland : null
-                live: false
+                ScreencopyView {
+                    id: ghostCap
+                    anchors.fill: parent
+                    captureSource: ghost.on && ghost.src ? ghost.src.wayland : null
+                    live: false
+                }
             }
+            ShaderEffectSource { anchors.fill: parent; sourceItem: ghostCap; live: true; visible: ghostCap.hasContent }
         }
         Rectangle {   // green + over a desktop card, same as the real thumb
             property real pop: ghost.overCard ? 1 : 0

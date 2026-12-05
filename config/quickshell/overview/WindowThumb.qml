@@ -171,8 +171,10 @@ Item {
             // on screen the corners go from Hyprland's 8px (closed) to 12px (open); undo the Scale transform
             radius: (8 + 4 * thumb.p) / Math.max(0.01, thumb.from.w / Math.max(1, thumb.to.w) * (1 - thumb.p) + thumb.p)
             // transparent until the first frame arrives: at open the thumb sits right on the real window,
-            // so showing nothing is invisible, whereas a grey box + app icon flashed for a frame or two
-            color: cap.hasContent || noFrame.stale || thumb.p > 0.5 ? thumb.c.surface_container : "transparent"
+            // so showing nothing is invisible, whereas a grey box + app icon flashed for a frame or two.
+            // Also transparent once it HAS a frame: translucent apps (kitty, Luciole) then show the blurred
+            // wallpaper behind the overview like Hyprland's blur, instead of going solid over a grey box.
+            color: !cap.hasContent && (noFrame.stale || thumb.p > 0.5) ? thumb.c.surface_container : "transparent"
             // mirror of this window's shared capture (OverviewWindow capRep)
             ShaderEffectSource {
                 id: cap

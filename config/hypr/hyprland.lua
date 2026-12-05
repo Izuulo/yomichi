@@ -390,9 +390,24 @@ bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "m+1" }))
 bind("SUPER + mouse_up",   hl.dsp.focus({ workspace = "m-1" }))
 bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))
 bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))
--- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor
-bind("CTRL + SUPER + Right", hl.dsp.focus({ workspace = "m+1" }))
-bind("CTRL + SUPER + Left",  hl.dsp.focus({ workspace = "m-1" }))
+-- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor.
+-- No wrap-around: at the first/last workspace it does nothing ("m+1"/"m-1" would wrap).
+local function step_workspace(dir)
+    local m = hl.get_active_monitor()
+    local cur = m and m.active_workspace and m.active_workspace.id
+    if not cur then return end
+    local target
+    for _, w in ipairs(hl.get_workspaces()) do
+        local id = w.id
+        if id and id > 0 and w.monitor and w.monitor.name == m.name then
+            if dir > 0 and id > cur and (not target or id < target) then target = id end
+            if dir < 0 and id < cur and (not target or id > target) then target = id end
+        end
+    end
+    if target then hl.dispatch(hl.dsp.focus({ workspace = target })) end
+end
+bind("CTRL + SUPER + Right", function() step_workspace(1) end)
+bind("CTRL + SUPER + Left",  function() step_workspace(-1) end)
 bind("SUPER + S",       hl.dsp.workspace.toggle_special("special"))
 bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special" }))
 bind("SUPER + M",       hl.dsp.workspace.toggle_special("music"))
