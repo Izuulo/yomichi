@@ -35,5 +35,5 @@ ProviderBase {
                    url: Shortcuts.expand(engine, term, "url") })
         publish(term, out)
     }
-    function activate(item) { api.run(Settings.browserArgv(api.settings, item.url)) }
+    function activate(item) { api.openUrl(item.url) }
 }

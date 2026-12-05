@@ -99,8 +99,3 @@ function engineName(url) {
     return m ? m[1] : "the web"
 }
 
-// The browser command (e.g. "flatpak run org.mozilla.firefox") split into argv, plus the URL.
-function browserArgv(settings, url) {
-    const cmd = str(settings && settings.web && settings.web.browser) || "brave"
-    return cmd.split(/\s+/).concat([url])
-}

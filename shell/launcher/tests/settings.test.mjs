@@ -80,8 +80,3 @@ test("engineName: preset names, else the host", () => {
   assert.equal(S.engineName("https://search.example.org/s?q={query}"), "search.example.org")
   assert.equal(S.engineName("nonsense"), "the web")
 })
-test("browserArgv splits the command and appends the URL", () => {
-  assert.deepStrictEqual(plain(S.browserArgv({ web: { browser: "flatpak run org.mozilla.firefox" } }, "https://a")),
-    ["flatpak", "run", "org.mozilla.firefox", "https://a"])
-  assert.deepStrictEqual(plain(S.browserArgv({}, "https://a")), ["brave", "https://a"])
-})

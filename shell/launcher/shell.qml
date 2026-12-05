@@ -11,6 +11,7 @@ import "lib/rank.js" as Rank
 import "lib/plugins.js" as Plugins
 import "lib/usage.js" as Usage
 import "lib/settings.js" as Settings
+import "lib/browser.js" as Browser
 
 ShellRoot {
     id: root
@@ -98,6 +99,8 @@ ShellRoot {
         function openFace(id, arg) { root.openFace(id, arg) }
         function closeFace() { root.closeFace() }
         function run(argv) { Quickshell.execDetached(argv) }
+        // Opens a URL in the browser from Settings, here: a new tab in its window on this workspace, else a new window.
+        function openUrl(url) { root.openUrl(url) }
         function copy(text) { Quickshell.execDetached(["wl-copy", "--", text]) }
         function hypr(lua) { Quickshell.execDetached(["hyprctl", "dispatch", lua]) }
         function usageBoost(key) { return Usage.boost(root.usage, key, Date.now()) }
@@ -108,6 +111,29 @@ ShellRoot {
         function icon(name) {
             if (!name) return ""
             return name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, true)
+        }
+    }
+
+    // ---- opening URLs on the current workspace (lib/browser.js) ----
+    property var urlQueue: []
+    function openUrl(url) {
+        urlQueue = urlQueue.concat([url])
+        if (!clientsProc.running) clientsProc.running = true
+    }
+    Process {
+        id: clientsProc
+        command: ["hyprctl", "-j", "clients"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let clients = []
+                try { clients = JSON.parse(text) } catch (e) { console.warn("spotlight: hyprctl clients:", e) }
+                const cmd = root.settings.web.browser
+                const ws = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+                const addr = Browser.windowOn(clients, ws, Browser.key(cmd))
+                const urls = root.urlQueue
+                root.urlQueue = []
+                for (const u of urls) Quickshell.execDetached(["sh", "-c", Browser.script(cmd, u, addr)])
+            }
         }
     }
 

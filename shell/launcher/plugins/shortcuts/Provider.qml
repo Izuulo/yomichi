@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import "../../core"
 import "../../lib/shortcuts.js" as Shortcuts
-import "../../lib/settings.js" as Settings
 
 ProviderBase {
     id: sc
@@ -34,7 +33,7 @@ ProviderBase {
     }
     function activate(item) {
         api.bumpUsage(item.key)
-        if (item.kind === "url") api.run(Settings.browserArgv(api.settings, item.run))
+        if (item.kind === "url") api.openUrl(item.run)
         else if (item.kind === "app") {
             const e = DesktopEntries.byId(item.run)
             if (e) e.execute()
