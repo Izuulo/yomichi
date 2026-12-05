@@ -38,7 +38,7 @@ hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
 ---------------------------------------------------------------------------
 -- Look: opaque windows, thin accent border, small gaps. Blur only shows behind see-through things
--- (bar pills, rofi, fuzzel, mako, kitty at 0.92); opaque windows skip it, fullscreen games bypass it.
+-- (bar pills, rofi, fuzzel, mako, kitty at 0.82); opaque windows skip it, fullscreen games bypass it.
 ---------------------------------------------------------------------------
 hl.config({
     general = {
