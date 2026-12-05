@@ -150,7 +150,14 @@
     onsettings={() => (settingsOpen = !settingsOpen)} ontoggle={toggleSidebar}
     onpointerenter={() => peekFor(true)} onpointerleave={() => peekFor(false)} />
   <div class="pane" class:docked={sidebarOpen}>
-  <header class="topbar" data-tauri-drag-region></header>
+  <header class="topbar" data-tauri-drag-region>
+    {#if !sidebarOpen}
+      <!-- Sits where the sidebar's own toggle is, so the button stays put when it slides in. -->
+      <button class="show" aria-label="Show sidebar" title="Show sidebar (Ctrl+B)" onclick={toggleSidebar}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+    {/if}
+  </header>
   <main class="chat" bind:this={chat} {onscroll}>
     <div class="column">
       {#each turns as turn (turn.id)}
@@ -180,7 +187,14 @@
   /* Room for the docked sidebar (248px wide) plus a 10px gap. */
   .pane.docked { margin-left: 258px; }
   .edge { position: absolute; z-index: 7; left: 0; top: 0; bottom: 0; width: 14px; }
-  .topbar { min-height: 46px; }
+  .topbar { min-height: 46px; display: flex; align-items: flex-start; padding: 6px 0 0 6px; box-sizing: border-box; }
+  .show {
+    width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .show:hover { background: var(--hover); color: var(--fg); }
+  .show:focus-visible { outline: 1px solid var(--link); outline-offset: -1px; }
   @media (prefers-reduced-motion: reduce) { .pane { transition: none; } }
   .chat { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }
   .column {
