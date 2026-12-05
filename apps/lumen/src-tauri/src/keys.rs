@@ -3,24 +3,18 @@ use std::fmt;
 /// The services Lumen holds keys for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
-    Exa,
-    Gemini,
     Perplexity,
 }
 
 impl Provider {
     pub fn name(self) -> &'static str {
         match self {
-            Provider::Exa => "Exa",
-            Provider::Gemini => "Gemini",
             Provider::Perplexity => "Perplexity",
         }
     }
 
     pub fn env_var(self) -> &'static str {
         match self {
-            Provider::Exa => "EXA_API_KEY",
-            Provider::Gemini => "GEMINI_API_KEY",
             Provider::Perplexity => "PERPLEXITY_API_KEY",
         }
     }
@@ -53,13 +47,11 @@ pub fn env_key(provider: Provider) -> Option<ApiKey> {
 }
 
 impl Provider {
-    pub const ALL: [Provider; 3] = [Provider::Exa, Provider::Gemini, Provider::Perplexity];
+    pub const ALL: [Provider; 1] = [Provider::Perplexity];
 
-    /// Lower-case id used by the window ("exa", "gemini", "perplexity").
+    /// Lower-case id used by the window ("perplexity").
     pub fn id(self) -> &'static str {
         match self {
-            Provider::Exa => "exa",
-            Provider::Gemini => "gemini",
             Provider::Perplexity => "perplexity",
         }
     }
@@ -179,37 +171,37 @@ mod tests {
         assert_eq!(key.expose(), "pplx-secret");
     }
 
-    // These skip themselves if EXA_API_KEY happens to be set in the shell.
-    fn exa_env_unset() -> bool {
-        env_key(Provider::Exa).is_none()
+    // These skip themselves if PERPLEXITY_API_KEY happens to be set in the shell.
+    fn env_unset() -> bool {
+        env_key(Provider::Perplexity).is_none()
     }
 
     #[test]
     fn keyring_wins_and_delete_falls_back() {
-        if !exa_env_unset() {
+        if !env_unset() {
             return;
         }
         let store = MemoryStore::default();
-        assert_eq!(resolve(&store, Provider::Exa).1, KeySource::NotSet);
+        assert_eq!(resolve(&store, Provider::Perplexity).1, KeySource::NotSet);
         store
-            .set(Provider::Exa, &ApiKey::new("exa-1").unwrap())
+            .set(Provider::Perplexity, &ApiKey::new("pplx-1").unwrap())
             .unwrap();
-        let (key, source) = resolve(&store, Provider::Exa);
+        let (key, source) = resolve(&store, Provider::Perplexity);
         assert_eq!(
             (key.unwrap().expose(), source),
-            ("exa-1", KeySource::Keyring)
+            ("pplx-1", KeySource::Keyring)
         );
-        store.delete(Provider::Exa).unwrap();
-        assert_eq!(resolve(&store, Provider::Exa).1, KeySource::NotSet);
+        store.delete(Provider::Perplexity).unwrap();
+        assert_eq!(resolve(&store, Provider::Perplexity).1, KeySource::NotSet);
     }
 
     #[test]
     fn locked_keyring_is_unavailable() {
-        if !exa_env_unset() {
+        if !env_unset() {
             return;
         }
         let store = MemoryStore(Default::default(), true);
-        assert_eq!(resolve(&store, Provider::Exa).1, KeySource::Unavailable);
+        assert_eq!(resolve(&store, Provider::Perplexity).1, KeySource::Unavailable);
     }
 
     #[test]
@@ -217,7 +209,7 @@ mod tests {
         for p in Provider::ALL {
             assert_eq!(Provider::from_id(p.id()), Some(p));
         }
-        assert_eq!(Provider::from_id("openai"), None);
+        assert_eq!(Provider::from_id("exa"), None);
     }
 
     #[test]

@@ -13,28 +13,16 @@
 
   const KEYS: { id: ProviderId; label: string; env: string; placeholder: string }[] = [
     { id: 'perplexity', label: 'Perplexity API key', env: 'PERPLEXITY_API_KEY', placeholder: 'pplx-…' },
-    { id: 'exa', label: 'Exa API key', env: 'EXA_API_KEY', placeholder: 'Paste key' },
-    { id: 'gemini', label: 'Gemini API key', env: 'GEMINI_API_KEY', placeholder: 'Paste key' },
   ];
 
   let settings = $state<Settings | null>(null);
   let status = $state<Partial<Record<ProviderId, KeySource>>>({});
-  let drafts = $state<Record<ProviderId, string>>({ exa: '', gemini: '', perplexity: '' });
+  let drafts = $state<Record<ProviderId, string>>({ perplexity: '' });
   let models = $state<ModelInfo[]>([]);
   let modelsNote = $state('');
   let error = $state('');
   let tab = $state<'keys' | 'stats'>('keys');
 
-  const usesPerplexity = $derived(
-    settings?.search_provider === 'perplexity' || settings?.answer_provider === 'perplexity',
-  );
-  const visibleKeys = $derived(
-    KEYS.filter((k) =>
-      k.id === 'perplexity' ? usesPerplexity
-      : k.id === 'exa' ? settings?.search_provider === 'exa'
-      : settings?.answer_provider === 'gemini',
-    ),
-  );
   const perplexityReady = $derived(status.perplexity === 'keyring' || status.perplexity === 'env');
 
   async function refreshStatus() {
@@ -42,7 +30,7 @@
   }
 
   async function loadModels() {
-    if (settings?.answer_provider !== 'perplexity' || !perplexityReady) {
+    if (!perplexityReady) {
       models = [];
       modelsNote = '';
       return;
@@ -69,11 +57,9 @@
 
   async function update(patch: Partial<Settings>) {
     if (!settings) return;
-    const answerChanged = patch.answer_provider && patch.answer_provider !== settings.answer_provider;
     try {
       settings = await saveSettings({ ...settings, ...patch });
       error = '';
-      if (answerChanged) await loadModels();
     } catch (e) {
       error = String(e);
     }
@@ -135,24 +121,7 @@
   {#if tab === 'stats'}
     <StatsView />
   {:else if settings}
-    <div class="choices">
-      <div role="radiogroup" aria-label="Search with" class="choice">
-        <span class="name">Search with</span>
-        {#each [['exa', 'Exa'], ['perplexity', 'Perplexity']] as [id, label] (id)}
-          <button role="radio" class="word" aria-checked={settings.search_provider === id}
-            onclick={() => update({ search_provider: id as Settings['search_provider'] })}>{label}</button>
-        {/each}
-      </div>
-      <div role="radiogroup" aria-label="Answer with" class="choice">
-        <span class="name">Answer with</span>
-        {#each [['gemini', 'Gemini'], ['perplexity', 'Perplexity']] as [id, label] (id)}
-          <button role="radio" class="word" aria-checked={settings.answer_provider === id}
-            onclick={() => update({ answer_provider: id as Settings['answer_provider'] })}>{label}</button>
-        {/each}
-      </div>
-    </div>
-
-    {#each visibleKeys as k (k.id)}
+    {#each KEYS as k (k.id)}
       <div class="field">
         <label for={`key-${k.id}`}>
           {k.label}
@@ -175,21 +144,15 @@
     {/each}
 
     <div class="field">
-      {#if settings.answer_provider === 'perplexity'}
-        <label for="model">Model {#if modelsNote === 'Loading models…'}<span>{modelsNote}</span>{/if}</label>
-        {#if models.length}
-          <ModelPicker {models} value={settings.perplexity_model}
-            onpick={(id) => update({ perplexity_model: id })} />
-        {:else}
-          <input id="model" value={settings.perplexity_model} disabled
-            title={perplexityReady ? '' : 'Add a Perplexity key to pick a model'} />
-        {/if}
-        {#if modelsNote && modelsNote !== 'Loading models…'}<p class="note" role="status">{modelsNote}</p>{/if}
+      <label for="model">Model {#if modelsNote === 'Loading models…'}<span>{modelsNote}</span>{/if}</label>
+      {#if models.length}
+        <ModelPicker {models} value={settings.perplexity_model}
+          onpick={(id) => update({ perplexity_model: id })} />
       {:else}
-        <label for="model">Model</label>
-        <input id="model" value={settings.gemini_model} spellcheck="false"
-          onchange={(e) => update({ gemini_model: e.currentTarget.value })} />
+        <input id="model" value={settings.perplexity_model} disabled
+          title={perplexityReady ? '' : 'Add a Perplexity key to pick a model'} />
       {/if}
+      {#if modelsNote && modelsNote !== 'Loading models…'}<p class="note" role="status">{modelsNote}</p>{/if}
     </div>
 
     <div class="choices rule">

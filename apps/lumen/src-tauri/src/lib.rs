@@ -152,7 +152,7 @@ async fn run_turn(
     });
 }
 
-/// Answers with the providers chosen in settings, then logs what it used,
+/// Searches and answers with Perplexity, then logs what it used,
 /// whether it finished, failed or was stopped.
 async fn answer_turn(
     app: &AppHandle,
@@ -162,17 +162,6 @@ async fn answer_turn(
     emit: &mut (dyn FnMut(pipeline::TurnEvent) + Send),
 ) {
     let s = settings::load(&settings::path());
-    let unbuilt = |what: &str| pipeline::TurnEvent::Error {
-        kind: "not_built".into(),
-        message: format!("{what} isn't built yet — pick Perplexity in settings"),
-        action: Some("settings".into()),
-    };
-    if s.search_provider != "perplexity" {
-        return emit(unbuilt("Exa search"));
-    }
-    if s.answer_provider != "perplexity" {
-        return emit(unbuilt("Gemini answers"));
-    }
     let key = match key_for(keys::Provider::Perplexity) {
         Ok(key) => key,
         Err(err) => return emit(pipeline::TurnEvent::from_error(&err)),
@@ -215,8 +204,8 @@ async fn answer_turn(
     let row = store::UsageRow {
         at: now(),
         is_follow_up: !history.is_empty(),
-        search_provider: s.search_provider.clone(),
-        answer_provider: s.answer_provider.clone(),
+        search_provider: "perplexity".into(),
+        answer_provider: "perplexity".into(),
         model: s.perplexity_model.clone(),
         searches: 1,
         pages: record.pages,

@@ -1,12 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export type ProviderId = 'exa' | 'gemini' | 'perplexity';
+export type ProviderId = 'perplexity';
 export type KeySource = 'keyring' | 'env' | 'not_set' | 'unavailable';
 
 export interface Settings {
-  search_provider: 'exa' | 'perplexity';
-  answer_provider: 'gemini' | 'perplexity';
-  gemini_model: string;
   perplexity_model: string;
   results: number;
   depth: 'fast' | 'deep';

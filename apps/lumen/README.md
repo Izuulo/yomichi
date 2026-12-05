@@ -1,6 +1,7 @@
 # Lumen
 
-A desktop AI search app: ask a question, Lumen searches the web (Exa) and writes a cited answer (Gemini Flash).
+A desktop AI search app: ask a question, Lumen searches the web with Perplexity Search and writes a cited answer through the Perplexity Orchestrator (any model your key can call).
+It needs one key: a Perplexity API key, saved in the system keyring or set as `PERPLEXITY_API_KEY`.
 The window is frosted glass that follows your kitty colours live.
 
 Design: `docs/superpowers/specs/2026-12-04-lumen-design.md`
@@ -31,4 +32,5 @@ If the window turns blank or white on another machine, see the fallbacks in `scr
 
 ## Status
 
-Glass shell and live kitty theme are in. Search, answers, history, settings and stats come next.
+Glass shell, live kitty theme, Perplexity search and answers, history sidebar, settings and stats are in.
+Next: the Ctrl+K history palette, a real CSP, and the remaining error lines.
