@@ -3,6 +3,7 @@
 // groups: [{ plugin, section, order, weight, items: [{ id, title, score, noTop?, ... }] }]
 // returns { items, rows, top }: items = flat selectable list (copies, + plugin, + top on the top hit);
 // rows = [{ kind: "header", title } | { kind: "item", index }] with index into items; top = index or -1.
+// The Top Hit is the first row, with no header above it (it is obvious what it is).
 
 function merge(groups, opts) {
     const perSection = opts && opts.perSection ? opts.perSection : 5
@@ -20,7 +21,6 @@ function merge(groups, opts) {
     const items = [], rows = []
     let top = -1
     if (best) {
-        rows.push({ kind: "header", title: "Top Hit" })
         top = 0
         items.push(Object.assign({}, best.it, { plugin: best.g.plugin, top: true }))
         rows.push({ kind: "item", index: 0 })

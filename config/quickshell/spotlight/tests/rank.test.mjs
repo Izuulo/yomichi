@@ -14,7 +14,7 @@ const lines = v => v.rows.map(r => r.kind === "header" ? "# " + r.title : v.item
 
 test("top hit first, not repeated, sections in order", () => {
   const v = R.merge([web, files, apps], {})
-  assert.deepStrictEqual(plain(lines(v)), ["# Top Hit", "Firefox", "# Applications", "Firewall",
+  assert.deepStrictEqual(plain(lines(v)), ["Firefox", "# Applications", "Firewall",
     "# Files", "firewall-notes.md", "# Web", "Search the web"])
   assert.equal(v.top, 0)
   assert.equal(v.items[0].plugin, "apps")
@@ -43,5 +43,5 @@ test("items whose score is not a finite number are dropped", () => {
     items: [{ id: "n", title: "nan", score: NaN }, { id: "u", title: "undef" }, { id: "s", title: "str", score: "0.9" },
       { id: "i", title: "inf", score: Infinity }, { id: "ok", title: "fine", score: 0.7 }] }
   const v = R.merge([bad, apps], {})
-  assert.deepStrictEqual(plain(lines(v)), ["# Top Hit", "Firefox", "# Bad", "fine", "# Applications", "Firewall"])
+  assert.deepStrictEqual(plain(lines(v)), ["Firefox", "# Bad", "fine", "# Applications", "Firewall"])
 })
