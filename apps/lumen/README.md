@@ -1,23 +1,23 @@
-# Scout
+# Lumen
 
-A desktop AI search app: ask a question, Scout searches the web (Exa) and writes a cited answer (Gemini Flash).
+A desktop AI search app: ask a question, Lumen searches the web (Exa) and writes a cited answer (Gemini Flash).
 The window is frosted glass that follows your kitty colours live.
 
-Design: `docs/superpowers/specs/2026-12-04-scout-design.md`
+Design: `docs/superpowers/specs/2026-12-04-lumen-design.md`
 
 ## Run it
 
 Needs Rust, Node + npm, `cargo install tauri-cli`, and webkit2gtk-4.1.
 
 ```bash
-scripts/scout-dev
+scripts/lumen-dev
 ```
 
 ## Glass check
 
-Hyprland blurs anything behind see-through windows, so Scout only has to be transparent.
+Hyprland blurs anything behind see-through windows, so Lumen only has to be transparent.
 Tested on Hyprland with WebKitGTK 2.54: transparent and blurred with no GPU env vars.
-If the window turns blank or white on another machine, see the fallbacks in `scripts/scout-dev`.
+If the window turns blank or white on another machine, see the fallbacks in `scripts/lumen-dev`.
 
 ## Status
 

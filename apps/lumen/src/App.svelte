@@ -18,7 +18,7 @@
     <p class="hint">
       <span>Ctrl+K history · Ctrl+N new · Ctrl+, settings</span>
       <span class="bar" aria-hidden="true"></span>
-      <span class="disclaimer">Scout can make mistakes. Check the sources.</span>
+      <span class="disclaimer">Lumen can make mistakes. Check the sources.</span>
     </p>
   </footer>
 </div>

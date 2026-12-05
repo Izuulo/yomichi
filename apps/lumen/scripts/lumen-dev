@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts Scout in dev mode. No GPU workarounds were needed on this machine
+# Starts Lumen in dev mode. No GPU workarounds were needed on this machine
 # (Hyprland + NVIDIA/AMD, WebKitGTK 2.54): the window is transparent and frosted as-is.
 # If the window ever goes blank or white, try in order:
 #   WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1,

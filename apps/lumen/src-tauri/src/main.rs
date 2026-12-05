@@ -1,3 +1,3 @@
 fn main() {
-    scout_lib::run()
+    lumen_lib::run()
 }

@@ -19,10 +19,10 @@ pub fn run() {
                 Ok(watcher) => {
                     app.manage(theme::watch::ThemeWatcher::new(watcher));
                 }
-                Err(err) => eprintln!("scout: not watching kitty colours: {err}"),
+                Err(err) => eprintln!("lumen: not watching kitty colours: {err}"),
             }
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Scout");
+        .expect("error while running Lumen");
 }

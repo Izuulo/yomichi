@@ -4,7 +4,7 @@ pub mod watch;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-/// The kitty colours Scout uses. Each colour is a validated `#rrggbb` string.
+/// The kitty colours Lumen uses. Each colour is a validated `#rrggbb` string.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Palette {
     pub background: String,
