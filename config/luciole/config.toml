@@ -1,0 +1,20 @@
+# Luciole base config (hand-written; Settings writes its overrides to settings.toml).
+# Colours come from matugen -> colors.toml.
+schema_version = 1
+
+[browser]
+color_scheme = "auto"          # use colors.toml [colors] = the wallpaper palette
+corner_radius_scale = 0.8      # closer to Hyprland's rounding = 8
+use_ssd = true                 # Hyprland draws no title bar -> clean window like kitty
+density = "comfortable"
+view_mode = "grid"
+grid_icon_size = 80
+always_show_tab_bar = false
+center_tabs = true
+show_close_buttons = false
+show_new_folder_button = false
+show_view_switch = false
+operations_button = "busy"
+show_folder_in_title = true
+directories_first = true
+terminal_command = "kitty"

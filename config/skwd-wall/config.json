@@ -40,8 +40,9 @@
     "apiKey": ""
   },
   "matugen": {
-    "schemeType": "scheme-fidelity",
-    "mode": "dark"
+    "schemeType": "scheme-tonal-spot",
+    "mode": "dark",
+    "colorIndex": 0
   },
   "integrations": [
     {

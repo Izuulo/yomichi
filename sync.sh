@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=.claude"
 
 # ~/.config apps (the Hyprland desktop + its tools)
-CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish
+CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole
          gtk-3.0 gtk-4.0 qt6ct Kvantum yazi btop skwd skwd-wall spicetify xsettingsd)
 mkdir -p config
 for c in "${CONFIGS[@]}"; do [ -e ~/.config/$c ] && $R ~/.config/$c/ config/$c/; done

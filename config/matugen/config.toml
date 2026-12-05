@@ -66,3 +66,8 @@ post_hook   = "~/.config/nvim/matugen-reload.sh"
 [templates.tankobon]
 input_path  = "~/.config/matugen/templates/tankobon.json"
 output_path = "~/.config/tankobon/wallpaper.json"
+
+# Luciole file manager: reads colors.toml and retints live
+[templates.luciole]
+input_path  = "~/.config/matugen/templates/luciole-colors.toml"
+output_path = "~/.config/luciole/colors.toml"

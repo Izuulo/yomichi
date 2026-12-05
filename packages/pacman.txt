@@ -150,6 +150,7 @@ logrotate
 lolcat
 lsb-release
 lsscsi
+luciole
 lvm2
 mako
 man-db

@@ -93,10 +93,11 @@ hl.curve("accel",  { type = "bezier", points = { { 0.3, 0 }, { 0.8, 0.15 } } })
 hl.curve("std",    { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
 hl.curve("bouncy", { type = "spring", mass = 1, stiffness = 260, damping = 19 })   -- visible little bounce
 hl.curve("snappy", { type = "spring", mass = 1, stiffness = 320, damping = 28 })   -- tiny overshoot, settles fast
+hl.curve("glide",  { type = "spring", mass = 1, stiffness = 320, damping = 36 })   -- critically damped: no wobble (workspaces)
 hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4,   spring = "bouncy", style = "popin 80%" })
 hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.5, bezier = "accel",  style = "popin 85%" })
 hl.animation({ leaf = "windowsMove", enabled = true, speed = 4,   spring = "snappy" })
-hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   spring = "snappy", style = "slide" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   spring = "glide",  style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "bouncy", style = "slidevert" })
 hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   spring = "bouncy", style = "popin 85%" })
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.5, bezier = "accel",  style = "fade" })
@@ -287,7 +288,7 @@ hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
-hl.layer_rule({ match = { namespace = "^skwd-wall" }, no_anim = true })            -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
+hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
 
 ---------------------------------------------------------------------------
 -- Keybinds (mostly the same as Caelestia's, so muscle memory carries over)
