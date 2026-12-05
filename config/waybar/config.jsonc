@@ -36,6 +36,7 @@
     },
     "custom/cava": {
         "exec": "~/.config/waybar/cava.sh",
+        "return-type": "json",
         "format": "{}",
         "tooltip": false,
         "on-click": "playerctl play-pause"

@@ -45,7 +45,7 @@ tooltip { background: @surface; border: 1px solid @outline; border-radius: 8px; 
 #custom-gputemp { color: @tertiary; }
 #mpris          { color: @on_surface; }
 #mpris.paused   { color: @on_surface_variant; }
-#custom-cava    { color: @primary; padding: 0 10px; font-size: 15px; }
+#custom-cava    { color: @primary; padding: 0 10px; font-size: 9px; letter-spacing: 1px; }
 #network        { color: @secondary; }
 #network.disconnected { color: @error; }
 #pulseaudio     { color: @tertiary; }

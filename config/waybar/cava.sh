@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Waybar cava module: a 12-bar spectrum from cava's raw output. Prints nothing (module hides) while silent.
+# Waybar cava module: a two-row, 16-level spectrum from cava's raw output (JSON, so the
+# two rows can share one label). Prints an empty text (module hides) while silent.
+bars="${CAVA_BARS:-32}"
 cfg="${XDG_RUNTIME_DIR:-/tmp}/waybar-cava.conf"
 cat > "$cfg" <<CFG
 [general]
-framerate = 30
-bars = 12
+framerate = 60
+bars = $bars
 sleep_timer = 2
 [input]
 method = pipewire
@@ -12,17 +14,23 @@ method = pipewire
 method = raw
 raw_target = /dev/stdout
 data_format = ascii
-ascii_max_range = 7
+ascii_max_range = 16
 bar_delimiter = 59
 frame_delimiter = 10
 [smoothing]
-noise_reduction = 66
+monstercat = 1
+noise_reduction = 55
 CFG
-cava -p "$cfg" | awk -F';' -v chars="▁▂▃▄▅▆▇█" '
+cava -p "$cfg" | awk -F';' -v chars=" ▁▂▃▄▅▆▇█" '
 BEGIN { n = split(chars, c, "") }
 {
-    out = ""; total = 0
-    for (i = 1; i < NF; i++) { v = $i + 0; total += v; out = out c[v + 1] }
-    if (total == 0) { if (!silent) { print ""; fflush() } silent = 1; next }
-    silent = 0; print out; fflush()
+    top = ""; bot = ""; total = 0
+    for (i = 1; i < NF; i++) {
+        v = $i + 0; if (v > 16) v = 16; total += v
+        b = (v > 8 ? 8 : v); t = (v > 8 ? v - 8 : 0)
+        bot = bot c[b + 1]; top = top c[t + 1]
+    }
+    if (total == 0) { if (!silent) { print "{\"text\":\"\"}"; fflush() } silent = 1; next }
+    silent = 0
+    printf "{\"text\":\"%s\\n%s\"}\n", top, bot; fflush()
 }'
