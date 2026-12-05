@@ -20,7 +20,7 @@
   },
   "features": {
     "matugen": false,
-    "ollama": false,
+    "ollama": true,
     "steam": true,
     "wallhaven": true,
     "videoAutoScale": false
@@ -29,12 +29,13 @@
   "ollama": {
     "url": "http://localhost:11434",
     "model": "gemma3:4b",
-    "consolidateEnabled": true
+    "consolidateEnabled": true,
+    "autoTag": true
   },
   "steam": {
     "apiKey": "",
     "username": "",
-    "backend": "steam"
+    "backend": "steamcmd"
   },
   "wallhaven": {
     "apiKey": ""

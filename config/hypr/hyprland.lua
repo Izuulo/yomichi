@@ -85,7 +85,8 @@ hl.config({
 })
 
 ---------------------------------------------------------------------------
--- Animations: springy but quick. Springs overshoot a little (damping below 2*sqrt(stiffness*mass)).
+-- Animations: quick ease-outs. Springs (damping below 2*sqrt(stiffness*mass)) overshoot and read as screen
+-- shake, so only specialWorkspace still uses one.
 -- Old bezier-only set: ~/hyprland-setup-notes.md (2026-12-04 springy animations)
 ---------------------------------------------------------------------------
 hl.config({ animations = { enabled = true } })
@@ -94,16 +95,16 @@ hl.curve("accel",  { type = "bezier", points = { { 0.3, 0 }, { 0.8, 0.15 } } })
 hl.curve("std",    { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
 hl.curve("bouncy", { type = "spring", mass = 1, stiffness = 260, damping = 19 })   -- visible little bounce
 hl.curve("snappy", { type = "spring", mass = 1, stiffness = 320, damping = 28 })   -- tiny overshoot, settles fast
+hl.curve("easeOut", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })   -- easeOutQuint: y <= 1, cannot overshoot
 hl.curve("glide",  { type = "spring", mass = 1, stiffness = 320, damping = 36 })   -- critically damped: no wobble (workspaces)
-hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4,   spring = "bouncy", style = "popin 80%" })
+hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4,   bezier = "easeOut", style = "popin 85%" })   -- no spring: overshoot read as screen shake
 hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.5, bezier = "accel",  style = "popin 85%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 4,   spring = "snappy" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 4,   bezier = "easeOut" })   -- no spring: neighbours jiggled when a window opened
 -- workspaces: plain ease-out bezier, NOT a spring. Even the critically damped "glide" spring visibly
 -- overshot (jiggle) in practice; a bezier with y <= 1 can't overshoot, it just slides into place.
-hl.curve("easeOut", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })   -- easeOutQuint
 hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   bezier = "easeOut", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "bouncy", style = "slidevert" })
-hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   spring = "bouncy", style = "popin 85%" })
+hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   bezier = "easeOut", style = "popin 90%" })
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.5, bezier = "accel",  style = "fade" })
 hl.animation({ leaf = "fade",        enabled = true, speed = 2.5, bezier = "std" })
 hl.animation({ leaf = "border",      enabled = true, speed = 2.5, bezier = "std" })
@@ -335,6 +336,8 @@ hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide righ
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
 hl.layer_rule({ match = { namespace = "quickshell-spotlight" }, blur = true, ignore_alpha = 0.3, no_anim = true })  -- Spotlight animates itself
+hl.layer_rule({ match = { namespace = "quickshell-spotlight-dim" }, no_anim = true })  -- Spotlight backdrop dim: fades itself, whole screen at once
+hl.layer_rule({ match = { namespace = "quickshell-spotlight-backdrop" }, blur = true, ignore_alpha = 0, no_anim = true })  -- Spotlight backdrop with blur on (Settings)
 hl.layer_rule({ match = { namespace = "edgebounce" }, no_anim = true })            -- Ctrl+Super+arrow edge bounce animates itself
 hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
 

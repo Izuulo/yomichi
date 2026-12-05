@@ -13,5 +13,6 @@ razergenie
 skwd-wall
 snapd
 spotatui-bin
+steamcmd
 vkbasalt
 wineasio
