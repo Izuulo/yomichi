@@ -37,10 +37,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 14; height: 14; radius: 7
             color: s.c.primary || "white"
+            scale: drag.pressed ? 1.45 : drag.containsMouse ? 1.25 : 1
+            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
         }
     }
     MouseArea {
+        id: drag
         x: 0
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         width: track.width + 14
         height: s.height
         function at(mx) {

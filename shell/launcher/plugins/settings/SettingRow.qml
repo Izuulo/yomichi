@@ -1,5 +1,6 @@
 // One row of a settings tab: label (+ note) on the left, a control on the right. Highlighted when it's `on`.
 import QtQuick
+import "../../core"
 
 Rectangle {
     id: row
@@ -14,11 +15,12 @@ Rectangle {
 
     height: note ? 54 : 42
     radius: 10
-    color: on ? Qt.alpha(c.primary || "#888", 0.16) : "transparent"
+    color: on ? Qt.alpha(c.primary || "#888", 0.16) : press.containsMouse ? Qt.alpha(c.surface_container_high || "#333", 0.6) : "transparent"
+    Behavior on color { ColorAnimation { duration: 110 } }
     border.width: on ? 1 : 0
     border.color: Qt.alpha(c.primary || "#888", 0.5)
 
-    MouseArea { anchors.fill: parent; onClicked: row.clicked() }
+    Press { id: press; hoverScale: 1; pressScale: 0.985; onClicked: row.clicked() }
     Column {
         x: 14
         width: parent.width - slot.width - 40

@@ -4,6 +4,7 @@
 // For an App, Tab in the Target field fills in the best matching app's id.
 import QtQuick
 import Quickshell
+import "../../core"
 import "../../lib/settings.js" as Settings
 import "../../lib/match.js" as Match
 
@@ -120,16 +121,47 @@ FocusScope {
                 if (tab.current !== index) { tab.current = index; tab.confirming = -1 }
                 else tab.openEditor(add ? -1 : index)
             }
-            Text {
-                visible: !r.add && r.on
-                text: tab.confirming === r.index ? "Remove" : "Delete"
-                color: tab.confirming === r.index ? tab.c.error : tab.c.on_surface_variant
-                font.family: tab.font
-                font.pixelSize: 12
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    onClicked: { if (tab.confirming === r.index) tab.remove(r.index); else tab.confirming = r.index }
+            // Trash can: the first click (or Delete) arms it and it widens into a red "Remove", the second removes.
+            Rectangle {
+                id: trash
+                visible: !r.add
+                opacity: r.on || hot ? 1 : 0.35
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+                readonly property bool armed: tab.confirming === r.index
+                readonly property bool hot: armed || trashPress.containsMouse
+                width: armed ? trashRow.implicitWidth + 22 : 32
+                height: 32
+                radius: 16
+                color: armed ? tab.c.error : trashPress.containsMouse ? Qt.alpha(tab.c.error, 0.2) : "transparent"
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+                Behavior on color { ColorAnimation { duration: 120 } }
+                onArmedChanged: if (armed) trashPress.pulse()
+                Row {
+                    id: trashRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String.fromCodePoint(trash.hot ? 0xF01B4 : 0xF0A7A)   // trash can, filled : outline
+                        color: trash.armed ? tab.c.surface : trash.hot ? tab.c.error : tab.c.on_surface_variant
+                        font.family: tab.face.monoFont
+                        font.pixelSize: 17
+                    }
+                    Text {
+                        visible: trash.armed
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Remove"
+                        color: tab.c.surface
+                        font.family: tab.font
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                }
+                Press {
+                    id: trashPress
+                    hoverScale: 1.12
+                    pressScale: 0.85
+                    onClicked: { tab.current = r.index; if (trash.armed) tab.remove(r.index); else tab.confirming = r.index }
                 }
             }
         }
@@ -228,7 +260,8 @@ FocusScope {
                     width: chip.implicitWidth + 18
                     height: 24
                     radius: 12
-                    color: Qt.alpha(tab.c.surface_container_high, 0.9)
+                    color: chipPress.containsMouse ? Qt.alpha(tab.c.primary, 0.28) : Qt.alpha(tab.c.surface_container_high, 0.9)
+                    Behavior on color { ColorAnimation { duration: 110 } }
                     Text {
                         id: chip
                         anchors.centerIn: parent
@@ -237,7 +270,7 @@ FocusScope {
                         font.family: tab.font
                         font.pixelSize: 11
                     }
-                    MouseArea { anchors.fill: parent; onClicked: { tg.text = modelData.id; tg.focusIn() } }
+                    Press { id: chipPress; hoverScale: 1.06; pressScale: 0.88; onClicked: { tg.text = modelData.id; tg.focusIn() } }
                 }
             }
         }
@@ -274,13 +307,15 @@ FocusScope {
             spacing: 8
             topPadding: 2
             Repeater {
-                model: [{ t: "Save   ↵", save: true }, { t: "Cancel   Esc", save: false }]
+                model: [{ t: "Save   ↵", save: true }, { t: "Cancel", save: false }]
                 Rectangle {
                     required property var modelData
                     width: bt.implicitWidth + 26
                     height: 30
                     radius: 15
-                    color: modelData.save ? Qt.alpha(tab.c.primary, tab.errors.length ? 0.4 : 0.95) : Qt.alpha(tab.c.surface_container_high, 0.9)
+                    color: modelData.save ? Qt.alpha(tab.c.primary, tab.errors.length ? 0.4 : btnPress.containsMouse ? 1 : 0.88)
+                         : btnPress.containsMouse ? Qt.alpha(tab.c.primary, 0.28) : Qt.alpha(tab.c.surface_container_high, 0.9)
+                    Behavior on color { ColorAnimation { duration: 110 } }
                     Text {
                         id: bt
                         anchors.centerIn: parent
@@ -289,7 +324,7 @@ FocusScope {
                         font.family: tab.font
                         font.pixelSize: 12
                     }
-                    MouseArea { anchors.fill: parent; onClicked: modelData.save ? tab.save() : tab.closeEditor() }
+                    Press { id: btnPress; hoverScale: 1.05; pressScale: 0.9; onClicked: modelData.save ? tab.save() : tab.closeEditor() }
                 }
             }
         }

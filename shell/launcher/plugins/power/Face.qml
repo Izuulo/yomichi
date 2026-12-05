@@ -1,6 +1,7 @@
 // Power face: unfolds out of Spotlight (type "power"/"shutdown", or `ipc call spotlight face power`).
 // Left/Right/Tab move, Enter or a click runs the button (not in the first 300 ms, never on key repeat), Esc folds back to the search.
 import QtQuick
+import "../../core"
 
 FocusScope {
     id: face
@@ -64,7 +65,7 @@ FocusScope {
                         visible: !themed.visible
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: String.fromCodePoint(btn.modelData.glyph)
-                        font.family: face.api ? face.api.font : ""
+                        font.family: face.api ? face.api.monoFont : ""
                         font.pixelSize: 30
                         color: btn.on ? face.c.on_primary : face.c.on_surface
                     }
@@ -76,10 +77,9 @@ FocusScope {
                         color: btn.on ? face.c.on_primary : face.c.on_surface
                     }
                 }
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                Press {
+                    hoverScale: 1.05
+                    pressScale: 0.9
                     onPositionChanged: face.current = btn.index
                     onClicked: face.run(btn.index)
                 }

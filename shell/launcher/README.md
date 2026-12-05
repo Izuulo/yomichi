@@ -21,7 +21,9 @@ Ctrl+Tab switches tabs, ↑ ↓ move, ← → change, Esc goes back to the searc
 `~/.config/spotlight/settings.json`, which you can also edit by hand (it reloads live; a broken edit keeps the last
 good settings).
 
-- **Appearance**: dim the screen behind Spotlight (0–90%), blur it, the panel's opacity, and its position.
+- **Appearance**: dim the screen behind Spotlight (0–90%), blur it, the panel's opacity, and its position. **Fonts**:
+  the font (Enter opens a picker of the installed fonts, each shown in itself; type to filter) and the text size of
+  the search bar and results (85–130%). `faceWith settings fonts` opens the picker directly.
 - **Shortcuts**: keywords of your own. `gh` → "Open GitHub" as the Top Hit; with a Search URL
   (`https://github.com/search?q={query}`), `gh tokio` searches GitHub for tokio. A shortcut can also launch an app
   (`ff` → `firefox`, by desktop id) or run a command (`top` → `kitty -e btop`; `{query}` there is the typed text, shell-quoted).
@@ -30,7 +32,7 @@ good settings).
 
 ```json
 {
-  "appearance": { "dim": 0.35, "blur": false, "panelOpacity": 0.86, "position": "upper" },
+  "appearance": { "dim": 0.35, "blur": false, "panelOpacity": 0.86, "position": "upper", "font": "", "textSize": 1 },
   "web": { "browser": "brave", "engine": "https://search.brave.com/search?q={query}" },
   "plugins": { "disabled": [] },
   "shortcuts": [
@@ -111,7 +113,12 @@ Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 
 `api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `copy(text)`,
 `hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`, `settings` (see Settings; `settings.web` has the browser
-and engine), `saveSettings(next)`, `manifests`.
+and engine), `saveSettings(next)`, `manifests`, `font` (the user's font), `monoFont` (the Nerd Font: use it for icon
+glyphs and code), `textScale`.
+
+Clickable things use `core/Press.qml` instead of a bare `MouseArea` (`import "../../core"`): it grows a little on
+hover, squeezes while pressed and springs back, and `pulse()` plays the same bounce for a keyboard change.
+`Press { id: p; hoverScale: 1; pressScale: 0.97; onClicked: ... }`, with `p.containsMouse` for a hover colour.
 
 **Icons:** an `Image` whose source is `api.icon(...)` (an `image://icon/` URL) must NOT set
 `asynchronous: true`. The icon provider builds a QPixmap, and doing that off the GUI thread aborts the

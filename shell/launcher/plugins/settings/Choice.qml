@@ -1,5 +1,6 @@
 // A row of chips, one selected. Emits picked(i).
 import QtQuick
+import "../../core"
 
 Row {
     id: choice
@@ -18,7 +19,10 @@ Row {
             width: label.implicitWidth + 20
             height: 26
             radius: 13
-            color: sel ? (choice.c.primary || "white") : Qt.alpha(choice.c.surface_container_high || "#333", 0.9)
+            color: sel ? (choice.c.primary || "white")
+                 : press.containsMouse ? Qt.alpha(choice.c.primary || "white", 0.28) : Qt.alpha(choice.c.surface_container_high || "#333", 0.9)
+            Behavior on color { ColorAnimation { duration: 110 } }
+            onSelChanged: if (sel) press.pulse()   // a bounce also when it changes from the keyboard
             Text {
                 id: label
                 anchors.centerIn: parent
@@ -27,7 +31,7 @@ Row {
                 font.family: choice.font
                 font.pixelSize: 12
             }
-            MouseArea { anchors.fill: parent; onClicked: choice.picked(index) }
+            Press { id: press; hoverScale: 1.06; pressScale: 0.88; onClicked: choice.picked(index) }
         }
     }
 }

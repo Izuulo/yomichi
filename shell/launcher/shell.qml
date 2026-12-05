@@ -87,7 +87,10 @@ ShellRoot {
         id: apiObj
         readonly property string home: root.home
         readonly property var colors: root.colors
-        readonly property string font: "JetBrainsMono Nerd Font"
+        // The text font (Settings → Appearance → Fonts). monoFont stays the monospaced Nerd Font: icon glyphs and code.
+        readonly property string font: root.settings.appearance.font || monoFont
+        readonly property string monoFont: "JetBrainsMono Nerd Font"
+        readonly property real textScale: root.settings.appearance.textSize   // search bar and results
         readonly property var settings: root.settings
         readonly property var manifests: root.manifests
         function saveSettings(next) { root.saveSettings(next) }

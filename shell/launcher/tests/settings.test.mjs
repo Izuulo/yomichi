@@ -7,7 +7,7 @@ const D = () => plain(S.defaults())
 
 test("defaults", () => {
   assert.deepStrictEqual(D(), {
-    appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper" },
+    appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper", font: "", textSize: 1 },
     web: { browser: "brave", engine: "https://search.brave.com/search?q={query}" },
     plugins: { disabled: [] },
     shortcuts: [],
@@ -19,11 +19,20 @@ test("normalize: missing or garbage input gives the defaults", () => {
 })
 test("normalize: numbers are clamped, wrong types fall back", () => {
   const a = plain(S.normalize({ appearance: { dim: 2, panelOpacity: 0.1, blur: "yes", position: "left" } })).appearance
-  assert.deepStrictEqual(a, { dim: 0.9, blur: false, panelOpacity: 0.3, position: "upper" })
+  assert.deepStrictEqual(a, { dim: 0.9, blur: false, panelOpacity: 0.3, position: "upper", font: "", textSize: 1 })
   const b = plain(S.normalize({ appearance: { dim: -1, panelOpacity: 7, blur: true, position: "center" } })).appearance
-  assert.deepStrictEqual(b, { dim: 0, blur: true, panelOpacity: 1, position: "center" })
+  assert.deepStrictEqual(b, { dim: 0, blur: true, panelOpacity: 1, position: "center", font: "", textSize: 1 })
   assert.equal(S.normalize({ appearance: { dim: "0.5" } }).appearance.dim, 0.35)
   assert.equal(S.normalize({ appearance: { dim: NaN } }).appearance.dim, 0.35)
+})
+test("normalize: font and text size", () => {
+  const a = S.normalize({ appearance: { font: "  Inter ", textSize: 1.1 } }).appearance
+  assert.equal(a.font, "Inter")
+  assert.equal(a.textSize, 1.1)
+  assert.equal(S.normalize({ appearance: { font: 5, textSize: 9 } }).appearance.font, "")
+  assert.equal(S.normalize({ appearance: { textSize: 9 } }).appearance.textSize, 1.3)
+  assert.equal(S.normalize({ appearance: { textSize: 0.1 } }).appearance.textSize, 0.85)
+  assert.equal(S.normalize({ appearance: { textSize: "big" } }).appearance.textSize, 1)
 })
 test("normalize: web", () => {
   const w = plain(S.normalize({ web: { browser: "  firefox ", engine: "https://kagi.com/search?q={query}" } }).web)

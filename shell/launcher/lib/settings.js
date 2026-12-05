@@ -17,7 +17,7 @@ function browsers() {
 
 function defaults() {
     return {
-        appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper" },
+        appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper", font: "", textSize: 1 },
         web: { browser: "brave", engine: engines()[0].url },
         plugins: { disabled: [] },
         shortcuts: []
@@ -66,7 +66,9 @@ function normalize(obj) {
             dim: num(a.dim, 0, 0.9, d.appearance.dim),
             blur: typeof a.blur === "boolean" ? a.blur : d.appearance.blur,
             panelOpacity: num(a.panelOpacity, 0.3, 1, d.appearance.panelOpacity),
-            position: a.position === "center" ? "center" : "upper"
+            position: a.position === "center" ? "center" : "upper",
+            font: str(a.font),   // "" = the default (JetBrainsMono Nerd Font)
+            textSize: num(a.textSize, 0.85, 1.3, d.appearance.textSize)
         },
         web: { browser: str(w.browser) || d.web.browser, engine: engine.indexOf("{query}") >= 0 ? engine : d.web.engine },
         plugins: { disabled: disabled },

@@ -2,13 +2,15 @@
 // Tabs on the left (click, or Ctrl+Tab / Ctrl+Shift+Tab); each tab is its own file and saves through set(),
 // which writes ~/.config/spotlight/settings.json at once: there is no Save button. Esc folds back to the search.
 import QtQuick
+import "../../core"
 
 FocusScope {
     id: face
     property var api: null
-    property string arg: ""   // a tab to open on ("shortcuts"): `ipc call spotlight faceWith settings shortcuts`
+    property string arg: ""   // a tab to open on ("shortcuts"), or "fonts" for the font picker: `ipc call spotlight faceWith settings shortcuts`
     readonly property var c: api ? api.colors : ({})
     readonly property string font: api ? api.font : ""
+    readonly property string monoFont: api ? api.monoFont : ""
     readonly property var settings: api ? api.settings : null
     implicitWidth: 780
     implicitHeight: 440
@@ -69,10 +71,11 @@ FocusScope {
                     font.family: face.font
                     font.pixelSize: 14
                 }
-                MouseArea {
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Press {
                     id: hover
-                    anchors.fill: parent
-                    hoverEnabled: true
+                    hoverScale: 1.02
+                    pressScale: 0.94
                     onClicked: { face.tab = index; if (page.item) page.item.forceActiveFocus() }
                 }
             }
@@ -98,6 +101,10 @@ FocusScope {
         width: face.width - x - 14
         height: face.height - 24
         focus: true
-        onLoaded: item.forceActiveFocus()
+        property bool fontsOnce: face.arg.toLowerCase() === "fonts"
+        onLoaded: {
+            item.forceActiveFocus()
+            if (fontsOnce && item.openPicker) { fontsOnce = false; item.openPicker() }
+        }
     }
 }

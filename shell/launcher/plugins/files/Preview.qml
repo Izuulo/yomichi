@@ -59,7 +59,7 @@ Item {
                 anchors { fill: parent; margins: 10 }
                 text: pv.snippet
                 textFormat: Text.PlainText
-                font.family: pv.api ? pv.api.font : ""
+                font.family: pv.api ? pv.api.monoFont : ""
                 font.pixelSize: 11
                 color: pv.c.on_surface_variant
                 wrapMode: Text.WrapAnywhere
