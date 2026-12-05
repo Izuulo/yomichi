@@ -1,8 +1,10 @@
 // Spotlight Settings: unfolds out of the search bar (type "settings", or `ipc call spotlight face settings`).
-// Tabs on the left (click, or Ctrl+Tab / Ctrl+Shift+Tab); each tab is its own file and saves through set(),
+// Tabs on the left (click, or the keys in Settings → Keybinds,
+// Ctrl+Tab / Ctrl+Shift+Tab by default); each tab is its own file and saves through set(),
 // which writes ~/.config/spotlight/settings.json at once: there is no Save button. Esc folds back to the search.
 import QtQuick
 import "../../core"
+import "../../lib/keys.js" as Kb
 
 FocusScope {
     id: face
@@ -41,9 +43,10 @@ FocusScope {
 
     focus: true
     Keys.onPressed: event => {
-        if (!(event.modifiers & Qt.ControlModifier)) return
-        if (event.key === Qt.Key_Tab) tab = (tab + 1) % tabs.length
-        else if (event.key === Qt.Key_Backtab) tab = (tab + tabs.length - 1) % tabs.length
+        const app = settings ? settings.keybinds.app : null
+        if (!app) return
+        if (Kb.matches(app.nextTab, event)) tab = (tab + 1) % tabs.length
+        else if (Kb.matches(app.prevTab, event)) tab = (tab + tabs.length - 1) % tabs.length
         else return
         event.accepted = true
     }

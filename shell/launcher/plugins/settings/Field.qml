@@ -1,5 +1,5 @@
 // A labelled one-line text field for the settings forms. Up/Down/Shift+Tab -> navigate(±1), Tab -> tabbed(),
-// Enter -> submit(); Esc goes up to FaceHost (back to the search); Ctrl+anything is left to the face (Ctrl+Tab switches tabs).
+// Enter -> submit(); Esc goes up to FaceHost (back to the search); Ctrl/Alt+anything is left to the face (the tab keys).
 import QtQuick
 
 Rectangle {
@@ -54,7 +54,7 @@ Rectangle {
             font: input.font
         }
         Keys.onPressed: event => {
-            if (event.modifiers & Qt.ControlModifier) return
+            if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return
             const k = event.key
             if (k === Qt.Key_Down) field.navigate(1)
             else if (k === Qt.Key_Up || k === Qt.Key_Backtab) field.navigate(-1)

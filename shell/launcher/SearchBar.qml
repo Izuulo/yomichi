@@ -3,6 +3,7 @@
 // `barSubmit(text)` (true clears the bar) and other keys go to `barKey(event)` (true when the face used the key).
 import QtQuick
 import "core"
+import "lib/keys.js" as Kb
 
 Item {
     id: bar
@@ -70,14 +71,17 @@ Item {
                 if (!copying && bar.barFace.barKey(event)) { event.accepted = true; return }
                 if (enter) { event.accepted = true; return }
             }
+            const app = bar.sp.settings.keybinds.app
             if (event.key === Qt.Key_Escape) {
                 if (bar.sp.face) bar.sp.closeFace(); else bar.sp.hide()
-            } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
+            } else if (event.key === Qt.Key_Down || Kb.matches(app.next, event)) {
                 bar.sp.move(1)
-            } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
+            } else if (event.key === Qt.Key_Up || Kb.matches(app.prev, event)) {
                 bar.sp.move(-1)
-            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                bar.sp.activate(undefined, { ctrl: !!ctrl })   // flushes a pending rebuild, then runs the selected item
+            } else if (Kb.matches(app.altRun, event)) {
+                bar.sp.activate(undefined, { ctrl: true })    // the "other way": e.g. a face item's own action
+            } else if (enter) {
+                bar.sp.activate(undefined, { ctrl: false })   // flushes a pending rebuild, then runs the selected item
             } else return
             event.accepted = true
         }
