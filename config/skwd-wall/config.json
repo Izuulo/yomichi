@@ -151,7 +151,7 @@
     },
     "previewOnSelect": false,
     "hideWindows": true,
-    "view": "grid",
+    "view": "coverflow",
     "waitForTransition": true
   }
 }
