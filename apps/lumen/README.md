@@ -13,6 +13,16 @@ Needs Rust, Node + npm, `cargo install tauri-cli`, and webkit2gtk-4.1.
 scripts/lumen-dev
 ```
 
+## Install
+
+Builds a release binary and adds Lumen to your app launcher (`~/.local/bin`, `~/.local/share`):
+
+```bash
+scripts/lumen-install
+```
+
+`scripts/lumen-install --uninstall` removes it. To change the icon, see `docs/icon/nanobanana-prompt.md`, then run `scripts/lumen-icon path/to/icon.png` and install again.
+
 ## Glass check
 
 Hyprland blurs anything behind see-through windows, so Lumen only has to be transparent.
