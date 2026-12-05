@@ -12,8 +12,8 @@ FocusScope {
     readonly property string font: api ? api.font : ""
     readonly property string monoFont: api ? api.monoFont : ""
     readonly property var settings: api ? api.settings : null
-    implicitWidth: 780
-    implicitHeight: 440
+    implicitWidth: 980
+    implicitHeight: 600
 
     readonly property var tabs: [
         { title: "Appearance", glyph: 0xF03D8, file: "AppearanceTab.qml" },
@@ -51,7 +51,7 @@ FocusScope {
     Column {
         id: side
         x: 12; y: 12
-        width: 176
+        width: 200
         spacing: 4
         Repeater {
             model: face.tabs
@@ -60,7 +60,7 @@ FocusScope {
                 required property int index
                 readonly property bool sel: index === face.tab
                 width: side.width
-                height: 38
+                height: 42
                 radius: 10
                 color: sel ? Qt.alpha(face.c.primary, 0.9) : hover.containsMouse ? Qt.alpha(face.c.surface_container_high, 0.7) : "transparent"
                 Text {
