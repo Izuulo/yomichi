@@ -25,6 +25,8 @@ mkdir -p systemd/skwd-daemon.service.d
 cp ~/.config/systemd/user/skwd-daemon.service.d/override.conf systemd/skwd-daemon.service.d/
 # wallfx: wallpaper transitions (outline / pixel colonies), from the fork's wallfx/
 cp ~/.config/systemd/user/skwd-wallfx.service systemd/
+# Spotlight file index (quickshell/spotlight/scripts/index-home.sh)
+cp ~/.config/systemd/user/spotlight-index.service ~/.config/systemd/user/spotlight-index.timer systemd/
 
 # strip secrets from copied configs (fill them back in by hand on the new machine)
 if [ -f config/skwd-wall/config.json ]; then

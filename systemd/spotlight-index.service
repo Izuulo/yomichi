@@ -1,0 +1,6 @@
+[Unit]
+Description=Spotlight file index of $HOME
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/quickshell/spotlight/scripts/index-home.sh
