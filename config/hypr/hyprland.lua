@@ -72,6 +72,7 @@ hl.config({
     },
     input = {
         kb_layout = "us",
+        kb_options = "caps:escape",   -- Caps Lock acts as Escape
         repeat_delay = 250, repeat_rate = 35,
         follow_mouse = 1,
         accel_profile = "flat",       -- same as Plasma for the Logitech
