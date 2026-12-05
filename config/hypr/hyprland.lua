@@ -475,6 +475,8 @@ bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)
 bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))
 bind("ALT + Print",       exec(scripts .. "screenshot.sh window"))   -- focused window
 bind("SUPER + SHIFT + A", exec(scripts .. "screenshot.sh edit"))     -- region -> Satty annotate
+bind("SUPER + SHIFT + P", exec(scripts .. "screenshot.sh screen"))   -- whole monitor (keyboard has no Print key)
+bind("SUPER + SHIFT + O", exec(scripts .. "screenshot.sh window"))   -- focused window
 bind("SUPER + SHIFT + N", exec("makoctl restore"))       -- bring back the last notification (was Super+N)
 bind("CTRL + ALT + C",    exec("makoctl dismiss --all"))
 bind("CTRL + SUPER + R",  exec("pkill waybar; waybar"))  -- restart the bar
