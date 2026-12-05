@@ -6,5 +6,5 @@ background_opacity = 0.82
 operations_button = "never"
 show_new_folder_button = false
 show_preview = false
-show_sidebar = false
+show_sidebar = true
 show_view_switch = false
