@@ -102,6 +102,7 @@ ShellRoot {
             const comp = Qt.createComponent("file://" + m.dir + "/Provider.qml")
             if (comp.status !== Component.Ready) { console.warn("spotlight:", m.id, comp.errorString()); continue }
             const p = comp.createObject(root, { pluginId: m.id, manifest: m, api: root.api })
+            if (!p) { console.warn("spotlight:", m.id, "Provider.qml failed to construct"); continue }
             p.resultsChanged.connect(root.scheduleRebuild)
             provs[m.id] = p
         }
