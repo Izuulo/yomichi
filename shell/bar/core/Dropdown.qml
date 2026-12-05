@@ -1,0 +1,97 @@
+// The dropdown under a pill. One per bar. It shows modules/<id>/Panel.qml for the open module (Ui.openId), slides
+// and resizes when another pill is clicked, and closes on a click outside (focus grab), Esc, or the same pill.
+// The window covers the screen but only the card takes input (mask), so the rest of the screen stays clickable.
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import qs.services
+
+PanelWindow {
+    id: win
+    required property var modelData
+    required property var barWindow
+    screen: modelData
+    readonly property string screenName: modelData.name
+    readonly property bool shown: Ui.openId !== "" && Ui.screen === screenName
+    property string current: ""
+    property string currentArg: ""
+
+    color: "transparent"
+    anchors { top: true; left: true; right: true; bottom: true }
+    exclusionMode: ExclusionMode.Ignore
+    visible: shown || closing.running
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: Config.dev ? "menubar-dev-drop" : "menubar-drop"
+    WlrLayershell.keyboardFocus: shown && !Config.dev ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { item: card }
+
+    HyprlandFocusGrab {
+        active: win.shown && !Config.dev
+        windows: [win, win.barWindow]
+        onCleared: if (win.shown) Ui.close()
+    }
+
+    onShownChanged: {
+        if (shown) { closing.stop(); load(); card.opacity = 0; card.lift = -8; opening.restart() }
+        else closing.restart()
+    }
+    Connections {
+        target: Ui
+        function onOpenIdChanged() { if (win.shown) win.load() }
+        function onArgChanged() { if (win.shown) win.load() }
+    }
+    function load() {
+        if (current === Ui.openId && currentArg === Ui.arg && panel.item) return
+        current = Ui.openId
+        currentArg = Ui.arg
+        panel.setSource(Qt.resolvedUrl("../modules/" + current + "/Panel.qml"), { screenName: screenName, arg: currentArg })
+    }
+
+    ParallelAnimation {
+        id: opening
+        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 140; easing.type: Easing.OutCubic }
+        NumberAnimation { target: card; property: "lift"; to: 0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+    }
+    SequentialAnimation {
+        id: closing
+        ParallelAnimation {
+            NumberAnimation { target: card; property: "opacity"; to: 0; duration: 110; easing.type: Easing.InCubic }
+            NumberAnimation { target: card; property: "lift"; to: -6; duration: 110; easing.type: Easing.InCubic }
+        }
+        ScriptAction { script: { panel.source = ""; win.current = "" } }
+    }
+
+    readonly property real wantW: panel.item ? Math.max(200, panel.item.implicitWidth) + 24 : 300
+    readonly property real wantH: panel.item ? panel.item.implicitHeight + 24 : 100
+    Rectangle {
+        id: card
+        property real lift: 0
+        readonly property real targetX: Math.max(8, Math.min(win.width - win.wantW - 8, Ui.anchorX + Ui.anchorW / 2 - win.wantW / 2))
+        x: targetX
+        y: Config.barHeight + 6 + lift
+        width: win.wantW
+        height: Math.min(win.wantH, win.height - y - 12)
+        radius: 16
+        color: Qt.alpha(Config.colors.surface, 0.9)
+        border.width: 1
+        border.color: Qt.alpha(Config.colors.outline, 0.35)
+        clip: true
+        Behavior on x { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
+        Behavior on width { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
+        Behavior on height { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
+
+        FocusScope {
+            anchors.fill: parent
+            focus: true
+            Keys.onEscapePressed: Ui.close()
+            Loader {
+                id: panel
+                x: 12; y: 12
+                width: card.width - 24
+                height: card.height - 24
+                focus: true
+            }
+        }
+    }
+}

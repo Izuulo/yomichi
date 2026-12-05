@@ -1,0 +1,55 @@
+// menubar: a Quickshell bar replacing waybar, with Plasma-style dropdowns under every pill.
+// Daemon: `qs -c menubar -d -n` (scripts/start.sh). Settings: ~/.config/menubar/settings.json (Spotlight: "bar settings").
+// IPC: qs -c menubar ipc call menubar open <module> | close | toggle <module> | refresh | restoreNotification | dismissNotifications
+// MENUBAR_DEV=1: no exclusive zone, no focus grab, own namespaces (for testing next to the real bar).
+//@ pragma UseQApplication
+import QtQuick
+import Quickshell
+import Quickshell.Services.SystemTray
+import Quickshell.Io
+import qs.services
+import qs.core
+import "lib/modules.js" as Modules
+
+ShellRoot {
+    id: root
+
+    Variants {
+        model: Quickshell.screens.filter(s => s.name === Hypr.main || (Config.settings.lgBar && s.name === Hypr.side))
+        delegate: Component {
+            Scope {
+                id: perScreen
+                required property var modelData
+                Bar { id: bar; modelData: perScreen.modelData }
+                Dropdown { modelData: perScreen.modelData; barWindow: bar }
+            }
+        }
+    }
+    NotifPopups {}
+
+    IpcHandler {
+        target: "menubar"
+        // opens a module's dropdown under its pill on the ASUS (or where it is), e.g. `open network`
+        function open(id: string): void { root.openAt(id, true) }
+        function toggle(id: string): void { root.openAt(id, false) }
+        // open with an argument, e.g. `openWith tray <item id>` for that tray icon's menu, `openWith tray "*"` for hidden icons
+        function openWith(id: string, arg: string): void {
+            const p = Ui.pills[id + "@" + Hypr.main]
+            if (!p || !p.visible) return
+            const at = p.mapToItem(null, 0, 0)
+            Ui.open(id, Hypr.main, at.x, p.width, arg)
+        }
+        function close(): void { Ui.close() }
+        function refresh(): void { Hypr.refresh() }
+        function restoreNotification(): void { Notifs.restore() }
+        function dismissNotifications(): void { Notifs.dismissAll() }
+        function state(): string { return JSON.stringify({ net: { iface: Net.iface, ip: Net.ip, active: Net.active ? Net.active.name : null, down: Net.down }, open: Ui.openId, tray: SystemTray.items.values.map(i => i.id), screen: Ui.screen, unlinked: Hypr.unlinked, spaces: Hypr.spaces, settings: Config.settings }) }
+    }
+    // the pill's position is only known to the pill; without one (module off), open at the right edge
+    function openAt(id, force) {
+        if (!Modules.byId(id)) return
+        const p = Ui.pills[id + "@" + Hypr.main]
+        if (p && p.visible) { if (force && Ui.openId === id) return; p.toggle(); return }
+        Ui.open(id, Hypr.main, 2560 - 340, 300, "")
+    }
+}
