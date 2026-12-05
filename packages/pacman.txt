@@ -244,6 +244,7 @@ ripgrep
 rofi
 rsync
 s-nail
+satty
 sbctl
 sddm
 sg3_utils

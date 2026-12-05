@@ -304,6 +304,7 @@ hl.window_rule({ match = { title = "^(Open|Save|Select).*(File|Folder|As).*$" },
 hl.window_rule({ match = { class = "^(org.pulseaudio.pavucontrol|com.saivert.pwvucontrol|blueman-manager|nm-connection-editor)$" }, float = true, size = "(monitor_w*0.5) (monitor_h*0.6)", center = true })
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, float = true, pin = true, keep_aspect_ratio = true })
 hl.window_rule({ match = { class = "^(org.kde.plasma.emojier)$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^(com.gabm.satty)$" }, float = true, center = true })   -- screenshot annotator (screenshot.sh edit)
 hl.window_rule({ match = { class = "^(kdesystemsettings|systemsettings)$" }, opacity = "0.94 0.94" })   -- kitty-like glass (Dolphin gets it from Kvantum KittyGlass instead)
 hl.window_rule({ match = { class = "^(brave-browser)$" }, opacity = "0.90 0.82" })   -- glass like kitty (0.82 unfocused), a bit more solid while focused (colours: ~/.config/brave-theme, matugen)
 -- Scratch apps
@@ -472,6 +473,8 @@ bind("SUPER + Period", exec("plasma-emojier"))
 bind("SUPER + SHIFT + C", exec("hyprpicker -a"))
 bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)
 bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))
+bind("ALT + Print",       exec(scripts .. "screenshot.sh window"))   -- focused window
+bind("SUPER + SHIFT + A", exec(scripts .. "screenshot.sh edit"))     -- region -> Satty annotate
 bind("SUPER + SHIFT + N", exec("makoctl restore"))       -- bring back the last notification (was Super+N)
 bind("CTRL + ALT + C",    exec("makoctl dismiss --all"))
 bind("CTRL + SUPER + R",  exec("pkill waybar; waybar"))  -- restart the bar
