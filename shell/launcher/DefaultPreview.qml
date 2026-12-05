@@ -1,4 +1,4 @@
-// Preview for plugins without their own: large icon, title, subtitle, detail.
+// Preview for plugins without their own: large icon and title.
 import QtQuick
 
 Item {
@@ -37,27 +37,6 @@ Item {
             font.pixelSize: 20
             font.weight: Font.DemiBold
             color: d.c.on_surface
-        }
-        Text {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            visible: text !== ""
-            text: d.entry && d.entry.subtitle ? d.entry.subtitle : ""
-            font.family: d.api ? d.api.font : ""
-            font.pixelSize: 13
-            color: d.c.on_surface_variant
-        }
-        Text {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            visible: text !== ""
-            text: d.entry && d.entry.detail ? d.entry.detail : ""
-            font.family: d.api ? d.api.font : ""
-            font.pixelSize: 12
-            color: d.c.on_surface_variant
-            opacity: 0.8
         }
     }
 }

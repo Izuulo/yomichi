@@ -25,8 +25,7 @@ ProviderBase {
             if (key !== calc.queryKey || (!calc.prefixed && !Calc.looksLikeMath(term))) return
             const r = Calc.cleanResult(output, term)
             calc.publish(key, r === null ? [] : [{
-                id: "calc:" + term, title: r, subtitle: term + " =", icon: "accessories-calculator", glyph: String.fromCodePoint(0xF00EC),
-                detail: "Enter copies the result", score: 1 }])
+                id: "calc:" + term, title: r, subtitle: term + " =", icon: "accessories-calculator", glyph: String.fromCodePoint(0xF00EC), score: 1 }])
         }
     }
 }

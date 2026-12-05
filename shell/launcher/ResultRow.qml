@@ -1,4 +1,4 @@
-// One result: icon (or Nerd Font glyph), title, dim subtitle. Highlighted when selected.
+// One result: icon (or Nerd Font glyph) and title; the dim subtitle shows only when it is selected.
 import QtQuick
 import "core"
 
@@ -46,7 +46,7 @@ Rectangle {
     Text {
         id: sub
         anchors { left: title.right; leftMargin: 10; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-        visible: !!(row.entry && row.entry.subtitle)
+        visible: row.selected && !!(row.entry && row.entry.subtitle)
         text: visible ? row.entry.subtitle : ""
         elide: Text.ElideMiddle
         font.family: row.api.font

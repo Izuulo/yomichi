@@ -27,7 +27,7 @@ function openRun(sc) {
 
 function item(sc, id, title, run, score) {
     return { id: id, key: "sc:" + sc.keyword, keyword: sc.keyword, kind: sc.type, run: run, title: title,
-             subtitle: sc.keyword + "  ·  " + run, detail: "Keyword “" + sc.keyword + "”\n" + run, score: score }
+             subtitle: sc.keyword + "  ·  " + run, score: score }
 }
 
 function match(shortcuts, term) {
