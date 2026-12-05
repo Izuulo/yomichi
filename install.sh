@@ -15,6 +15,8 @@ put() {  # put <src in repo> <dest>
 
 echo "config -> ~/.config"
 for d in config/*; do put "$d" ~/.config/"$(basename "$d")"; done
+echo "Spotlight (own repo): git clone https://github.com/Izuulo/spotlight ~/Documents/projects/spotlight"
+[ -d ~/Documents/projects/spotlight ] && [ ! -e ~/.config/quickshell/spotlight ] && ln -s ~/Documents/projects/spotlight ~/.config/quickshell/spotlight && echo "  ~/.config/quickshell/spotlight -> ~/Documents/projects/spotlight"
 echo "skwd-daemon drop-in (UI from the fork; clone it first:"
 echo "  git clone -b custom https://github.com/Izuulo/skwd-wall-minimal ~/Documents/projects/skwd-wall-minimal)"
 put systemd/skwd-daemon.service.d ~/.config/systemd/user/skwd-daemon.service.d
