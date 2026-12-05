@@ -71,3 +71,10 @@ output_path = "~/.config/tankobon/wallpaper.json"
 [templates.luciole]
 input_path  = "~/.config/matugen/templates/luciole-colors.toml"
 output_path = "~/.config/luciole/colors.toml"
+
+# Brave: unpacked theme extension in ~/.config/brave-theme (loaded once via brave://extensions > Load unpacked).
+# Applies on Brave's next start, or at once with the reload arrow on the theme in brave://extensions.
+[templates.brave]
+input_path  = "~/.config/matugen/templates/brave-theme.json"
+output_path = "~/.config/brave-theme/manifest.json"
+post_hook   = "~/.config/brave-theme/refresh.sh"

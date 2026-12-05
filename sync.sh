@@ -6,7 +6,7 @@ R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclud
 
 # ~/.config apps (the Hyprland desktop + its tools)
 CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole xdg-desktop-portal
-         gtk-3.0 gtk-4.0 qt6ct Kvantum yazi btop skwd skwd-wall spicetify xsettingsd)
+         gtk-3.0 gtk-4.0 qt6ct Kvantum brave-theme yazi btop skwd skwd-wall spicetify xsettingsd)
 mkdir -p config
 for c in "${CONFIGS[@]}"; do [ -e ~/.config/$c ] && $R ~/.config/$c/ config/$c/; done
 cp ~/.config/starship.toml config/
