@@ -1,0 +1,21 @@
+[Default Applications]
+x-scheme-handler/http=brave-browser.desktop
+x-scheme-handler/https=brave-browser.desktop
+text/html=brave-browser.desktop
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/tabby=tabby.desktop
+x-scheme-handler/discord-1216669957799018608=discord-1216669957799018608.desktop
+x-scheme-handler/notion=notion-app-enhanced.desktop
+x-scheme-handler/claude=com.anthropic.Claude.desktop
+x-scheme-handler/etcher=balenaEtcher.desktop
+x-scheme-handler/omniget=omniget-handler.desktop
+x-scheme-handler/tankobon=tankobon-handler.desktop
+x-scheme-handler/pane=pane.desktop
+x-scheme-handler/t3code=com.t3tools.T3Code.desktop
+inode/directory=dev.noctalia.luciole.desktop
+
+[Added Associations]
+x-scheme-handler/discord-1216669957799018608=discord-1216669957799018608.desktop;
+x-scheme-handler/notion=notion-app-enhanced.desktop;
+x-scheme-handler/claude=claude.desktop;com.anthropic.Claude.desktop;
+x-scheme-handler/etcher=balenaEtcher.desktop

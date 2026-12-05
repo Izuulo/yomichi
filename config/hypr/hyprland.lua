@@ -7,7 +7,7 @@ if not ok then c = { primary = "aec9eb", surface = "0c0e12", outline_variant = "
 local terminal = "kitty"
 local browser  = "brave --password-store=kwallet6"  -- share Plasma's KWallet (passwords/cookies stay valid in both sessions)
 local editor   = "zeditor"
-local files    = "dolphin"
+local files    = "luciole"
 local scripts  = home .. "/.config/hypr/scripts/"
 
 ---------------------------------------------------------------------------

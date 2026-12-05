@@ -14,6 +14,10 @@ cp ~/.config/starship.toml config/
 # dolphinrc itself isn't synced (full of state): it needs [UiSettings] ColorScheme=KittyGlass and [KDE] widgetStyle=kvantum.
 mkdir -p config/kde
 cp ~/.local/share/color-schemes/KittyGlass.colors ~/.config/systemsettingsrc config/kde/
+# Default apps (folders -> Luciole) and the FileManager1 override that beats Dolphin's
+cp ~/.config/mimeapps.list config/
+mkdir -p local/share/dbus-1/services
+cp ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service local/share/dbus-1/services/
 
 # strip secrets from copied configs (fill them back in by hand on the new machine)
 if [ -f config/skwd-wall/config.json ]; then
