@@ -1,8 +1,8 @@
--- Dashboard header = the fastfetch art itself: ~/.config/fastfetch/art/logo.png (already tinted to the
--- wallpaper accent by tint.sh), drawn with kitty's image protocol via snacks.image. The header is a block
+-- Dashboard header = the fastfetch art itself: ~/.config/fastfetch/art/logo.png (Kaguya dot art made
+-- transparent by tint.sh), drawn with kitty's image protocol via snacks.image. The header is a block
 -- of blank marker lines; after every dashboard render the image is laid over them.
 local LOGO = vim.fn.expand("~/.config/fastfetch/art/logo.png")
-local W, H = 34, 23          -- size in cells (logo.png is 310x432; kitty cells are ~1:2)
+local W, H = 34, 20          -- size in cells (logo.png is 711x628 Kaguya dot art; kitty cells are ~1:2.5)
 local MARK = "\u{2800}"      -- blank braille cell: invisible, but lets us find the header in the buffer
 
 local header = table.concat(vim.fn["repeat"]({ string.rep(MARK, W) }, H), "\n")
