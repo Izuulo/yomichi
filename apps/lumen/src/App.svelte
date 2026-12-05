@@ -15,8 +15,11 @@
   <main class="chat"></main>
   <footer class="composer-row">
     <Composer onsend={ask} />
-    <p class="hint">Ctrl+K history · Ctrl+N new · Ctrl+, settings</p>
-    <p class="disclaimer">Scout can make mistakes. Check the sources.</p>
+    <p class="hint">
+      <span>Ctrl+K history · Ctrl+N new · Ctrl+, settings</span>
+      <span class="bar" aria-hidden="true"></span>
+      <span class="disclaimer">Scout can make mistakes. Check the sources.</span>
+    </p>
   </footer>
 </div>
 
@@ -30,6 +33,7 @@
   .icon:hover { background: var(--hover); color: var(--fg); }
   .chat { flex-grow: 1; }
   .composer-row { display: flex; flex-direction: column; align-items: center; padding: 18px 0 14px; }
-  .hint { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
-  .disclaimer { margin: 2px 0 0; font-size: 12px; color: var(--muted); opacity: 0.7; }
+  .hint { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+  .bar { width: 1px; height: 12px; background: var(--muted); opacity: 0.4; }
+  .disclaimer { opacity: 0.7; }
 </style>
