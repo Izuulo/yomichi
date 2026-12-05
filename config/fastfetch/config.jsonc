@@ -8,12 +8,12 @@
     "source": "~/.config/fastfetch/art/logo.png",
     "width": 40,
     "height": 18,
-    "color": { "1": "#84a190" },
+    "color": { "1": "#ffffff" },
     "padding": { "top": 1, "left": 2, "right": 3 }
   },
   "display": {
     "separator": "  ",
-    "color": { "keys": "#84a190", "title": "#84a190" },
+    "color": { "keys": "#ffffff", "title": "#ffffff" },
     "key": { "width": 12 },
     "size": { "binaryPrefix": "si" }
   },

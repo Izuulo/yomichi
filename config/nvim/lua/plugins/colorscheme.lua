@@ -24,8 +24,10 @@ local function palette()
   local ok, c = pcall(require, "matugen_colors")
   c = ok and c or {}
   accent = pick_accent(c.blue)
-  -- backgrounds/greys follow the wallpaper; accents stay Catppuccin Mocha's own (blue, mauve, peach, teal, ...)
-  for _, k in ipairs({ "blue", "lavender", "rosewater", "sapphire" }) do c[k] = nil end
+  -- backgrounds/greys follow the wallpaper; Catppuccin's UI accents (blue = statusline, borders, functions,
+  -- lavender = line number, rosewater = cursor, sapphire) take the theme accent, same as the dashboard icons.
+  -- Syntax colours (mauve, peach, green, teal, ...) stay Catppuccin Mocha's own.
+  for _, k in ipairs({ "blue", "lavender", "rosewater", "sapphire" }) do c[k] = accent end
   c.on_primary = nil
   return c
 end
