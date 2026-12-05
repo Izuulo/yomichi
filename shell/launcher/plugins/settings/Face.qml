@@ -1,8 +1,10 @@
 // Spotlight Settings: unfolds out of the search bar (type "settings", or `ipc call spotlight face settings`).
-// Tabs on the left (click, or Ctrl+Tab / Ctrl+Shift+Tab); each tab is its own file and saves through set(),
+// Tabs on the left (click, or the keys in Settings → Keybinds,
+// Ctrl+Tab / Ctrl+Shift+Tab by default); each tab is its own file and saves through set(),
 // which writes ~/.config/spotlight/settings.json at once: there is no Save button. Esc folds back to the search.
 import QtQuick
 import "../../core"
+import "../../lib/keys.js" as Kb
 
 FocusScope {
     id: face
@@ -18,6 +20,7 @@ FocusScope {
     readonly property var tabs: [
         { title: "Appearance", glyph: 0xF03D8, file: "AppearanceTab.qml" },
         { title: "Shortcuts", glyph: 0xF030C, file: "ShortcutsTab.qml" },
+        { title: "Keybinds", glyph: 0xF0306, file: "KeybindsTab.qml" },
         { title: "Plugins", glyph: 0xF0431, file: "PluginsTab.qml" },
         { title: "Web", glyph: 0xF059F, file: "WebTab.qml" }
     ]
@@ -41,9 +44,10 @@ FocusScope {
 
     focus: true
     Keys.onPressed: event => {
-        if (!(event.modifiers & Qt.ControlModifier)) return
-        if (event.key === Qt.Key_Tab) tab = (tab + 1) % tabs.length
-        else if (event.key === Qt.Key_Backtab) tab = (tab + tabs.length - 1) % tabs.length
+        const app = settings ? settings.keybinds.app : null
+        if (!app) return
+        if (Kb.matches(app.nextTab, event)) tab = (tab + 1) % tabs.length
+        else if (Kb.matches(app.prevTab, event)) tab = (tab + tabs.length - 1) % tabs.length
         else return
         event.accepted = true
     }
@@ -80,17 +84,6 @@ FocusScope {
                 }
             }
         }
-    }
-    Text {
-        x: side.x + 4
-        anchors { bottom: parent.bottom; bottomMargin: 14 }
-        width: side.width
-        wrapMode: Text.WordWrap
-        text: "Ctrl+Tab  next tab\n↑ ↓  move   ← →  change\nEsc  back to search"
-        color: Qt.alpha(face.c.on_surface_variant, 0.7)
-        font.family: face.font
-        font.pixelSize: 11
-        lineHeight: 1.3
     }
     Rectangle { x: side.x + side.width + 11; y: 12; width: 1; height: face.height - 24; color: Qt.alpha(face.c.outline, 0.25) }
 

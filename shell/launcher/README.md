@@ -17,9 +17,14 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 
 ## Settings
 Type `settings` (or bind `qs -c spotlight ipc call spotlight face settings`; `faceWith settings shortcuts` opens a tab).
-Ctrl+Tab switches tabs, ↑ ↓ move, ← → change, Esc goes back to the search. Every change is saved at once to
+Ctrl+Tab switches tabs (rebindable in Keybinds), ↑ ↓ move, ← → change, Esc goes back to the search. Every change is saved at once to
 `~/.config/spotlight/settings.json`, which you can also edit by hand (it reloads live; a broken edit keeps the last
 good settings).
+
+**Keybinds** (Settings → Keybinds): the key that opens Spotlight and the keys inside it. The open key is written to
+`~/.config/hypr/spotlight-binds.lua` (generated, then `hyprctl reload`); `hyprland.lua` loads it with
+`pcall(dofile, home .. "/.config/hypr/spotlight-binds.lua")` and falls back to Super tap / Super+Space without it.
+`$SPOTLIGHT_HYPR_BINDS` writes it somewhere else and skips the reload (testing).
 
 - **Appearance**: dim the screen behind Spotlight (0–90%), blur it, the panel's opacity, and its position. **Fonts**:
   the font (Enter opens a picker of the installed fonts, each shown in itself; type to filter) and the text size of

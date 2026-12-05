@@ -11,6 +11,7 @@ import "lib/rank.js" as Rank
 import "lib/plugins.js" as Plugins
 import "lib/usage.js" as Usage
 import "lib/settings.js" as Settings
+import "lib/keys.js" as Kb
 import "lib/browser.js" as Browser
 
 ShellRoot {
@@ -82,6 +83,48 @@ ShellRoot {
     function enabled(id) { return live.some(m => m.id === id) }
     onSettingsChanged: if (open && face === "") search()
 
+    // ---- the global key (Settings → Keybinds): ~/.config/hypr/spotlight-binds.lua, which hyprland.lua dofile()s ----
+    // $SPOTLIGHT_HYPR_BINDS moves it (tests, dev daemons) and then Hyprland isn't reloaded.
+    readonly property string hyprBindsPath: Quickshell.env("SPOTLIGHT_HYPR_BINDS") || root.home + "/.config/hypr/spotlight-binds.lua"
+    readonly property bool hyprReload: !Quickshell.env("SPOTLIGHT_HYPR_BINDS")
+    readonly property string hyprBindsText: Kb.hyprBinds(settings.keybinds.global)
+    property string hyprError: ""
+    property var hyprBindList: []
+    // Changes only when the global keys do, so startup with unchanged settings writes nothing. A change while a write
+    // is running waits for it (hyprAgain) instead of killing it.
+    property bool hyprAgain: false
+    onHyprBindsTextChanged: hyprDebounce.restart()
+    Timer {
+        id: hyprDebounce
+        interval: 150
+        onTriggered: if (hyprProc.running) root.hyprAgain = true; else hyprProc.running = true
+    }
+    Process {
+        id: hyprProc
+        // $1 path, $2 text, $3 "1" = reload Hyprland. The file is replaced (atomically) only when it differs.
+        command: ["sh", "-c", [
+            'mkdir -p "$(dirname "$1")" || exit 1',
+            '[ "$(cat "$1" 2>/dev/null)" = "$2" ] && exit 0',
+            'printf "%s\\n" "$2" > "$1.tmp" && mv "$1.tmp" "$1" || exit 1',
+            '[ "$3" = 1 ] || exit 0',
+            'hyprctl reload >/dev/null'
+        ].join("\n"), "sh", root.hyprBindsPath, root.hyprBindsText, root.hyprReload ? "1" : "0"]
+        stderr: StdioCollector { id: hyprErr }
+        onExited: code => {
+            if (root.hyprAgain) { root.hyprAgain = false; hyprProc.running = true; return }
+            root.hyprError = code === 0 ? "" : (hyprErr.text.trim() || "exit code " + code)
+            if (code !== 0) console.warn("spotlight: couldn't write", root.hyprBindsPath + ":", root.hyprError)
+            bindsProc.running = true
+        }
+    }
+    Process {
+        id: bindsProc
+        command: ["hyprctl", "-j", "binds"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { root.hyprBindList = JSON.parse(text) } catch (e) { root.hyprBindList = [] } }
+        }
+    }
+
     // ---- what plugins get (root.api; the id differs so `api: root.api` bindings can't bind to themselves) ----
     readonly property QtObject api: apiObj
     QtObject {
@@ -95,6 +138,9 @@ ShellRoot {
         readonly property var settings: root.settings
         readonly property var manifests: root.manifests
         function saveSettings(next) { root.saveSettings(next) }
+        readonly property var hyprBindList: root.hyprBindList
+        readonly property string hyprError: root.hyprError
+        function refreshHyprBinds() { if (!bindsProc.running) bindsProc.running = true }
         function close() { root.hide() }
         function openFace(id, arg) { root.openFace(id, arg) }
         function closeFace() { root.closeFace() }
@@ -301,7 +347,7 @@ ShellRoot {
             const v = root.view
             return JSON.stringify({
                 open: root.open, screen: root.screenName, look: root.settings.appearance,
-                shortcuts: root.settings.shortcuts.length, disabled: root.settings.plugins.disabled, face: root.face, selected: root.selected, hint: root.prefixHint,
+                shortcuts: root.settings.shortcuts.length, keys: root.settings.keybinds, disabled: root.settings.plugins.disabled, face: root.face, selected: root.selected, hint: root.prefixHint,
                 rows: v.rows.map(r => r.kind === "header" ? "# " + r.title : v.items[r.index].title)
             })
         }

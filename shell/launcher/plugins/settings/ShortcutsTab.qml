@@ -114,7 +114,7 @@ FocusScope {
             width: lv.width; c: tab.c; font: tab.font
             on: index === tab.current
             label: add ? "+   Add a shortcut" : sc.keyword.padEnd(Math.max(8, sc.keyword.length + 2)) + sc.name
-            note: add ? (tab.list.length ? "Enter or n" : "e.g.  gh → https://github.com,  or  ff → an app")
+            note: add ? (tab.list.length ? "" : "e.g.  gh → https://github.com,  or  ff → an app")
                 : tab.confirming === index ? "Press Delete or Enter again to remove it"
                 : sc.type + "   ·   " + sc.target + (sc.search ? "   ·   search: " + sc.search : "")
             noteColor: tab.confirming === index ? tab.c.error : null
@@ -308,7 +308,7 @@ FocusScope {
             spacing: 8
             topPadding: 2
             Repeater {
-                model: [{ t: "Save   ↵", save: true }, { t: "Cancel", save: false }]
+                model: [{ t: "Save", save: true }, { t: "Cancel", save: false }]
                 Rectangle {
                     required property var modelData
                     width: bt.implicitWidth + 26

@@ -1,4 +1,5 @@
 .pragma library
+.import "keys.js" as Kb
 // Spotlight's settings (~/.config/spotlight/settings.json): defaults, cleaning a hand-edited file, and the checks
 // behind the Settings face's shortcut form. Everything returns new plain objects; nothing here touches files.
 
@@ -20,7 +21,11 @@ function defaults() {
         appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper", font: "", textSize: 1 },
         web: { browser: "brave", engine: engines()[0].url },
         plugins: { disabled: [] },
-        shortcuts: []
+        shortcuts: [],
+        keybinds: {
+            global: { tap: true, open: "SUPER + Space" },
+            app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab" }
+        }
     }
 }
 
@@ -42,6 +47,27 @@ function cleanShortcut(s) {
     const search = str(s.search)
     if (type === "url" && search.indexOf("{query}") >= 0) out.search = search
     return out
+}
+
+// The in-app actions, in the order duplicates are resolved (the later one loses) and the tab lists them.
+const ACTIONS = ["next", "prev", "altRun", "nextTab", "prevTab"]
+
+// "" (or blank) means unbound; anything invalid falls back to the default. Two actions on one combo: the later is unbound.
+function cleanKeybinds(k) {
+    const d = defaults().keybinds
+    const o = isObj(k) ? k : {}
+    const g = isObj(o.global) ? o.global : {}
+    const a = isObj(o.app) ? o.app : {}
+    const blank = v => typeof v === "string" && !v.trim()
+    const open = blank(g.open) ? "" : Kb.validGlobal(g.open).ok ? Kb.formatHypr(Kb.parse(g.open)) : d.global.open
+    const app = {}, used = []
+    for (const id of ACTIONS) {
+        let v = blank(a[id]) ? "" : Kb.validApp(a[id]).ok ? Kb.format(Kb.parse(a[id])) : d.app[id]
+        if (v && used.indexOf(v) >= 0) v = ""
+        if (v) used.push(v)
+        app[id] = v
+    }
+    return { global: { tap: typeof g.tap === "boolean" ? g.tap : d.global.tap, open: open }, app: app }
 }
 
 function normalize(obj) {
@@ -72,7 +98,8 @@ function normalize(obj) {
         },
         web: { browser: str(w.browser) || d.web.browser, engine: engine.indexOf("{query}") >= 0 ? engine : d.web.engine },
         plugins: { disabled: disabled },
-        shortcuts: shortcuts
+        shortcuts: shortcuts,
+        keybinds: cleanKeybinds(o.keybinds)
     }
 }
 

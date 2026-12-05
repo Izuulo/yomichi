@@ -5,17 +5,40 @@ const S = lib("settings")
 
 const D = () => plain(S.defaults())
 
+const KB = {
+  global: { tap: true, open: "SUPER + Space" },
+  app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab" },
+}
 test("defaults", () => {
   assert.deepStrictEqual(D(), {
     appearance: { dim: 0.35, blur: false, panelOpacity: 0.86, position: "upper", font: "", textSize: 1 },
     web: { browser: "brave", engine: "https://search.brave.com/search?q={query}" },
     plugins: { disabled: [] },
     shortcuts: [],
+    keybinds: KB,
   })
 })
 test("normalize: missing or garbage input gives the defaults", () => {
-  for (const x of [undefined, null, 3, "x", [], {}, { appearance: 5, web: [], plugins: "no", shortcuts: {} }])
+  for (const x of [undefined, null, 3, "x", [], {}, { appearance: 5, web: [], plugins: "no", shortcuts: {}, keybinds: 7 },
+                   { keybinds: { global: [], app: "x" } }])
     assert.deepStrictEqual(plain(S.normalize(x)), D(), JSON.stringify(x))
+})
+test("normalize: keybinds are cleaned and spelled one way", () => {
+  const k = plain(S.normalize({ keybinds: {
+    global: { tap: "no", open: "super+alt+k" },
+    app: { next: "alt+j", prev: "J", altRun: "", nextTab: "Alt+J", prevTab: "ctrl + shift + tab" },
+  } }).keybinds)
+  assert.deepStrictEqual(k, {
+    global: { tap: true, open: "SUPER + ALT + K" },
+    // prev "J" has no Ctrl/Alt -> default; altRun "" stays unbound; nextTab repeats next -> unbound
+    app: { next: "Alt+J", prev: "Ctrl+P", altRun: "", nextTab: "", prevTab: "Ctrl+Shift+Tab" },
+  })
+})
+test("normalize: the global key can be off, a bad one falls back", () => {
+  assert.deepStrictEqual(plain(S.normalize({ keybinds: { global: { tap: false, open: "" } } }).keybinds.global),
+    { tap: false, open: "" })
+  assert.equal(S.normalize({ keybinds: { global: { open: "Space" } } }).keybinds.global.open, "SUPER + Space")
+  assert.equal(S.normalize({ keybinds: { global: { open: 4 } } }).keybinds.global.open, "SUPER + Space")
 })
 test("normalize: numbers are clamped, wrong types fall back", () => {
   const a = plain(S.normalize({ appearance: { dim: 2, panelOpacity: 0.1, blur: "yes", position: "left" } })).appearance
