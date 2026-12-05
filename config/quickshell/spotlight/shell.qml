@@ -135,10 +135,31 @@ ShellRoot {
                 try { p.publish(t, []) } catch (e2) {}
             }
         }
+        // Draw once per keystroke: wait (briefly) for the async providers (files, calc) to answer, so the
+        // list doesn't show the instant results and then jump when the rest arrive.
+        if (pending()) settle.restart()
+        else { settle.stop(); rebuild() }
+    }
+    // True while some provider has not yet answered the current query.
+    function pending() {
+        for (const id in providers) if (providers[id].resultsFor !== providers[id].queryKey) return true
+        return false
+    }
+    Timer { id: settle; interval: 150; onTriggered: root.rebuild() }   // a slow provider can't hold the list longer
+    property bool dirty: false   // results changed since the last rebuild
+    function scheduleRebuild() { dirty = true; Qt.callLater(root.rebuildWhenSettled) }
+    function rebuildWhenSettled() {
+        if (!dirty) return           // already drawn (e.g. sync results that search() itself rebuilt)
+        if (settle.running) {
+            if (pending()) return
+            settle.stop()
+        }
         rebuild()
     }
-    function scheduleRebuild() { Qt.callLater(root.rebuild) }
+    // Enter during the settle window must act on the current query's list, not the previous one.
+    function flush() { if (settle.running) { settle.stop(); rebuild() } }
     function rebuild() {
+        dirty = false
         const groups = []
         for (const m of manifests) {
             const p = providers[m.id]
@@ -165,6 +186,7 @@ ShellRoot {
         stickyId = view.items[i].id
     }
     function activate(item) {
+        if (item === undefined) { flush(); item = selectedItem }
         if (!item) return
         if (item.face) { openFace(item.face); return }
         const p = providers[item.plugin]

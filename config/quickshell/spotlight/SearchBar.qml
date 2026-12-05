@@ -50,7 +50,7 @@ Item {
             } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
                 bar.sp.move(-1)
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                bar.sp.activate(bar.sp.selectedItem)
+                bar.sp.activate()   // flushes a pending rebuild, then runs the selected item
             } else return
             event.accepted = true
         }

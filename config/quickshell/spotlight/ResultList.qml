@@ -10,7 +10,21 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     topMargin: 6
     bottomMargin: 6
-    model: sp.view.rows
+    // A ListModel updated in place, not the JS array: reassigning an array recreates every row (and its
+    // icon) on each keystroke, which makes the list twitch. Unchanged rows now stay put.
+    model: ListModel { id: rowModel }
+    function syncRows() {
+        const rows = sp.view.rows
+        for (let i = 0; i < rows.length; i++) {
+            const r = { kind: rows[i].kind, title: rows[i].title || "", idx: rows[i].kind === "item" ? rows[i].index : -1 }
+            if (i < rowModel.count) {
+                const o = rowModel.get(i)
+                if (o.kind !== r.kind || o.title !== r.title || o.idx !== r.idx) rowModel.set(i, r)
+            } else rowModel.append(r)
+        }
+        if (rowModel.count > rows.length) rowModel.remove(rows.length, rowModel.count - rows.length)
+    }
+    Component.onCompleted: syncRows()
 
     readonly property int selectedRow: sp.view.rows.findIndex(r => r.kind === "item" && r.index === sp.selected)
     // Exact content height from the row list (contentHeight is only an estimate for delegates not created yet).
@@ -30,14 +44,16 @@ ListView {
     // A reassigned view resets the model and contentY, even when the selected index stays the same.
     Connections {
         target: list.sp
-        function onViewChanged() { Qt.callLater(list.reveal) }
+        function onViewChanged() { list.syncRows(); Qt.callLater(list.reveal) }
     }
 
     delegate: Item {
         id: d
-        required property var modelData
-        readonly property bool isHeader: modelData.kind === "header"
-        readonly property var entry: isHeader ? null : list.sp.view.items[modelData.index]
+        required property string kind
+        required property string title
+        required property int idx
+        readonly property bool isHeader: kind === "header"
+        readonly property var entry: isHeader ? null : list.sp.view.items[idx]
         width: list.width
         height: isHeader ? 28 : 44
 
@@ -46,7 +62,7 @@ ListView {
             x: 22
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 5
-            text: d.isHeader ? d.modelData.title.toUpperCase() : ""
+            text: d.isHeader ? d.title.toUpperCase() : ""
             font.family: list.api.font
             font.pixelSize: 11
             font.letterSpacing: 1
@@ -61,9 +77,9 @@ ListView {
             anchors.rightMargin: 8
             entry: d.entry
             api: list.api
-            selected: !d.isHeader && d.modelData.index === list.sp.selected
+            selected: !d.isHeader && d.idx === list.sp.selected
             onClicked: list.sp.activate(d.entry)
-            onHovered: list.sp.select(d.modelData.index)
+            onHovered: list.sp.select(d.idx)
         }
     }
 }
