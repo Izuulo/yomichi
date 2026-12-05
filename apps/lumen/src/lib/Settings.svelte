@@ -267,9 +267,12 @@
 </section>
 
 <style>
-  /* Takes the whole window: the nav sits on the window tint like the sidebar,
-     the content on the chat side's tint, and nothing of the chat shows through. */
-  .page { position: absolute; inset: 0; z-index: 10; display: flex; overflow: hidden; }
+  /* Takes the whole window on one tint, so the nav reads as part of the page
+     rather than a see-through panel floating over it. */
+  .page {
+    position: absolute; inset: 0; z-index: 10; display: flex; overflow: hidden;
+    background: var(--bg-main);
+  }
   .drag { position: absolute; top: 0; left: 0; right: 0; height: 14px; z-index: 1; }
   nav {
     width: 248px; flex-shrink: 0; box-sizing: border-box; padding: 16px;
@@ -292,7 +295,7 @@
 
   .content {
     flex: 1; min-width: 0; overflow-y: auto;
-    background: var(--bg-main); box-shadow: inset 1px 0 0 var(--rule);
+    box-shadow: inset 1px 0 0 var(--rule);
   }
   .inner {
     width: min(600px, 100% - 64px); margin: 0 auto; padding: 56px 0 48px;
