@@ -6,13 +6,16 @@
 # Run by matugen (fastfetch template post_hook). The nvim dashboard shows the same logo.png and uses the
 # same accent rule for its icons (plugins/colorscheme.lua).
 art=~/.config/fastfetch/art
+# INVERT=1 swaps lit and unlit dots (art made for a light background reads better that way on a dark terminal)
+INVERT=1
 cfg=~/.config/fastfetch/config.jsonc
 hex=$(grep -oE '"keys": "#[0-9a-fA-F]{6}"' "$cfg" | grep -oE '#[0-9a-fA-F]{6}')
 mode=$(cat ~/.cache/hypr-theme-mode 2>/dev/null)
-python3 - "$art/logo.txt" "$art/logo.png" "${hex:-#ffffff}" "$mode" <<'PY'
+python3 - "$art/logo.txt" "$art/logo.png" "${hex:-#ffffff}" "$mode" "$INVERT" <<'PY'
 import sys, colorsys
 from PIL import Image, ImageDraw
 src, out, h, mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].strip()
+invert = sys.argv[5] == "1"
 r, g, b = (int(h[i:i+2], 16) for i in (1, 3, 5))
 sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[2]
 accent = (0xe9, 0x46, 0x46) if mode == "mono" or sat < 0.08 else (r, g, b)
@@ -25,10 +28,12 @@ P, D = 4, 4                      # pitch and size of one dot in pixels (no gap: 
 im = Image.new("RGBA", (cols * 2 * P, len(lines) * 4 * P), (0, 0, 0, 0))
 dr = ImageDraw.Draw(im)
 for y, line in enumerate(lines):
-    for x, ch in enumerate(line):
+    for x, ch in enumerate(line.ljust(cols, "\u2800")):
         o = ord(ch) - 0x2800
-        if not 0 < o <= 0xFF:
-            continue
+        if not 0 <= o <= 0xFF:
+            o = 0
+        if invert:
+            o ^= 0xFF
         for bit, (dx, dy) in enumerate(BITS):
             if o >> bit & 1:
                 px, py = (x * 2 + dx) * P, (y * 4 + dy) * P
