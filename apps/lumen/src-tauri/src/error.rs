@@ -36,6 +36,9 @@ pub enum ProviderError {
     Server { provider: &'static str, status: u16 },
     #[error("answer cut off")]
     CutOff,
+    /// The model spent the whole token budget (often on thinking) and wrote nothing.
+    #[error("{0} ran out of tokens before writing an answer; raise the token limit")]
+    OutOfTokens(&'static str),
     #[error("unexpected response from {provider}: {detail}")]
     BadResponse {
         provider: &'static str,

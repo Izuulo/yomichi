@@ -53,8 +53,10 @@ async fn main() {
         std::process::exit(1);
     };
     println!(
-        "model: {} (input ${:?}/1M, output ${:?}/1M)",
-        model.id, model.input, model.output
+        "model: {} (input ${}/1M, output ${}/1M)",
+        model.id,
+        model.input.unwrap_or(f64::NAN),
+        model.output.unwrap_or(f64::NAN)
     );
 
     let messages = [
@@ -74,7 +76,7 @@ async fn main() {
             &AnswerRequest {
                 model: &model.id,
                 messages: &messages,
-                max_tokens: Some(64),
+                max_tokens: Some(1024),
             },
             &mut |t| {
                 chunks += 1;

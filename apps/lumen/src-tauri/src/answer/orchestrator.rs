@@ -88,6 +88,8 @@ impl AnswerProvider for Orchestrator {
         let mut body = response.bytes_stream();
         let mut lines = SseLines::default();
         let mut usage = None;
+        let mut wrote = false;
+        let mut hit_limit = false;
         loop {
             let next = tokio::time::timeout(CHUNK_TIMEOUT, body.next())
                 .await
@@ -99,12 +101,17 @@ impl AnswerProvider for Orchestrator {
             for payload in lines.push(&bytes) {
                 let parsed = parse_data(&payload)?;
                 if let Some(text) = parsed.text.as_deref() {
+                    wrote = true;
                     on_text(text);
                 }
+                hit_limit |= parsed.hit_limit;
                 if parsed.usage.is_some() {
                     usage = parsed.usage;
                 }
                 if parsed.done {
+                    if hit_limit && !wrote {
+                        return Err(ProviderError::OutOfTokens(PROVIDER));
+                    }
                     return Ok(usage);
                 }
             }
@@ -153,6 +160,8 @@ pub struct Parsed {
     pub text: Option<String>,
     pub usage: Option<Usage>,
     pub done: bool,
+    /// `finish_reason: "length"`: the token budget ran out.
+    pub hit_limit: bool,
 }
 
 #[derive(Deserialize)]
@@ -166,6 +175,7 @@ struct Chunk {
 #[derive(Deserialize)]
 struct Choice {
     delta: Option<Delta>,
+    finish_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -207,6 +217,10 @@ pub fn parse_data(payload: &str) -> Result<Parsed, ProviderError> {
             detail: message.chars().take(200).collect(),
         });
     }
+    let hit_limit = chunk
+        .choices
+        .iter()
+        .any(|c| c.finish_reason.as_deref() == Some("length"));
     let text = chunk
         .choices
         .into_iter()
@@ -225,6 +239,7 @@ pub fn parse_data(payload: &str) -> Result<Parsed, ProviderError> {
         text,
         usage,
         done: false,
+        hit_limit,
     })
 }
 
@@ -350,7 +365,8 @@ mod tests {
             Parsed {
                 text: Some("Hel".into()),
                 usage: None,
-                done: false
+                done: false,
+                hit_limit: false
             }
         );
 
@@ -419,6 +435,42 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn empty_answer_at_token_limit_is_an_error() {
+        let sse = concat!(
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}\n\n",
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":60}}\n\n",
+            "data: [DONE]\n\n"
+        );
+        let (url, _request) = serve_once(Canned {
+            status: 200,
+            headers: vec![("content-type", "text/event-stream".to_string())],
+            body: sse.into(),
+        })
+        .await;
+        let o = Orchestrator::with_base_url(
+            reqwest::Client::new(),
+            ApiKey::new("test-key").unwrap(),
+            &url,
+        );
+        let messages = [Message {
+            role: Role::User,
+            content: "hi".into(),
+        }];
+        let result = o
+            .stream(
+                &AnswerRequest {
+                    model: "m",
+                    messages: &messages,
+                    max_tokens: Some(64),
+                },
+                &mut |_| {},
+            )
+            .await;
+        assert_eq!(result, Err(ProviderError::OutOfTokens(PROVIDER)));
     }
 
     #[tokio::test]
