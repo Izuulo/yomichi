@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { domain, linkCitations } from './render';
+import { domain, linkCitations, withSources } from './render';
 import { apply, history, type Turn } from './turns';
 
 const cite = (n: number) => `<a class="cite" href="#source-${n}" data-source="${n}">[${n}]</a>`;
@@ -49,5 +49,21 @@ describe('history', () => {
       ...[1, 2, 3, 4, 5].map((i) => turn({ phase: 'done', question: `q${i}`, text: 'a' })),
     ];
     expect(history(turns).map((h) => h.question)).toEqual(['q2', 'q3', 'q4', 'q5']);
+  });
+});
+
+describe('withSources', () => {
+  it('appends sources as Markdown reference links so [n] stays clickable when pasted', () => {
+    const out = withSources('Water boils at 90 °C [1][2].', [
+      { url: 'https://a.com/x', title: 'Alpha' },
+      { url: 'https://b.com', title: 'Say "hi"' },
+    ]);
+    expect(out).toBe(
+      'Water boils at 90 °C [1][2].\n\n[1]: https://a.com/x "Alpha"\n[2]: https://b.com "Say \'hi\'"\n',
+    );
+  });
+
+  it('leaves the text alone when there are no sources', () => {
+    expect(withSources('Plain.', [])).toBe('Plain.');
   });
 });

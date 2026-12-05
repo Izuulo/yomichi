@@ -37,3 +37,15 @@ export function domain(url: string): string {
     return url;
   }
 }
+
+/**
+ * The answer as Markdown with its sources as reference links (`[1]: url "title"`),
+ * so pasted `[n]` citations still lead to the pages.
+ */
+export function withSources(text: string, sources: { url: string; title: string }[]): string {
+  if (!sources.length) return text;
+  const refs = sources
+    .map((s, i) => `[${i + 1}]: ${s.url} "${s.title.replace(/"/g, "'").replace(/\s+/g, ' ').trim()}"`)
+    .join('\n');
+  return `${text.trimEnd()}\n\n${refs}\n`;
+}

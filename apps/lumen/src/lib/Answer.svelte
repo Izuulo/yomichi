@@ -1,6 +1,6 @@
 <script lang="ts">
   import { openUrl } from '@tauri-apps/plugin-opener';
-  import { domain, renderAnswer } from './render';
+  import { domain, renderAnswer, withSources } from './render';
   import type { Turn } from './turns';
 
   let { turn, onretry, onsettings }: {
@@ -43,7 +43,7 @@
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(turn.text);
+    await navigator.clipboard.writeText(withSources(turn.text, turn.sources));
     copied = true;
     setTimeout(() => (copied = false), 1400);
   }
@@ -88,14 +88,14 @@
 
   {#if turn.phase === 'done' && turn.text}
     <div class="tools">
-      <button class="tool" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+      <button class="tool" onclick={copy} title="Copy the answer with its source links">{copied ? 'Copied' : 'Copy'}</button>
     </div>
   {/if}
 </article>
 
 <style>
   article { display: flex; flex-direction: column; gap: 14px; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; white-space: pre-wrap; }
   .meta { margin-top: -4px; font-size: 13px; color: var(--muted); }
   .answer { color: var(--text-2); overflow-wrap: anywhere; }
   .answer :global(p) { margin: 0 0 0.8em; }

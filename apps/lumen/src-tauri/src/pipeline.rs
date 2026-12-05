@@ -263,7 +263,7 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
         sources: sources.clone(),
     });
 
-    let messages = build_messages(history, &sources, question);
+    let messages = build_messages(history, &sources, question, &today());
     record.prompt_chars = messages.iter().map(|m| m.content.chars().count()).sum();
     let mut text = String::new();
     let answer_chars = &mut record.answer_chars;
@@ -332,10 +332,20 @@ fn same_url(a: &str, b: &str) -> bool {
     norm(a) == norm(b)
 }
 
-pub fn build_messages(history: &[PastTurn], sources: &[Source], question: &str) -> Vec<Message> {
+/// Today's local date, like "Saturday, 5 December 2026", so "latest" and "this year" mean now.
+pub fn today() -> String {
+    chrono::Local::now().format("%A, %-d %B %Y").to_string()
+}
+
+pub fn build_messages(
+    history: &[PastTurn],
+    sources: &[Source],
+    question: &str,
+    today: &str,
+) -> Vec<Message> {
     let mut messages = vec![Message {
         role: Role::System,
-        content: RULES.to_string(),
+        content: format!("{RULES}\n\nToday is {today}."),
     }];
     for turn in history {
         if turn.answer.trim().is_empty() {
@@ -486,9 +496,11 @@ mod tests {
             &history,
             &[src("https://a.com", "alpha"), src("https://b.com", "beta")],
             "q2",
+            "Saturday, 5 December 2026",
         );
         assert_eq!(m.len(), 4);
         assert_eq!(m[0].role, Role::System);
+        assert!(m[0].content.ends_with("Today is Saturday, 5 December 2026."));
         assert!(m[0].content.contains("Never invent a source number"));
         assert_eq!((m[1].role, m[1].content.as_str()), (Role::User, "q1"));
         assert_eq!(m[2].role, Role::Assistant);
