@@ -275,6 +275,75 @@ pub fn list_conversations(conn: &Connection) -> rusqlite::Result<Vec<Conversatio
     rows.collect()
 }
 
+/// One row of the Ctrl+K palette: a chat and the question that matched.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct HistoryRow {
+    pub id: i64,
+    pub title: String,
+    /// The first question in the chat that matches, or the title when that matched
+    /// (or the filter is blank).
+    pub question: String,
+    /// Unix seconds.
+    pub updated_at: i64,
+    pub turns: u32,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct HistoryPage {
+    pub rows: Vec<HistoryRow>,
+    /// Every saved chat, matching or not, for the "3 of 651" count.
+    pub total: u32,
+}
+
+/// Most rows the palette shows at once.
+const HISTORY_LIMIT: u32 = 200;
+
+/// Chats whose questions or title contain `filter` (case-insensitive), newest activity first.
+pub fn search_history(conn: &Connection, filter: &str) -> rusqlite::Result<HistoryPage> {
+    let total: u32 = conn.query_row("SELECT COUNT(*) FROM conversations", [], |r| r.get(0))?;
+    let filter = filter.trim();
+    let row = |r: &rusqlite::Row| {
+        Ok(HistoryRow {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            question: r.get(2)?,
+            updated_at: r.get(3)?,
+            turns: r.get(4)?,
+        })
+    };
+    let rows = if filter.is_empty() {
+        let mut q = conn.prepare(
+            "SELECT c.id, c.title, c.title, c.updated_at,
+                    (SELECT COUNT(*) FROM turns t WHERE t.conversation_id = c.id)
+             FROM conversations c ORDER BY c.updated_at DESC, c.id DESC LIMIT ?1",
+        )?;
+        let rows = q.query_map(params![HISTORY_LIMIT], row)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
+    } else {
+        let escaped = filter
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let pattern = format!("%{escaped}%");
+        let mut q = conn.prepare(
+            "SELECT c.id, c.title,
+                    COALESCE(
+                      (SELECT t.question FROM turns t
+                       WHERE t.conversation_id = c.id AND t.question LIKE ?1 ESCAPE '\\'
+                       ORDER BY t.position LIMIT 1),
+                      CASE WHEN c.title LIKE ?1 ESCAPE '\\' THEN c.title END
+                    ) AS hit,
+                    c.updated_at,
+                    (SELECT COUNT(*) FROM turns t WHERE t.conversation_id = c.id)
+             FROM conversations c WHERE hit IS NOT NULL
+             ORDER BY c.updated_at DESC, c.id DESC LIMIT ?2",
+        )?;
+        let rows = q.query_map(params![pattern, HISTORY_LIMIT], row)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    Ok(HistoryPage { rows, total })
+}
+
 /// A conversation's turns in order; empty if it doesn't exist.
 pub fn load_conversation(conn: &Connection, id: i64) -> rusqlite::Result<Vec<SavedTurn>> {
     let mut q = conn.prepare(
@@ -574,6 +643,43 @@ mod tests {
             .collect();
         assert_eq!(ids, vec![1, 2]);
         assert_eq!(list_conversations(&conn).unwrap()[0].title, "old");
+    }
+
+    #[test]
+    fn searches_history_by_question_and_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        begin_turn(&mut conn, 1, 0, "How tall is Everest?", 10).unwrap();
+        begin_turn(&mut conn, 1, 1, "And K2?", 11).unwrap();
+        begin_turn(&mut conn, 2, 0, "Rust async traits", 20).unwrap();
+        begin_turn(&mut conn, 3, 0, "Best pizza in Naples", 30).unwrap();
+        begin_turn(&mut conn, 3, 1, "Is 100% hydration dough everest-level hard?", 31).unwrap();
+        rename_conversation(&conn, 2, "Tokio notes").unwrap();
+
+        let all = search_history(&conn, "  ").unwrap();
+        assert_eq!(all.total, 3);
+        let ids: Vec<i64> = all.rows.iter().map(|r| r.id).collect();
+        assert_eq!(ids, vec![3, 2, 1]);
+        assert_eq!(all.rows[1].question, "Tokio notes");
+        assert_eq!(all.rows[2].turns, 2);
+
+        // Case-insensitive, any question in the chat, newest chat first, first matching question shown.
+        let hits = search_history(&conn, "EVEREST").unwrap();
+        assert_eq!(hits.total, 3);
+        let found: Vec<(i64, &str)> = hits.rows.iter().map(|r| (r.id, r.question.as_str())).collect();
+        assert_eq!(
+            found,
+            vec![(3, "Is 100% hydration dough everest-level hard?"), (1, "How tall is Everest?")]
+        );
+
+        // A renamed title matches too.
+        let titled = search_history(&conn, "tokio").unwrap();
+        assert_eq!(titled.rows.len(), 1);
+        assert_eq!(titled.rows[0].question, "Tokio notes");
+
+        // LIKE wildcards are literal.
+        assert_eq!(search_history(&conn, "100%").unwrap().rows.len(), 1);
+        assert!(search_history(&conn, "_").unwrap().rows.is_empty());
     }
 
     #[test]

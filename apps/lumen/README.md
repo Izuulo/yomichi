@@ -50,5 +50,5 @@ If the window turns blank or white on another machine, see the fallbacks in `scr
 
 ## Status
 
-Glass shell, live kitty theme, Perplexity search and answers, history sidebar, settings and stats are in.
-Next: the Ctrl+K history palette, a real CSP, and the remaining error lines.
+Glass shell, live kitty theme, Perplexity search and answers, history sidebar and Ctrl+K palette, settings and stats are in.
+Next: a real CSP and the remaining error lines.

@@ -22,7 +22,18 @@ export type SavedTurn = {
   created_at: number;
 };
 
+/** One row of the Ctrl+K palette: a chat and the question that matched. */
+export type HistoryRow = {
+  id: number;
+  title: string;
+  question: string;
+  updated_at: number;
+  turns: number;
+};
+export type HistoryPage = { rows: HistoryRow[]; total: number };
+
 export const listConversations = () => invoke<Conversation[]>('list_conversations');
+export const searchHistory = (filter: string) => invoke<HistoryPage>('search_history', { filter });
 export const loadConversation = (id: number) => invoke<SavedTurn[]>('load_conversation', { id });
 export const deleteConversation = (id: number) => invoke<void>('delete_conversation', { id });
 export const renameConversation = (id: number, title: string) =>
@@ -73,6 +84,36 @@ export function groupByDay(list: Conversation[], now: Date = new Date()): Group[
     groups[at >= today ? 0 : at >= yesterday ? 1 : 2].items.push(c);
   }
   return groups.filter((g) => g.items.length);
+}
+
+export type Part = { text: string; match: boolean };
+
+/** Splits `text` around every case-insensitive occurrence of `filter`, for bolding matches. */
+export function highlight(text: string, filter: string): Part[] {
+  const needle = filter.trim().toLowerCase();
+  if (!needle) return [{ text, match: false }];
+  const hay = text.toLowerCase();
+  const parts: Part[] = [];
+  let from = 0;
+  for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, from)) {
+    if (at > from) parts.push({ text: text.slice(from, at), match: false });
+    parts.push({ text: text.slice(at, at + needle.length), match: true });
+    from = at + needle.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), match: false });
+  return parts;
+}
+
+/** When a chat was last active: "14:02" today, "Yesterday", "20 Nov", or "2 Mar 2025". */
+export function askedLabel(unix: number, now: Date = new Date()): string {
+  const d = new Date(unix * 1000);
+  const at = d.getTime();
+  if (at >= dayStart(now)) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (at >= dayStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Yesterday';
+  const month = d.toLocaleString('en-GB', { month: 'short' });
+  return d.getFullYear() === now.getFullYear()
+    ? `${d.getDate()} ${month}`
+    : `${d.getDate()} ${month} ${d.getFullYear()}`;
 }
 
 let lastId = 0;

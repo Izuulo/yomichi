@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByDay, newConversationId, toTurns, type Conversation, type SavedTurn } from './history';
+import { askedLabel, groupByDay, highlight, newConversationId, toTurns, type Conversation, type SavedTurn } from './history';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
 const chat = (id: number, updated_at: number): Conversation =>
@@ -53,5 +53,35 @@ describe('newConversationId', () => {
   it('never repeats', () => {
     const ids = Array.from({ length: 50 }, newConversationId);
     expect(new Set(ids).size).toBe(50);
+  });
+});
+
+describe('highlight', () => {
+  it('marks every case-insensitive match', () => {
+    expect(highlight('Everest or everest?', 'EVER')).toEqual([
+      { text: 'Ever', match: true },
+      { text: 'est or ', match: false },
+      { text: 'ever', match: true },
+      { text: 'est?', match: false },
+    ]);
+  });
+
+  it('treats the filter as plain text and trims it', () => {
+    expect(highlight('a.b (c)', ' (c) ')).toEqual([
+      { text: 'a.b ', match: false },
+      { text: '(c)', match: true },
+    ]);
+    expect(highlight('abc', '   ')).toEqual([{ text: 'abc', match: false }]);
+    expect(highlight('abc', 'x')).toEqual([{ text: 'abc', match: false }]);
+  });
+});
+
+describe('askedLabel', () => {
+  const now = new Date(2026, 11, 5, 18);
+  it('shows the time today, then Yesterday, then a date', () => {
+    expect(askedLabel(at(2026, 12, 5, 9), now)).toMatch(/^0?9[:.]00/);
+    expect(askedLabel(at(2026, 12, 4, 23), now)).toBe('Yesterday');
+    expect(askedLabel(at(2026, 11, 20), now)).toBe('20 Nov');
+    expect(askedLabel(at(2025, 3, 2), now)).toBe('2 Mar 2025');
   });
 });

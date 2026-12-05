@@ -205,6 +205,12 @@ fn list_conversations(db: tauri::State<'_, Db>) -> Result<Vec<store::Conversatio
     db_call(&db, "read history", store::list_conversations)
 }
 
+/// Chats matching the Ctrl+K filter, with the total count.
+#[tauri::command]
+fn search_history(db: tauri::State<'_, Db>, filter: String) -> Result<store::HistoryPage, String> {
+    db_call(&db, "search history", |c| store::search_history(c, &filter))
+}
+
 #[tauri::command]
 fn load_conversation(db: tauri::State<'_, Db>, id: i64) -> Result<Vec<store::SavedTurn>, String> {
     db_call(&db, "open the chat", |c| store::load_conversation(c, id))
@@ -269,6 +275,7 @@ pub fn run(launch: Option<cli::Launch>) {
             cancel,
             get_stats,
             list_conversations,
+            search_history,
             load_conversation,
             delete_conversation,
             rename_conversation,

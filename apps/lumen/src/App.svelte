@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import Answer from './lib/Answer.svelte';
   import Composer from './lib/Composer.svelte';
+  import Palette from './lib/Palette.svelte';
   import Settings from './lib/Settings.svelte';
   import Sidebar from './lib/Sidebar.svelte';
   import { conversations } from './lib/conversations.svelte';
@@ -12,6 +13,7 @@
   const SIDEBAR_KEY = 'lumen.sidebar';
 
   let settingsOpen = $state(false);
+  let paletteOpen = $state(false);
   let sidebarOpen = $state(localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
   /** The hidden sidebar is showing for now, because the pointer is on it or the left edge. */
   let peeking = $state(false);
@@ -140,9 +142,19 @@
     localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'collapsed');
   }
 
+  function closePalette() {
+    paletteOpen = false;
+    tick().then(() => composer?.focus());
+  }
+
   function onkeydown(event: KeyboardEvent) {
-    if (event.ctrlKey && event.key === ',') {
+    if (event.ctrlKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
+      settingsOpen = false;
+      paletteOpen = !paletteOpen;
+    } else if (event.ctrlKey && event.key === ',') {
+      event.preventDefault();
+      paletteOpen = false;
       settingsOpen = !settingsOpen;
     } else if (event.ctrlKey && event.key.toLowerCase() === 'n') {
       event.preventDefault();
@@ -200,6 +212,9 @@
   </div>
   {#if settingsOpen}
     <Settings onclose={() => (settingsOpen = false)} />
+  {/if}
+  {#if paletteOpen}
+    <Palette current={conversationId} onopen={open} ondelete={remove} onclose={closePalette} />
   {/if}
 </div>
 
