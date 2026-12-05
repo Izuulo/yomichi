@@ -13,8 +13,9 @@ FocusScope {
         anchors.fill: parent
         focus: true
         property string want: host.sp.face ? host.sp.faceUrl(host.sp.face) : ""
-        onWantChanged: want ? setSource(want, { api: host.api }) : setSource("")
+        onWantChanged: want ? setSource(want, host.sp.faceArg !== "" ? { api: host.api, arg: host.sp.faceArg } : { api: host.api }) : setSource("")
         onLoaded: item.forceActiveFocus()
+        onItemChanged: host.sp.faceItem = item
     }
     Keys.onEscapePressed: host.sp.closeFace()
 }

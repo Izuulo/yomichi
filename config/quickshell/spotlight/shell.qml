@@ -22,6 +22,8 @@ ShellRoot {
     property string screenName: ""
     property string text: ""
     property string face: ""
+    property string faceArg: ""       // optional text handed to the face as its `arg` (e.g. Lumen's question)
+    property var faceItem: null       // the open face; one with a `barHint` takes text from the bar (e.g. Lumen's follow-ups)
     property var view: ({ items: [], rows: [], top: -1 })
     property int selected: 0
     property string stickyId: ""      // the item the user moved to; kept across async updates
@@ -59,7 +61,7 @@ ShellRoot {
         readonly property var colors: root.colors
         readonly property string font: "JetBrainsMono Nerd Font"
         function close() { root.hide() }
-        function openFace(id) { root.openFace(id) }
+        function openFace(id, arg) { root.openFace(id, arg) }
         function closeFace() { root.closeFace() }
         function run(argv) { Quickshell.execDetached(argv) }
         function copy(text) { Quickshell.execDetached(["wl-copy", "--", text]) }
@@ -185,13 +187,14 @@ ShellRoot {
         selected = i
         stickyId = view.items[i].id
     }
-    function activate(item) {
+    function activate(item, mods) {
         if (item === undefined) { flush(); item = selectedItem }
         if (!item) return
-        if (item.face) { openFace(item.face); return }
+        const ctrl = !!(mods && mods.ctrl)
+        if (item.face && !(ctrl && item.faceArg !== undefined)) { openFace(item.face, item.faceArg); return }
         const p = providers[item.plugin]
         if (!p) return
-        try { p.activate(item) } catch (e) { console.warn("spotlight: plugin", item.plugin, "activate failed:", e) }
+        try { p.activate(item, mods || {}) } catch (e) { console.warn("spotlight: plugin", item.plugin, "activate failed:", e) }
         if (!item.keepOpen) hide()
     }
 
@@ -199,13 +202,15 @@ ShellRoot {
     function manifestOf(id) { return manifests.find(m => m.id === id) || null }
     function faceUrl(id) { const m = manifestOf(id); return m && m.face ? "file://" + m.dir + "/Face.qml" : "" }
     function previewUrl(pluginId) { const m = manifestOf(pluginId); return m && m.preview ? "file://" + m.dir + "/Preview.qml" : "" }
-    function openFace(id) {
+    function openFace(id, arg) {
         if (!faceUrl(id)) { console.warn("spotlight: no face", id); return }
         if (!open) show()
+        if (face === id) face = ""   // same face, new arg: reload it
+        faceArg = arg === undefined || arg === null ? "" : String(arg)
         face = id
         text = ""     // the bar shows the face title, and Esc lands on an empty search
     }
-    function closeFace() { face = "" }
+    function closeFace() { face = ""; faceArg = "" }
 
     // ---- open / close ----
     function show() {
@@ -213,6 +218,7 @@ ShellRoot {
         const fm = Hyprland.focusedMonitor
         screenName = fm ? fm.name : (Quickshell.screens.length ? Quickshell.screens[0].name : "")
         face = ""
+        faceArg = ""
         text = ""
         open = true
     }

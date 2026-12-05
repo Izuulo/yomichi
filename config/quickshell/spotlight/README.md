@@ -41,9 +41,10 @@ Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle`,
 
 `Preview.qml`: an Item with `property var entry` and `property var api`.
 `Face.qml`: an Item/FocusScope with `property var api`; set `implicitWidth` (≥ 680) and `implicitHeight`. Esc folds it back.
+`activate(item, mods)` gets `{ ctrl }`, and an item with `face` plus `faceArg` opens that face with the face's `arg` property set; Ctrl+Enter on it calls `activate` instead.
 Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 
-`api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id)`, `closeFace()`, `run(argv)`, `copy(text)`,
+`api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `copy(text)`,
 `hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`.
 
 **Icons:** an `Image` whose source is `api.icon(...)` (an `image://icon/` URL) must NOT set
