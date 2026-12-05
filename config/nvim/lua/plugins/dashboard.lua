@@ -2,10 +2,19 @@
 -- in the theme accent by tint.sh), shown with kitty's image protocol via snacks.image so it can be smaller than
 -- text. The header is a block of blank marker lines; after every dashboard render the image is laid over them.
 local LOGO = vim.fn.expand("~/.config/fastfetch/art/logo.png")
-local W, H = 49, 22          -- size in cells (logo.png is ~square: 512x528)
+local H = 22                 -- height in cells; width W is derived so the box matches the image's aspect
+local IMG_W, IMG_H = 512, 528 -- logo.png pixels
+local W = 37                  -- fallback; recomputed from the real cell size in opts()
 local MARK = "\u{2800}"      -- blank braille cell: invisible, but lets us find the header in the buffer
 
-local header = table.concat(vim.fn["repeat"]({ string.rep(MARK, W) }, H), "\n")
+-- A box wider than the image leaves the image left-aligned inside it (off-centre), so W must fit exactly.
+local function calc_width()
+  local ok, sz = pcall(function() return Snacks.image.terminal.size() end)
+  if ok and sz and sz.cell_width and sz.cell_width > 0 then
+    return math.floor(H * sz.cell_height / sz.cell_width * IMG_W / IMG_H + 0.5)
+  end
+  return W
+end
 
 local placement
 local function place()
@@ -37,9 +46,10 @@ vim.api.nvim_create_autocmd("User", {
 
 return {
   "folke/snacks.nvim",
-  opts = {
-    dashboard = {
-      preset = { header = header },
-    },
-  },
+  opts = function(_, opts)
+    W = calc_width()
+    opts.dashboard = opts.dashboard or {}
+    opts.dashboard.preset = opts.dashboard.preset or {}
+    opts.dashboard.preset.header = table.concat(vim.fn["repeat"]({ string.rep(MARK, W) }, H), "\n")
+  end,
 }
