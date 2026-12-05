@@ -3,21 +3,28 @@
   import { groupByDay } from './history';
 
   let {
+    mode,
     current,
     settingsOpen,
     onnew,
     onsettings,
     onopen,
     ondelete,
-    oncollapse,
+    ontoggle,
+    onpointerenter,
+    onpointerleave,
   }: {
+    /** Docked beside the chat, sliding over it while the pointer is on it, or tucked away. */
+    mode: 'open' | 'peek' | 'hidden';
     current: number;
     settingsOpen: boolean;
     onnew: () => void;
     onsettings: () => void;
     onopen: (id: number) => void;
     ondelete: (id: number) => void;
-    oncollapse: () => void;
+    ontoggle: () => void;
+    onpointerenter: () => void;
+    onpointerleave: () => void;
   } = $props();
 
   /** The chat asking "Delete this chat?", if any. */
@@ -33,23 +40,22 @@
   }
 </script>
 
-<aside class="sidebar" aria-label="Chats">
+<aside class="sidebar {mode}" aria-label="Chats" inert={mode === 'hidden'}
+  {onpointerenter} {onpointerleave}>
   <div class="head" data-tauri-drag-region>
-    <button class="icon" aria-label="Hide sidebar" title="Hide sidebar (Ctrl+B)" onclick={oncollapse}>
+    <button class="icon" aria-label={mode === 'open' ? 'Hide sidebar' : 'Keep sidebar open'}
+      title={mode === 'open' ? 'Hide sidebar (Ctrl+B)' : 'Keep open (Ctrl+B)'}
+      aria-pressed={mode === 'open'} onclick={ontoggle}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
     </button>
   </div>
 
-  <nav class="actions">
+  <div class="actions">
     <button class="action" onclick={onnew}>
       <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
       <span>New chat</span><kbd>Ctrl+N</kbd>
     </button>
-    <button class="action" class:on={settingsOpen} aria-expanded={settingsOpen} onclick={onsettings}>
-      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-      <span>Settings</span><kbd>Ctrl+,</kbd>
-    </button>
-  </nav>
+  </div>
 
   <div class="history" {onkeydown} role="presentation">
     {#each groups as group (group.label)}
@@ -81,16 +87,34 @@
     {/if}
     {#if conversations.error}<p class="error" role="alert">{conversations.error}</p>{/if}
   </div>
+
+  <div class="actions foot">
+    <button class="action" class:on={settingsOpen} aria-expanded={settingsOpen} onclick={onsettings}>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>Settings</span><kbd>Ctrl+,</kbd>
+    </button>
+  </div>
 </aside>
 
 <style>
   .sidebar {
-    width: 248px; flex: none; box-sizing: border-box; min-height: 0;
+    position: absolute; z-index: 8; top: 10px; bottom: 10px; left: 10px;
+    width: 248px; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 6px;
     padding: 6px 8px 8px 6px;
     border-radius: 12px;
     background: rgb(255 255 255 / 0.025);
+    transition: transform 280ms var(--ease), opacity 220ms var(--ease),
+      background 220ms var(--ease), box-shadow 220ms var(--ease);
   }
+  /* Over the chat while peeking, so it needs its own frosted backing. */
+  .sidebar.peek {
+    background: var(--surface);
+    -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+  .sidebar.hidden { transform: translateX(calc(-100% - 16px)); opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
   .head { display: flex; padding: 0 0 2px; }
   .icon {
     width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
@@ -105,6 +129,7 @@
     background: transparent; color: var(--text-2); cursor: pointer;
     font-size: 14px; text-align: left;
   }
+  .foot { border-top: 1px solid var(--rule); padding-top: 6px; }
   .action span { flex: 1; }
   .action svg { color: var(--muted); }
   .action:hover, .action.on { background: var(--hover); color: var(--fg); }

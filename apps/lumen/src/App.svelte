@@ -12,6 +12,16 @@
 
   let settingsOpen = $state(false);
   let sidebarOpen = $state(localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
+  /** The hidden sidebar is showing for now, because the pointer is on it or the left edge. */
+  let peeking = $state(false);
+  let peekTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Shows the peek at once; hides it after a short grace, so a wobbly pointer doesn't drop it. */
+  function peekFor(on: boolean) {
+    clearTimeout(peekTimer);
+    if (on) peeking = true;
+    else peekTimer = setTimeout(() => (peeking = false), 280);
+  }
   let turns = $state<Turn[]>([]);
   /** The chat on screen; it's saved under this id from its first question. */
   let conversationId = $state(newConversationId());
@@ -105,6 +115,8 @@
 
   function toggleSidebar() {
     sidebarOpen = !sidebarOpen;
+    clearTimeout(peekTimer);
+    peeking = false;
     localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'collapsed');
   }
 
@@ -128,27 +140,17 @@
 <svelte:window {onkeydown} />
 
 <div class="window">
-  {#if sidebarOpen}
-    <Sidebar current={conversationId} {settingsOpen} onnew={fresh} onopen={open} ondelete={remove}
-      onsettings={() => (settingsOpen = !settingsOpen)} oncollapse={toggleSidebar} />
+  {#if !sidebarOpen}
+    <!-- Resting the pointer on the left edge slides the hidden sidebar in. -->
+    <div class="edge" aria-hidden="true" onpointerenter={() => peekFor(true)}
+      onpointerleave={() => peekFor(false)}></div>
   {/if}
-  <div class="pane">
-  <header class="topbar" data-tauri-drag-region>
-    {#if !sidebarOpen}
-      <div class="left">
-        <button class="icon" aria-label="Show sidebar" title="Show sidebar (Ctrl+B)" onclick={toggleSidebar}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-        </button>
-        <button class="icon" aria-label="New chat" title="New chat (Ctrl+N)" onclick={fresh}>
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-        </button>
-      </div>
-    <button class="icon" class:open={settingsOpen} aria-label={settingsOpen ? 'Close settings' : 'Settings'}
-      aria-expanded={settingsOpen} onclick={() => (settingsOpen = !settingsOpen)}>
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-    </button>
-    {/if}
-  </header>
+  <Sidebar mode={sidebarOpen ? 'open' : peeking ? 'peek' : 'hidden'}
+    current={conversationId} {settingsOpen} onnew={fresh} onopen={open} ondelete={remove}
+    onsettings={() => (settingsOpen = !settingsOpen)} ontoggle={toggleSidebar}
+    onpointerenter={() => peekFor(true)} onpointerleave={() => peekFor(false)} />
+  <div class="pane" class:docked={sidebarOpen}>
+  <header class="topbar" data-tauri-drag-region></header>
   <main class="chat" bind:this={chat} {onscroll}>
     <div class="column">
       {#each turns as turn (turn.id)}
@@ -171,16 +173,15 @@
 </div>
 
 <style>
-  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .topbar { display: flex; align-items: center; justify-content: flex-end; min-height: 46px; padding: 6px 8px 0 0; }
-  .left { display: flex; gap: 2px; margin-right: auto; }
-  .icon {
-    width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
-    display: flex; align-items: center; justify-content: center;
-    background: transparent; color: var(--muted); cursor: pointer;
+  .pane {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    transition: margin-left 280ms var(--ease);
   }
-  .icon:hover { background: var(--hover); color: var(--fg); }
-  .icon.open { background: var(--pill); color: var(--fg); }
+  /* Room for the docked sidebar (248px wide) plus a 10px gap. */
+  .pane.docked { margin-left: 258px; }
+  .edge { position: absolute; z-index: 7; left: 0; top: 0; bottom: 0; width: 14px; }
+  .topbar { min-height: 46px; }
+  @media (prefers-reduced-motion: reduce) { .pane { transition: none; } }
   .chat { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }
   .column {
     width: min(720px, 100% - 48px); margin: 0 auto; padding: 4px 0 24px;
