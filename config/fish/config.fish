@@ -20,17 +20,14 @@ if test "$TERM" = xterm-kitty; and command -q starship
     starship init fish | source
 end
 
-# greeting: fastfetch with the art in ~/.config/fastfetch/art/logo.png (tinted to the wallpaper by tint.sh);
-# falls back to a random picture from ~/Pictures/fastfetch-art, then to plain fastfetch
+# greeting: plain fastfetch, so it matches `ff` (logo + size come from ~/.config/fastfetch/config.jsonc,
+# art made by ~/.config/fastfetch/art/tint.sh). If that art is missing, a random picture from
+# ~/Pictures/fastfetch-art instead.
 function fish_greeting
-    if contains -- "$TERM" xterm-kitty xterm-ghostty
-        set -l logo ~/.config/fastfetch/art/logo.png
-        if not test -f $logo
-            set -l imgs ~/Pictures/fastfetch-art/*.png ~/Pictures/fastfetch-art/*.jpg ~/Pictures/fastfetch-art/*.webp
-            test (count $imgs) -gt 0; and set logo (random choice $imgs)
-        end
-        if test -f "$logo"
-            fastfetch --logo $logo --logo-type kitty --logo-width 26 --logo-height 18
+    if contains -- "$TERM" xterm-kitty xterm-ghostty; and not test -f ~/.config/fastfetch/art/logo.png
+        set -l imgs ~/Pictures/fastfetch-art/*.png ~/Pictures/fastfetch-art/*.jpg ~/Pictures/fastfetch-art/*.webp
+        if test (count $imgs) -gt 0
+            fastfetch --logo (random choice $imgs) --logo-type kitty --logo-width 26 --logo-height 18
             return
         end
     end
