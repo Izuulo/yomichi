@@ -45,6 +45,56 @@ function iconFor(kind) {
         || "text-x-generic"
 }
 
+// `plocate … | xargs stat -L -c %F%n` output: "<type>/abs/path" per line (the type never contains "/").
+// Deleted files (stale index) make stat fail and simply drop out.
+function parseStat(text) {
+    const paths = [], dirs = {}
+    for (const line of (text || "").split("\n")) {
+        const i = line.indexOf("/")
+        if (i < 0) continue
+        const p = line.slice(i)
+        paths.push(p)
+        if (line.slice(0, i) === "directory") dirs[p] = true
+    }
+    return { paths: paths, dirs: dirs }
+}
+
+// Icon-theme names for a row, so the user's theme (e.g. WhiteSur's macOS look) draws real file icons.
+const SPECIAL = { "": "user-home", Desktop: "user-desktop", Documents: "folder-documents",
+                  Downloads: "folder-download", Pictures: "folder-pictures", Music: "folder-music",
+                  Videos: "folder-videos", Templates: "folder-templates", Public: "folder-publicshare" }
+const BY_EXT = {
+    md: "text-markdown", pdf: "application-pdf", png: "image-png", jpg: "image-jpeg", jpeg: "image-jpeg",
+    svg: "image-svg+xml", gif: "image-gif", html: "text-html", json: "application-json", py: "text-x-python",
+    sh: "text-x-script", fish: "text-x-script", zip: "application-zip",
+    doc: "x-office-document", docx: "x-office-document", odt: "x-office-document",
+    xls: "x-office-spreadsheet", xlsx: "x-office-spreadsheet", ods: "x-office-spreadsheet", csv: "x-office-spreadsheet",
+    ppt: "x-office-presentation", pptx: "x-office-presentation", odp: "x-office-presentation",
+    appimage: "application-x-executable", exe: "application-x-ms-dos-executable"
+}
+const AUDIO = ["mp3", "flac", "ogg", "opus", "wav", "m4a", "aac"]
+const VIDEO = ["mp4", "mkv", "webm", "mov", "avi"]
+const ARCHIVE = ["tar", "gz", "xz", "zst", "bz2", "7z", "rar", "tgz"]
+function fileIcon(path, isDir, home) {
+    if (isDir) {
+        if (home && (path === home || path.startsWith(home + "/"))) {
+            const rel = path.slice(home.length + 1)
+            if (rel.indexOf("/") < 0 && SPECIAL[rel]) return SPECIAL[rel]
+        }
+        return "folder"
+    }
+    const name = path.slice(path.lastIndexOf("/") + 1)
+    const dot = name.lastIndexOf(".")
+    if (dot <= 0) return "text-x-generic"
+    const ext = name.slice(dot + 1).toLowerCase()
+    if (BY_EXT[ext]) return BY_EXT[ext]
+    if (IMAGE.indexOf(ext) >= 0) return "image-x-generic"
+    if (AUDIO.indexOf(ext) >= 0) return "audio-x-generic"
+    if (VIDEO.indexOf(ext) >= 0) return "video-x-generic"
+    if (ARCHIVE.indexOf(ext) >= 0) return "application-x-archive"
+    return "text-x-generic"
+}
+
 function humanSize(bytes) {
     if (bytes < 1024) return bytes + " B"
     const units = ["KB", "MB", "GB", "TB"]

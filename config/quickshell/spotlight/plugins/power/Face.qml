@@ -11,11 +11,11 @@ FocusScope {
     property int current: 0
     readonly property string home: api ? api.home : ""
     readonly property var buttons: [
-        { label: "Lock", glyph: 0xF033E, argv: [home + "/.config/hypr/scripts/lock.sh"] },
-        { label: "Suspend", glyph: 0xF0904, argv: ["systemctl", "suspend"] },
-        { label: "Log out", glyph: 0xF0343, argv: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
-        { label: "Reboot", glyph: 0xF0709, argv: ["systemctl", "reboot"] },
-        { label: "Shut down", glyph: 0xF0425, argv: ["systemctl", "poweroff"] }
+        { label: "Lock", icon: "system-lock-screen", glyph: 0xF033E, argv: [home + "/.config/hypr/scripts/lock.sh"] },
+        { label: "Suspend", icon: "xfsm-suspend", glyph: 0xF0904, argv: ["systemctl", "suspend"] },
+        { label: "Log out", icon: "xfsm-logout", glyph: 0xF0343, argv: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+        { label: "Reboot", icon: "xfsm-reboot", glyph: 0xF0709, argv: ["systemctl", "reboot"] },
+        { label: "Shut down", icon: "xfsm-shutdown", glyph: 0xF0425, argv: ["systemctl", "poweroff"] }
     ]
     // Safety: these buttons lock, log out or power off. A held Enter (key repeat) or a double-click
     // on the "Open Power" result must not fall through into the face, so nothing runs until the
@@ -52,7 +52,16 @@ FocusScope {
                 Column {
                     anchors.centerIn: parent
                     spacing: 8
+                    Image {   // the icon theme's (e.g. WhiteSur's macOS-style) icon; the glyph is the fallback
+                        id: themed
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 48; height: 48
+                        sourceSize: Qt.size(96, 96)
+                        source: face.api ? face.api.icon(btn.modelData.icon) : ""
+                        visible: status === Image.Ready
+                    }
                     Text {
+                        visible: !themed.visible
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: String.fromCodePoint(btn.modelData.glyph)
                         font.family: face.api ? face.api.font : ""

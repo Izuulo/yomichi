@@ -9,14 +9,14 @@ Item {
     property var api: null
     readonly property var c: api ? api.colors : ({})
     readonly property string path: entry && entry.path ? entry.path : ""
-    property string kind: path ? Files.kindOf(entry.title) : "other"
+    property string kind: path ? (entry.isDir ? "folder" : Files.kindOf(entry.title)) : "other"
     property string info: ""
     property string snippet: ""
 
     onPathChanged: {
         info = ""; snippet = ""
         if (!path) return
-        kind = Files.kindOf(entry.title)
+        kind = entry.isDir ? "folder" : Files.kindOf(entry.title)
         statJob.request(path, ["stat", "-c", "%s|%Y|%F", "--", path])
         if (kind === "text") headJob.request(path, ["head", "-c", "3000", "--", path])
     }
@@ -70,7 +70,7 @@ Item {
             width: 80; height: 80
             visible: pv.kind !== "image" && pv.kind !== "text"
             sourceSize: Qt.size(160, 160)
-            source: pv.api ? pv.api.icon(Files.iconFor(pv.kind)) : ""
+            source: pv.api && pv.entry ? pv.api.icon(pv.entry.icon || Files.iconFor(pv.kind)) : ""   // same themed icon as the row
         }
         Text {
             width: parent.width
