@@ -15,7 +15,7 @@ src, out, hexc, mode = sys.argv[1:5]
 RED = (0xe9, 0x46, 0x46)
 prim = tuple(int(hexc[i:i+2], 16) for i in (1, 3, 5))
 _, _, sat = colorsys.rgb_to_hls(*(c / 255 for c in prim))
-accent = RED if mode.strip() == "mono" or sat < 0.25 else prim
+accent = RED if mode.strip() == "mono" or sat < 0.08 else prim
 
 # where red belongs in the source: the two eyes and the ribbon (x,y boxes in kaguya-source.png pixels)
 KEEP = [(100, 190, 165, 285), (270, 190, 355, 290), (395, 150, 625, 500)]

@@ -16,7 +16,7 @@ local function pick_accent(primary)
   local mx, mn = math.max(r, g, b), math.min(r, g, b)
   local l, d = (mx + mn) / 2, mx - mn
   local sat = d == 0 and 0 or d / (1 - math.abs(2 * l - 1))
-  return sat < 0.25 and RED or primary
+  return sat < 0.08 and RED or primary
 end
 
 local function palette()

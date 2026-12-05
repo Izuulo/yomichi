@@ -12,6 +12,7 @@ import colorsys, json, os, re, subprocess, sys, tempfile
 
 HOME = os.path.expanduser("~")
 COLOURFUL_MIN = 0.04
+MUTED_FILL = 0.5      # ...or >= 50% of pixels faintly coloured (chroma > 0.08)
 
 def histogram(img):
     # ImageMagick's "[0]" frame selector breaks .webp on this build, so only use it for gifs;
@@ -30,7 +31,7 @@ def histogram(img):
             yield int(m.group(1)), m.group(2).lower()
 
 def analyse(img):
-    total, colourful, best, best_score = 0, 0, None, -1.0
+    total, colourful, muted, best, best_score = 0, 0, 0, None, -1.0
     for n, hx in histogram(img):
         r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4))
         light = colorsys.rgb_to_hls(r, g, b)[1]
@@ -38,13 +39,16 @@ def analyse(img):
         total += n
         if chroma > 0.12 and 0.1 < light < 0.9:
             colourful += n
+        if chroma > 0.08 and 0.1 < light < 0.9:
+            muted += n
         score = n * (chroma ** 1.5) * (1 if 0.1 < light < 0.9 else 0.15)
         if score > best_score:
             best, best_score = hx, score
     if not total:
         return None, None, 0.0
     share = colourful / total
-    if share < COLOURFUL_MIN:
+    # a flat muted colour covering most of the picture (e.g. a dusty green background) still counts as coloured
+    if share < COLOURFUL_MIN and muted / total < MUTED_FILL:
         return "#808080", "scheme-monochrome", share
     return "#" + best, "scheme-fidelity", share
 
