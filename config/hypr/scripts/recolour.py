@@ -6,6 +6,7 @@
   (the default "tonal spot" scheme washes everything into pastel).
 - Nearly colourless wallpapers (< 4% clearly coloured pixels) get the "monochrome" scheme: white/grey accents
   instead of an accent invented from a faint tint.
+theme-mode mono (~/.cache/hypr-theme-mode) forces the monochrome scheme on any wallpaper.
 --dry-run prints the decision and the resulting primary without applying anything."""
 import colorsys, json, os, re, subprocess, sys, tempfile
 
@@ -50,6 +51,13 @@ def analyse(img):
 img = os.path.abspath(sys.argv[1])
 dry = "--dry-run" in sys.argv
 colour, scheme, share = analyse(img)
+# theme-mode (~/.local/bin/theme-mode): "mono" forces the white-on-dark look on every wallpaper
+try:
+    with open(f"{HOME}/.cache/hypr-theme-mode") as f:
+        if f.read().strip() == "mono":
+            colour, scheme = "#808080", "scheme-monochrome"
+except OSError:
+    pass
 # contrast -0.3 = truer, less pastel accents; monochrome keeps 0 so it stays crisp white instead of dull grey
 base = ["matugen", "-q", "-c", f"{HOME}/.config/matugen/config.toml", "-m", "dark",
         "--contrast", "0" if scheme == "scheme-monochrome" else "-0.3"]

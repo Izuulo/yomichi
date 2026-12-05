@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# theme-mode [mono|wallpaper|toggle|status]
+#   mono      = white/grey accents on dark, whatever the wallpaper
+#   wallpaper = accents follow the wallpaper's colour (default)
+# Bound to Super+Shift+T (toggle). Re-colours everything at once via recolour.py.
+set -euo pipefail
+STATE="$HOME/.cache/hypr-theme-mode"
+cur=$(cat "$STATE" 2>/dev/null || echo wallpaper)
+case "${1:-toggle}" in
+    mono)      new=mono ;;
+    wallpaper|auto|colour|color) new=wallpaper ;;
+    toggle)    [ "$cur" = mono ] && new=wallpaper || new=mono ;;
+    status)    echo "$cur"; exit 0 ;;
+    *)         echo "usage: theme-mode [mono|wallpaper|toggle|status]" >&2; exit 2 ;;
+esac
+echo "$new" > "$STATE"
+img=$(cat "$HOME/.cache/hypr-wallpaper" 2>/dev/null || true)
+[ -f "$img" ] || { echo "no current wallpaper in ~/.cache/hypr-wallpaper" >&2; exit 1; }
+"$HOME/.config/hypr/scripts/recolour.py" "$img"
+[ "$new" = mono ] && msg="Monochrome (white on dark)" || msg="Following the wallpaper colour"
+notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
+echo "theme: $new"

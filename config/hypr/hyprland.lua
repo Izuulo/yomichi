@@ -307,6 +307,7 @@ bind("SUPER + ALT + A", exec("kitty --class termfx -e termfx"))  -- terminal ani
 bind("SUPER + W", exec(browser))
 bind("SUPER + C", exec(editor))
 bind("SUPER + E", exec(files))
+bind("SUPER + SHIFT + T", exec(os.getenv("HOME") .. "/.local/bin/theme-mode toggle"))   -- monochrome <-> wallpaper-coloured theme (~/.local/bin/theme-mode)
 bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))
 bind("CTRL + ALT + V", exec("pwvucontrol"))
 
