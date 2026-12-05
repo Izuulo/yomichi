@@ -16,6 +16,19 @@ local function calc_width()
   return W
 end
 
+-- snacks caches each image's size (<hash>-logo.png.info) and never re-checks it, so after tint.sh rewrites
+-- logo.png at a new size snacks keeps fitting the OLD aspect into the box (squeezed, off-centre). Drop the
+-- cached info whenever logo.png is newer than it.
+local function drop_stale_info()
+  local stat = vim.uv.fs_stat(LOGO)
+  if not stat then return end
+  local dir = vim.fn.stdpath("cache") .. "/snacks/image"
+  for _, f in ipairs(vim.fn.glob(dir .. "/*-logo.png.info", false, true)) do
+    local s = vim.uv.fs_stat(f)
+    if s and s.mtime.sec < stat.mtime.sec then os.remove(f) end
+  end
+end
+
 local placement
 local function place()
   local buf = vim.api.nvim_get_current_buf()
@@ -26,6 +39,7 @@ local function place()
     local s = l:find(MARK, 1, true)
     if s then
       local e = s - 1 + #MARK * W
+      drop_stale_info()
       placement = Snacks.image.placement.new(buf, LOGO, {
         pos = { i, s - 1 },
         range = { i, s - 1, i + H - 1, e },
