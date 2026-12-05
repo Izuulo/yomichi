@@ -20,6 +20,7 @@ FocusScope {
     readonly property var tabs: [
         { title: "Appearance", glyph: 0xF03D8, file: "AppearanceTab.qml" },
         { title: "Shortcuts", glyph: 0xF030C, file: "ShortcutsTab.qml" },
+        { title: "Keybinds", glyph: 0xF0306, file: "KeybindsTab.qml" },
         { title: "Plugins", glyph: 0xF0431, file: "PluginsTab.qml" },
         { title: "Web", glyph: 0xF059F, file: "WebTab.qml" }
     ]
