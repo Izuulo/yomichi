@@ -49,7 +49,11 @@ FocusScope {
                 readonly property bool on: index === face.current
                 width: 116; height: 110
                 radius: 14
-                color: on ? Qt.alpha(face.c.primary, 0.9) : Qt.alpha(face.c.surface_container_high, 0.7)
+                // Selection is a light tint plus an outline, not a solid primary fill: icon themes like
+                // WhiteSur-dark draw white icons, which vanish on a white (primary) button.
+                color: on ? Qt.alpha(face.c.on_surface, 0.16) : Qt.alpha(face.c.surface_container_high, 0.7)
+                border.width: on ? 1.5 : 0
+                border.color: Qt.alpha(face.c.on_surface, 0.45)
                 Column {
                     anchors.centerIn: parent
                     spacing: 8
@@ -67,14 +71,14 @@ FocusScope {
                         text: String.fromCodePoint(btn.modelData.glyph)
                         font.family: face.api ? face.api.monoFont : ""
                         font.pixelSize: 30
-                        color: btn.on ? face.c.on_primary : face.c.on_surface
+                        color: face.c.on_surface
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: btn.modelData.label
                         font.family: face.api ? face.api.font : ""
                         font.pixelSize: 13
-                        color: btn.on ? face.c.on_primary : face.c.on_surface
+                        color: face.c.on_surface
                     }
                 }
                 Press {
