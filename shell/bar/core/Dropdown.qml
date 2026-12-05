@@ -1,6 +1,6 @@
 // The dropdown under a pill. One per bar. It shows modules/<id>/Panel.qml for the open module (Ui.openId), slides
-// and resizes when another pill is clicked, and closes on a click outside (focus grab), Esc, or the same pill.
-// The window covers the screen but only the card takes input (mask), so the rest of the screen stays clickable.
+// and resizes when another pill is clicked, and closes on a click outside, Esc, or the same pill.
+// The window covers the screen below the bar while open (see the mask).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -24,12 +24,19 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: Config.dev ? "menubar-dev-drop" : "menubar-drop"
     WlrLayershell.keyboardFocus: shown && !Config.dev ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    mask: Region { item: card }
-
-    HyprlandFocusGrab {
-        active: win.shown && !Config.dev
-        windows: [win, win.barWindow]
-        onCleared: if (win.shown) Ui.close()
+    // While open, the window takes clicks everywhere except the bar strip: the card works as usual, a click anywhere
+    // else closes it (and is eaten, like Plasma's popups), and the bar stays live so another pill moves the dropdown.
+    // (A HyprlandFocusGrab closed it on clicks inside the card too.)
+    readonly property real barBottom: Config.dev ? Config.barHeight * 2 : Config.barHeight
+    mask: Region {
+        x: 0; y: 0; width: win.width; height: win.height
+        Region { x: 0; y: 0; width: win.width; height: win.barBottom; intersection: Intersection.Subtract }
+    }
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        onPressed: Ui.close()
+        onWheel: {}
     }
 
     onShownChanged: {
@@ -84,6 +91,7 @@ PanelWindow {
         border.width: 1
         border.color: Qt.alpha(Config.colors.outline, 0.35)
         clip: true
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // clicks on the card's empty space stay in it
         Behavior on x { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
         Behavior on width { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
         Behavior on height { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
