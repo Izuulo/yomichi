@@ -26,7 +26,9 @@ fn read_into(path: &Path, settings: &mut HashMap<String, String>, depth: u8) {
     if depth > MAX_INCLUDE_DEPTH {
         return;
     }
-    let Ok(text) = std::fs::read_to_string(path) else { return };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
     let dir = path.parent().unwrap_or(Path::new("."));
     for (key, value) in parse_lines(&text) {
         if key == "include" {
@@ -71,7 +73,11 @@ mod tests {
     #[test]
     fn follows_relative_includes_and_later_values_win() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join("colors.conf"), "foreground #111111\nbackground #222222\n").unwrap();
+        fs::write(
+            dir.path().join("colors.conf"),
+            "foreground #111111\nbackground #222222\n",
+        )
+        .unwrap();
         fs::write(
             dir.path().join("kitty.conf"),
             "foreground #000000\ninclude colors.conf\nbackground #333333\nbackground_opacity 0.82\n",
@@ -91,7 +97,14 @@ mod tests {
     #[test]
     fn include_loops_stop() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join("kitty.conf"), "include kitty.conf\nforeground #123456\n").unwrap();
-        assert_eq!(read_settings(&dir.path().join("kitty.conf"))["foreground"], "#123456");
+        fs::write(
+            dir.path().join("kitty.conf"),
+            "include kitty.conf\nforeground #123456\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read_settings(&dir.path().join("kitty.conf"))["foreground"],
+            "#123456"
+        );
     }
 }
