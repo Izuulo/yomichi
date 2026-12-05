@@ -40,3 +40,10 @@ test("faceResults only offers a face for a real match, not a weak subsequence", 
 })
 test("normalize keeps a prefix hint", () =>
   assert.equal(P.normalize("/p/web", { id: "web", prefix: "!", hint: "Search or enter a URL" }).manifest.hint, "Search or enter a URL"))
+test("enabledOnly drops disabled plugins, so their prefixes leave the map", () => {
+  const ms = [{ id: "calc", prefix: "=" }, { id: "files", prefix: "/" }, { id: "apps", prefix: "" }]
+  const live = P.enabledOnly(ms, ["files"])
+  assert.deepStrictEqual(plain(live.map(m => m.id)), ["calc", "apps"])
+  assert.deepStrictEqual(plain(P.prefixMap(live)), { "=": "calc" })
+  assert.equal(P.enabledOnly(ms, undefined).length, 3)
+})

@@ -49,3 +49,9 @@ function faceResults(manifests, term) {
     }
     return out
 }
+
+// The manifests not turned off in Settings (settings.plugins.disabled).
+function enabledOnly(manifests, disabled) {
+    const off = Array.isArray(disabled) ? disabled : []
+    return (manifests || []).filter(m => off.indexOf(m.id) < 0)
+}
