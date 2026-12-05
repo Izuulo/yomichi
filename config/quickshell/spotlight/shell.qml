@@ -143,7 +143,8 @@ ShellRoot {
             const faces = Plugins.faceResults(manifests, parsed.term)
             if (faces.length) groups.push({ plugin: "faces", section: "Panels", order: 15, weight: 1, items: faces })
         }
-        view = Rank.merge(groups, { perSection: 5, minTop: 0.5 })
+        // A prefix ("@", ">", "/", "=") means one plugin only: show all of its rows, not 5.
+        view = Rank.merge(groups, { perSection: parsed.plugin === "" ? 5 : 50, minTop: 0.5 })
         const keep = stickyId ? view.items.findIndex(it => it.id === stickyId) : -1
         selected = keep >= 0 ? keep : 0
     }
