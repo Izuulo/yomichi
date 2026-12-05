@@ -30,7 +30,11 @@ Item {
         active: modelData.connected
         onClicked: Bt.toggle(modelData)
         onRightClicked: if (modelData.paired) modelData.forget()
-        Meter { visible: d.modelData.connected && d.modelData.batteryAvailable; width: 40; anchors.verticalCenter: parent.verticalCenter; value: d.modelData.battery }
+        Label { visible: d.modelData.connected && d.modelData.batteryAvailable; anchors.verticalCenter: parent.verticalCenter
+                text: String.fromCodePoint(Bt.battGlyph(d.modelData.battery)); size: 16; color: d.c.on_surface_variant }
+        IconBtn { visible: d.modelData.paired; width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter
+                  glyph: d.modelData.connected ? 0xF0337 : 0xF0339; danger: d.modelData.connected
+                  tip: d.modelData.connected ? "Disconnect" : "Connect"; onClicked: Bt.toggle(d.modelData) }
     }
 
     Column {
@@ -41,7 +45,7 @@ Item {
             width: parent.width
             title: "Bluetooth"
             subtitle: !Bt.present ? "No adapter" : !Bt.on ? "Off" : Bt.adapter.discovering ? "Searching for devices…" : Bt.connected.length + " connected"
-            Toggle { visible: Bt.present; checked: Bt.on; onToggled: Bt.setOn(!Bt.on) }
+            IconBtn { visible: Bt.present; glyph: Bt.on ? 0xF00AF : 0xF00B2; checked: Bt.on; tip: Bt.on ? "Turn off" : "Turn on"; onClicked: Bt.setOn(!Bt.on) }
         }
         Section { text: "DEVICES"; visible: Bt.on && Bt.paired.length > 0 }
         Repeater { model: Bt.on ? Bt.paired : []; Device {} }

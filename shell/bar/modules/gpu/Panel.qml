@@ -8,7 +8,7 @@ Item {
     id: root
     property string screenName: ""
     property string arg: ""
-    implicitWidth: 360
+    implicitWidth: 380
     implicitHeight: col.implicitHeight
     Component.onCompleted: Sys.detail++
     Component.onDestruction: Sys.detail--
@@ -20,24 +20,27 @@ Item {
         spacing: 8
         Header { width: parent.width; title: "GPU"; subtitle: root.g.name }
         Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 22
+            Gauge { width: 96; glyph: 0xF0EE0; value: root.g.load / 100; caption: "Load" }
+            Gauge { width: 96; glyph: 0xF050F; value: root.g.temp >= 0 ? root.g.temp / 100 : 0; text: root.g.temp >= 0 ? Math.round(root.g.temp) + "°" : "–"; caption: "Temp"
+                    tone: root.g.temp >= 83 ? Config.colors.error : Config.colors.tertiary }
+            Gauge { width: 96; glyph: 0xF035B; value: root.g.memTotal > 0 ? root.g.memUsed / root.g.memTotal : 0; caption: root.g.memUsed.toFixed(1) + " GiB"; tone: Config.colors.secondary }
+        }
+        Row {
+            width: parent.width
             spacing: 8
-            Stat { width: (col.width - 16) / 3; label: "Temperature"; value: root.g.temp >= 0 ? Math.round(root.g.temp) + "°" : "–"; tint: root.g.temp >= 83 ? Config.colors.error : Config.colors.tertiary }
-            Stat { width: (col.width - 16) / 3; label: "Load"; value: Math.round(root.g.load) + "%" }
-            Stat { width: (col.width - 16) / 3; label: "Power"; value: Math.round(root.g.power) + " W" }
-        }
-        Column {
-            width: parent.width; spacing: 4
-            Item { width: parent.width; height: 16
-                Label { x: 2; text: "VRAM"; size: 11 }
-                Label { anchors.right: parent.right; text: root.g.memUsed.toFixed(1) + " / " + root.g.memTotal.toFixed(0) + " GiB"; size: 11; color: Config.colors.on_surface_variant } }
-            Meter { width: parent.width; height: 8; value: root.g.memTotal > 0 ? root.g.memUsed / root.g.memTotal : 0; fill: Config.colors.tertiary }
-        }
-        Column {
-            width: parent.width; spacing: 4
-            Item { width: parent.width; height: 16
-                Label { x: 2; text: "Load"; size: 11 }
-                Label { anchors.right: parent.right; text: "fan " + Math.round(root.g.fan) + "%"; size: 11; color: Config.colors.on_surface_variant } }
-            Meter { width: parent.width; height: 8; value: root.g.load / 100 }
+            Repeater {
+                model: [ { g: 0xF140B, k: "Power", v: Math.round(root.g.power) + " W" }, { g: 0xF0210, k: "Fan", v: Math.round(root.g.fan) + "%" } ]
+                Rectangle {
+                    required property var modelData
+                    width: (col.width - 8) / 2; height: 48; radius: 16
+                    color: Qt.alpha(Config.colors.on_surface, 0.06)
+                    Label { x: 14; anchors.verticalCenter: parent.verticalCenter; text: String.fromCodePoint(parent.modelData.g); size: 18; color: Config.colors.primary }
+                    Label { x: 42; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.k; size: 12; font.weight: Font.Normal; color: Config.colors.on_surface_variant }
+                    Label { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: parent.modelData.v; size: 14 }
+                }
+            }
         }
     }
 }

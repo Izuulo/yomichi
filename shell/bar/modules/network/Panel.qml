@@ -39,29 +39,51 @@ Item {
         Header {
             width: parent.width
             title: "Network"
-            subtitle: Net.wiredUp ? "Wired" + (Net.wired && Net.wired.linkSpeed ? " · " + Net.wired.linkSpeed + " Mb/s" : "")
-                    : Net.ssid ? "Connected to " + Net.ssid : Net.wifiOn ? "Not connected" : "Wi-Fi is off"
-            Btn { text: "Advanced"; onClicked: { Ui.close(); Net.advanced() } }
-            Toggle { checked: Net.wifiOn; onToggled: Net.setWifi(!Net.wifiOn) }
+            IconBtn { glyph: 0xF0493; tip: "Advanced (nmtui)"; onClicked: { Ui.close(); Net.advanced() } }
         }
-        // current connection details
-        Rectangle {
+        Row {
             width: parent.width
+            spacing: 8
+            Tile {
+                width: (parent.width - 8) / 2
+                glyph: 0xF0200
+                title: "Ethernet"
+                subtitle: Net.wiredUp ? (Net.wired && Net.wired.linkSpeed ? Net.wired.linkSpeed + " Mb/s" : "Connected") : "Unplugged"
+                on: Net.wiredUp
+            }
+            Tile {
+                width: (parent.width - 8) / 2
+                glyph: Net.wifiOn ? 0xF05A9 : 0xF05AA
+                title: "Wi-Fi"
+                subtitle: !Net.wifiOn ? "Off" : Net.ssid || "Not connected"
+                on: Net.wifiOn
+                onClicked: Net.setWifi(!Net.wifiOn)
+            }
+        }
+        // current connection: IP, down, up as icon chips
+        Row {
             visible: !!Net.active
-            height: 56
-            radius: 12
-            color: Qt.alpha(root.c.surface_container, 0.7)
-            Grid {
-                anchors.centerIn: parent
-                columns: 3
-                columnSpacing: 26
-                rowSpacing: 2
-                Label { text: "IP"; size: 10; color: root.c.on_surface_variant }
-                Label { text: String.fromCodePoint(0xF01DA) + " down"; size: 10; color: root.c.on_surface_variant }
-                Label { text: String.fromCodePoint(0xF0552) + " up"; size: 10; color: root.c.on_surface_variant }
-                Label { text: Net.ip || "–"; size: 12 }
-                Label { text: Net.rate(Net.down); size: 12 }
-                Label { text: Net.rate(Net.up); size: 12 }
+            width: parent.width
+            spacing: 8
+            topPadding: 4
+            Repeater {
+                model: [
+                    { g: 0xF0A5F, k: "IP", v: Net.ip || "–", w: 0.42 },
+                    { g: 0xF01DA, k: "Down", v: Net.rate(Net.down), w: 0.29 },
+                    { g: 0xF0552, k: "Up", v: Net.rate(Net.up), w: 0.29 }
+                ]
+                Rectangle {
+                    required property var modelData
+                    width: (col.width - 16) * modelData.w; height: 52; radius: 16
+                    color: Qt.alpha(root.c.on_surface, 0.06)
+                    Label { x: 12; anchors.verticalCenter: parent.verticalCenter; text: String.fromCodePoint(parent.modelData.g); size: 18; color: root.c.primary }
+                    Column {
+                        x: 40; width: parent.width - 46
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label { width: parent.width; text: parent.parent.modelData.k; size: 10; font.weight: Font.Normal; color: root.c.on_surface_variant }
+                        Label { width: parent.width; text: parent.parent.modelData.v; size: 12 }
+                    }
+                }
             }
         }
         Section { text: "WI-FI NETWORKS"; visible: Net.wifiOn && Net.networks.length > 0 }
@@ -86,7 +108,8 @@ Item {
                         size: 12
                         color: root.c.on_surface_variant
                     }
-                    Btn { visible: entry.modelData.connected; text: "Disconnect"; onClicked: entry.modelData.disconnect() }
+                    IconBtn { visible: entry.modelData.connected; width: 30; height: 30; glyph: 0xF0337; danger: true; tip: "Disconnect"; onClicked: entry.modelData.disconnect() }
+                    IconBtn { visible: entry.modelData.known && !entry.modelData.connected; width: 30; height: 30; glyph: 0xF0A7A; danger: true; tip: "Forget"; onClicked: entry.modelData.forget() }
                 }
                 // inline password
                 Row {
@@ -95,9 +118,9 @@ Item {
                     spacing: 6
                     height: visible ? 40 : 0
                     Rectangle {
-                        width: col.width - 42 - 90; height: 32; radius: 9
+                        width: col.width - 42 - 50; height: 32; radius: 9
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Qt.alpha(root.c.surface_container_high, 0.9)
+                        color: Qt.alpha(root.c.on_surface, 0.10)
                         border.width: 1; border.color: Qt.alpha(root.c.primary, pw.activeFocus ? 0.8 : 0.3)
                         TextInput {
                             id: pw
@@ -112,7 +135,7 @@ Item {
                             Label { visible: !pw.text; anchors.verticalCenter: parent.verticalCenter; text: "Password"; size: 12; font.weight: Font.Normal; color: root.c.on_surface_variant }
                         }
                     }
-                    Btn { anchors.verticalCenter: parent.verticalCenter; text: "Connect"; filled: true; onClicked: if (pw.text) { entry.modelData.connectWithPsk(pw.text); root.asking = null } }
+                    IconBtn { anchors.verticalCenter: parent.verticalCenter; glyph: 0xF0054; checked: true; tip: "Connect"; onClicked: if (pw.text) { entry.modelData.connectWithPsk(pw.text); root.asking = null } }
                 }
             }
         }

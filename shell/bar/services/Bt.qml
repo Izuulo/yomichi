@@ -32,4 +32,6 @@ Singleton {
         else if (d.paired) d.connect()
         else { d.trusted = true; d.pair() }
     }
+    // battery-10..100 outline glyphs (0xF007A..0xF0082 for 10..90, 0xF0079 full)
+    function battGlyph(v) { const n = Math.round(v * 10); return n >= 10 ? 0xF0079 : n <= 0 ? 0xF008E : 0xF007A + n - 1 }
 }

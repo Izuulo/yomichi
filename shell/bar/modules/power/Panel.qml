@@ -10,7 +10,7 @@ Item {
     property string screenName: ""
     property string arg: ""
     readonly property var c: Config.colors
-    implicitWidth: 380
+    implicitWidth: 370
     implicitHeight: col.implicitHeight
     property bool armed: false
     property int confirm: -1
@@ -30,7 +30,8 @@ Item {
         spacing: 8
         Header { width: parent.width; title: "Power"; subtitle: root.confirm >= 0 ? "Click " + Power.actions[root.confirm].label + " again" : "" }
         Row {
-            spacing: 6
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 10
             Repeater {
                 model: Power.actions
                 Rectangle {
@@ -38,28 +39,28 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool hot: root.confirm === index
-                    width: (col.width - 24) / 5; height: 70; radius: 12
-                    color: hot ? root.c.error : ma.containsMouse ? Qt.alpha(root.c.surface_container_high, 0.95) : Qt.alpha(root.c.surface_container, 0.8)
+                    width: 64; height: 64; radius: 22
+                    color: hot ? root.c.error : ma.containsMouse ? Qt.alpha(root.c.on_surface, 0.14) : Qt.alpha(root.c.on_surface, 0.07)
                     Behavior on color { ColorAnimation { duration: 110 } }
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: String.fromCodePoint(b.modelData.glyph); size: 20; color: b.hot ? root.c.on_error : root.c.on_surface }
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: b.modelData.label; size: 11; font.weight: Font.Normal; color: b.hot ? root.c.on_error : root.c.on_surface_variant }
-                    }
+                    scale: ma.pressed ? 0.92 : 1
+                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                    Label { anchors.centerIn: parent; text: String.fromCodePoint(b.modelData.glyph); size: 24; color: b.hot ? root.c.on_error : root.c.on_surface }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.press(b.index) }
+                    Tip { show: ma.containsMouse; text: b.modelData.label }
                 }
             }
         }
-        Section { visible: Power.profiles.length > 0; text: "Power profile" }
+        Section { visible: Power.profiles.length > 0; text: "POWER PROFILE" }
         Row {
-            spacing: 6
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 10
             Repeater {
                 model: Power.profiles
-                Btn {
+                IconBtn {
                     required property string modelData
+                    width: 44; height: 44
                     glyph: modelData === "performance" ? 0xF04C5 : modelData === "power-saver" ? 0xF032A : 0xF0F86
-                    text: modelData === "power-saver" ? "Saver" : modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                    tip: modelData === "power-saver" ? "Power saver" : modelData.charAt(0).toUpperCase() + modelData.slice(1)
                     checked: Power.profile === modelData
                     onClicked: Power.setProfile(modelData)
                 }

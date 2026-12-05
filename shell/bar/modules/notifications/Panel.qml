@@ -22,14 +22,13 @@ Item {
             width: parent.width
             title: "Notifications"
             subtitle: Notifs.dnd ? "Do Not Disturb is on" : Notifs.history.length ? Notifs.history.length + " notifications" : ""
-            Btn { visible: Notifs.history.length > 0; text: "Clear"; onClicked: Notifs.clear() }
-            Label { text: "Do Not Disturb"; size: 11; color: root.c.on_surface_variant; anchors.verticalCenter: parent.verticalCenter }
-            Toggle { checked: Notifs.dnd; onToggled: Notifs.setDnd(!Notifs.dnd) }
+            IconBtn { visible: Notifs.history.length > 0; glyph: 0xF0A7A; danger: true; tip: "Clear all"; onClicked: Notifs.clear() }
+            IconBtn { glyph: Notifs.dnd ? 0xF009B : 0xF009A; checked: Notifs.dnd; tip: Notifs.dnd ? "Do Not Disturb is on" : "Do Not Disturb"; onClicked: Notifs.setDnd(!Notifs.dnd) }
         }
         Rectangle {
             visible: !Notifs.server
             width: parent.width; height: 70; radius: 12
-            color: Qt.alpha(root.c.surface_container, 0.7)
+            color: Qt.alpha(root.c.on_surface, 0.06)
             Column {
                 anchors.centerIn: parent
                 spacing: 6

@@ -38,8 +38,8 @@ Item {
         id: bg
         anchors.fill: parent
         radius: 10
-        color: pill.open ? Qt.alpha(Config.colors.surface_container_high, 0.85)
-             : press.containsMouse ? Qt.alpha(Config.colors.surface_container, 0.75)
+        color: pill.open ? Qt.alpha(Config.colors.on_surface, 0.10)
+             : press.containsMouse ? Qt.alpha(Config.colors.on_surface, 0.06)
              : Qt.alpha(Config.colors.surface, 0.62)
         border.width: 1
         border.color: Qt.alpha(Config.colors.primary, pill.open ? 0.9 : 0.45)

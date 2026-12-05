@@ -51,7 +51,7 @@ Item {
                     id: cell
                     required property var modelData
                     width: 38; height: 38; radius: 10
-                    color: cm.containsMouse ? Qt.alpha(Config.colors.surface_container_high, 0.9) : "transparent"
+                    color: cm.containsMouse ? Qt.alpha(Config.colors.on_surface, 0.10) : "transparent"
                     IconImage { anchors.centerIn: parent; implicitSize: 20; source: cell.modelData.icon }
                     MouseArea {
                         id: cm

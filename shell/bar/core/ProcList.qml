@@ -14,11 +14,11 @@ Column {
             required property var modelData
             width: pl.width
             implicitHeight: 32
-            glyph: 0xF08C6
+            icon: modelData.name.toLowerCase()
             title: modelData.name
             clickable: true
             Label { text: pl.format(r.modelData.value); size: 12; color: Config.colors.on_surface_variant; anchors.verticalCenter: parent.verticalCenter }
-            Btn { visible: r.hovered || hovered2.hovered; text: "End"; implicitHeight: 24
+            IconBtn { visible: r.hovered || hovered2.hovered; width: 24; height: 24; glyph: 0xF0156; danger: true; tip: "End process"
                   HoverHandler { id: hovered2 }
                   onClicked: Sys.kill(r.modelData.pid) }
         }

@@ -1,7 +1,7 @@
-// One volume control: a mute button (the icon), the name, and a slider. Used for devices and apps.
+// One volume control: a thick slider with the device/app icon inside (click it to mute) and the name in the track.
+// `pickable` adds a round chevron button on the right that emits pick() (open the device list).
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import qs.services
 import qs.core
 
@@ -11,43 +11,33 @@ Item {
     property string label: Audio.name(node)
     property string sub: ""
     property string icon: ""                 // app icon name; devices use the glyph
+    property bool pickable: false
+    property bool picking: false
+    property int thickness: 40
+    signal pick()
     readonly property bool muted: !!(node && node.audio && node.audio.muted)
     readonly property real vol: node && node.audio ? node.audio.volume : 0
     implicitWidth: 340
-    implicitHeight: 50
+    implicitHeight: thickness
 
-    Rectangle {
-        id: muteBtn
-        x: 2; anchors.verticalCenter: parent.verticalCenter
-        width: 34; height: 34; radius: 10
-        color: mb.containsMouse ? Qt.alpha(Config.colors.surface_container_high, 0.9) : "transparent"
-        Label {
-            anchors.centerIn: parent
-            visible: !line.icon || line.muted
-            text: Audio.icon(line.node, line.vol, line.muted)
-            size: 17
-            color: line.muted ? Config.colors.error : Config.colors.on_surface
-        }
-        IconImage {
-            anchors.centerIn: parent
-            visible: !!line.icon && !line.muted
-            implicitSize: 22
-            source: Quickshell.iconPath(line.icon, "audio-x-generic")
-        }
-        Press { id: mb; hoverScale: 1.06; pressScale: 0.9; onClicked: Audio.toggleMute(line.node) }
+    BigSlider {
+        width: parent.width - (line.pickable ? line.thickness + 8 : 0)
+        height: line.thickness
+        value: line.vol
+        dim: line.muted
+        glyph: line.node && line.node === Audio.source ? (line.muted ? 0xF036D : 0xF036C) : Audio.icon(line.node, line.vol, line.muted).codePointAt(0)
+        icon: line.icon && !line.muted ? Quickshell.iconPath(line.icon, "audio-x-generic") : ""
+        text: line.label + (line.sub ? " · " + line.sub : "")
+        suffix: line.muted ? "muted" : Math.round(line.vol * 100) + "%"
+        onMoved: v => Audio.setVolume(line.node, v)
+        onIconClicked: Audio.toggleMute(line.node)
     }
-    Column {
-        x: muteBtn.x + muteBtn.width + 8
-        width: parent.width - x
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
-        Label { width: parent.width - 8; text: line.label + (line.sub ? "  ·  " + line.sub : ""); size: 12; font.weight: Font.Normal; color: Config.colors.on_surface_variant }
-        Slider {
-            width: parent.width
-            value: line.vol
-            to: 1
-            dim: line.muted
-            onMoved: v => Audio.setVolume(line.node, v)
-        }
+    IconBtn {
+        visible: line.pickable
+        anchors.right: parent.right
+        width: line.thickness; height: line.thickness
+        glyph: line.picking ? 0xF0143 : 0xF0140
+        checked: line.picking
+        onClicked: line.pick()
     }
 }
