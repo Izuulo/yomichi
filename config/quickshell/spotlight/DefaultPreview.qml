@@ -16,7 +16,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 96; height: 96
             sourceSize: Qt.size(192, 192)
-            asynchronous: true
+            asynchronous: false   // NEVER async for image://icon: the icon provider makes a QPixmap, which aborts off the GUI thread (crash)
             source: d.entry && d.entry.icon && d.api ? d.api.icon(d.entry.icon) : ""
             visible: status === Image.Ready
         }

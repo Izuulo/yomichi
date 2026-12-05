@@ -20,7 +20,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 28; height: 28
         sourceSize: Qt.size(56, 56)
-        asynchronous: false   // cached theme icons: async loading blinks the fallback glyph on every update
+        asynchronous: false   // must stay sync: image://icon off the GUI thread aborts quickshell (QPixmap); also no blink
         source: row.entry && row.entry.icon ? row.api.icon(row.entry.icon) : ""
         visible: status === Image.Ready
     }

@@ -46,6 +46,10 @@ Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 `api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id)`, `closeFace()`, `run(argv)`, `copy(text)`,
 `hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`.
 
+**Icons:** an `Image` whose source is `api.icon(...)` (an `image://icon/` URL) must NOT set
+`asynchronous: true`. The icon provider builds a QPixmap, and doing that off the GUI thread aborts the
+whole daemon (`__cxa_pure_virtual` in `QPixmap::load`). Async is fine for `file://` images.
+
 ## Testing
 - `node --test tests/`: the lib/ unit tests
 - `SPOTLIGHT_NOFOCUS=1 qs -c spotlight -d -n`, then `tests/ipc-check.sh "<text>" '<jq>'` and `tests/shot.sh "<text>" <name>`
