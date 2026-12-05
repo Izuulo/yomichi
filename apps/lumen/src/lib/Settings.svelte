@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { fade } from 'svelte/transition';
   import ModelPicker from './ModelPicker.svelte';
   import {
     clearKey, getSettings, keyStatus, listModels, saveSettings, setKey, sourceLabel,
@@ -99,6 +101,20 @@
     }
   }
 
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Drops in from the gear: a little scale and lift, plus fade and un-blur. */
+  function appear(_node: Element, { out = false } = {}) {
+    return {
+      duration: still ? 0 : out ? 140 : 220,
+      easing: cubicOut,
+      css: (t: number) => `
+        opacity: ${t};
+        transform: translateY(${(1 - t) * -8}px) scale(${0.96 + t * 0.04});
+        filter: blur(${(1 - t) * 6}px);`,
+    };
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') onclose();
   }
@@ -106,7 +122,9 @@
 
 <svelte:window {onkeydown} />
 
-<section class="sheet" aria-label="Settings">
+<div class="scrim" aria-hidden="true" onclick={onclose} transition:fade={{ duration: still ? 0 : 200 }}></div>
+
+<section class="sheet" aria-label="Settings" in:appear out:appear={{ out: true }}>
   <nav aria-label="Settings sections">
     <button class="tab" aria-current="page">Keys</button>
     <button class="tab word" disabled title="Coming with usage tracking">Stats</button>
@@ -193,11 +211,17 @@
 </section>
 
 <style>
+  .scrim {
+    position: absolute; inset: 0; z-index: 9; border-radius: inherit;
+    background: rgb(0 0 0 / 0.18);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
   .sheet {
+    transform-origin: top right;
     position: absolute; top: 62px; right: 18px; width: 440px; box-sizing: border-box;
     max-height: calc(100% - 80px); overflow-y: auto;
     background: var(--surface);
-    -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+    -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
     border-radius: 14px; padding: 20px 22px 22px;
     display: flex; flex-direction: column; gap: 18px;
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
