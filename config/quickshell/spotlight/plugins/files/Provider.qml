@@ -10,7 +10,7 @@ ProviderBase {
     function search(term, prefixed) {
         if (term.length < 2) { publish(term, []); return }
         const words = term.split(/\s+/).filter(w => w)
-        job.request(term, ["plocate", "-d", db, "-i", "-l", "300"]
+        job.request(term, ["plocate", "-d", db, "-i", "-l", "1000"]
             .concat(words.length === 1 ? ["-b"] : []).concat(["--"]).concat(words))
     }
     function activate(item) { api.run(["xdg-open", item.path]) }
