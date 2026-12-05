@@ -1,0 +1,36 @@
+:root {
+  --bg: rgba(19, 19, 19, 0.82);
+  --fg: #e2e2e2;
+  --text-2: #bac2de;
+  --muted: #a6adc8;
+  --link: #94e2d5;
+  --danger: #f38ba8;
+  --primary: #ffffff;
+  --ink: #1b1b1b;
+  --surface: rgba(27, 27, 27, 0.72);
+  --field: rgba(255, 255, 255, 0.06);
+  --pill: rgba(255, 255, 255, 0.07);
+  --hover: rgba(255, 255, 255, 0.08);
+  --rule: rgba(255, 255, 255, 0.08);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fg);
+}
+html, body { margin: 0; height: 100%; background: transparent; }
+#app { height: 100%; }
+.window {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+button {
+  font: inherit;
+  transition: background 180ms var(--ease), color 180ms var(--ease), transform 180ms var(--ease), opacity 180ms var(--ease);
+}
+button:active:not(:disabled) { transform: scale(0.97); opacity: 0.85; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
