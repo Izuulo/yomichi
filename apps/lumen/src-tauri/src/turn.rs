@@ -55,6 +55,7 @@ pub fn now() -> i64 {
 pub async fn answer(
     question: &str,
     history: &[pipeline::PastTurn],
+    files: &[pipeline::Attachment],
     stop: AbortRegistration,
     prices: &PriceCache,
     emit: &mut (dyn FnMut(pipeline::TurnEvent) + Send),
@@ -78,6 +79,8 @@ pub async fn answer(
         } else {
             search::Depth::Fast
         },
+        personality: &s.personality,
+        files,
     };
     let mut record = pipeline::TurnRecord::default();
     let turn = pipeline::run_turn(

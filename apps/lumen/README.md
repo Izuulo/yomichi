@@ -51,4 +51,4 @@ If the window turns blank or white on another machine, see the fallbacks in `scr
 ## Status
 
 Glass shell, live kitty theme, Perplexity search and answers, history sidebar and Ctrl+K palette, settings and stats are in.
-A real CSP is in. Next: the remaining error lines.
+A real CSP, a model and Fast/Deep picker in the question box, file attachments, a personality prompt and a full-page Settings screen with window opacity are in. Next: Tankobon themes and the remaining error lines.

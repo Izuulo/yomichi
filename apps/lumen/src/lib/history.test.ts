@@ -29,7 +29,7 @@ describe('groupByDay', () => {
 
 describe('toTurns', () => {
   const base: SavedTurn = {
-    position: 0, question: 'q', answer: 'a [1]', sources: [], status: 'done',
+    position: 0, question: 'q', answer: 'a [1]', sources: [], files: [], status: 'done',
     error_kind: null, error_message: null, created_at: 0,
   };
 

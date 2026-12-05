@@ -1,6 +1,7 @@
 pub mod answer;
 pub mod cli;
 pub mod error;
+pub mod files;
 pub mod keys;
 pub mod pipeline;
 pub mod search;
@@ -66,6 +67,53 @@ async fn list_models() -> Result<Vec<answer::orchestrator::ModelInfo>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Reads an attached file sent as raw bytes, its name URL-encoded in `x-name`.
+/// Runs off the main thread: big PDFs take a moment.
+#[tauri::command]
+async fn read_attachment(request: tauri::ipc::Request<'_>) -> Result<files::Extracted, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected the file's bytes".into());
+    };
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| percent_decode(v))
+        .unwrap_or_else(|| "file".into());
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || files::extract(&name, &bytes))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Undoes `encodeURIComponent`.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            let hex = std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("");
+            if let Ok(v) = u8::from_str_radix(hex, 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+#[test]
+fn percent_decode_undoes_encode_uri_component() {
+    assert_eq!(percent_decode("caf%C3%A9%20notes.pdf"), "café notes.pdf");
+    assert_eq!(percent_decode("100%"), "100%");
+    assert_eq!(percent_decode("a%zzb"), "a%zzb");
+}
+
 #[tauri::command]
 fn get_theme() -> BTreeMap<String, String> {
     theme::load(&theme::watch::kitty_conf_path()).css_vars()
@@ -112,24 +160,31 @@ async fn run_turn(
     chat: ChatPlace,
     question: String,
     history: Vec<pipeline::PastTurn>,
+    files: TurnFiles,
     stop: AbortRegistration,
 ) {
     let row = with_db(&app, "save the turn", |c| {
-        store::begin_turn(
+        let id = store::begin_turn(
             c,
             chat.conversation_id,
             chat.position,
             &question,
             turn::now(),
-        )
+        )?;
+        if !files.new.is_empty() {
+            let json = serde_json::to_string(&files.new).unwrap_or_else(|_| "[]".into());
+            store::set_turn_files(c, id, &json)?;
+        }
+        Ok(id)
     });
+    let all = files.all();
     let mut transcript = pipeline::Transcript::default();
     let mut emit = |event: pipeline::TurnEvent| {
         transcript.observe(&event);
         let _ = app.emit("turn", TurnMessage { turn_id, event });
     };
     let prices = app.state::<turn::PriceCache>();
-    let usage = turn::answer(&question, &history, stop, prices.inner(), &mut emit).await;
+    let usage = turn::answer(&question, &history, &all, stop, prices.inner(), &mut emit).await;
     if let Some(usage) = usage {
         with_db(&app, "log usage", |c| store::record(c, &usage));
     }
@@ -138,6 +193,19 @@ async fn run_turn(
     with_db(&app, "save the answer", |c| {
         store::finish_turn(c, row, &end)
     });
+}
+
+/// Files for a turn: `new` ones attached to this question (saved with it) and
+/// `earlier` ones still in the conversation from before (sent again, not saved again).
+struct TurnFiles {
+    new: Vec<pipeline::Attachment>,
+    earlier: Vec<pipeline::Attachment>,
+}
+
+impl TurnFiles {
+    fn all(&self) -> Vec<pipeline::Attachment> {
+        self.earlier.iter().chain(&self.new).cloned().collect()
+    }
 }
 
 /// Where a turn goes in history: its conversation (chosen by the window,
@@ -158,7 +226,13 @@ fn ask(
     position: u32,
     question: String,
     history: Vec<pipeline::PastTurn>,
+    files: Option<Vec<pipeline::Attachment>>,
+    earlier_files: Option<Vec<pipeline::Attachment>>,
 ) {
+    let files = TurnFiles {
+        new: files.unwrap_or_default(),
+        earlier: earlier_files.unwrap_or_default(),
+    };
     let (handle, stop) = AbortHandle::new_pair();
     turns.running.lock().unwrap().insert(turn_id, handle);
     let chat = ChatPlace {
@@ -166,7 +240,7 @@ fn ask(
         position,
     };
     tauri::async_runtime::spawn(async move {
-        run_turn(app.clone(), turn_id, chat, question, history, stop).await;
+        run_turn(app.clone(), turn_id, chat, question, history, files, stop).await;
         app.state::<Turns>()
             .running
             .lock()
@@ -269,6 +343,7 @@ pub fn run(launch: Option<cli::Launch>) {
             set_key,
             clear_key,
             get_settings,
+            read_attachment,
             set_settings,
             list_models,
             ask,

@@ -27,6 +27,8 @@ async fn main() {
         model: &s.perplexity_model,
         results: s.results,
         depth: Depth::Fast,
+        personality: &s.personality,
+        files: &[],
     };
     eprintln!("model {}", s.perplexity_model);
     let start = std::time::Instant::now();

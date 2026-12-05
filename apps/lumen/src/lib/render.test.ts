@@ -23,7 +23,7 @@ describe('domain', () => {
 });
 
 const turn = (over: Partial<Turn> = {}): Turn => ({
-  id: 1, question: 'q', phase: 'searching', sources: [], text: '', error: null, ...over,
+  id: 1, question: 'q', files: [], phase: 'searching', sources: [], text: '', error: null, ...over,
 });
 
 describe('apply', () => {

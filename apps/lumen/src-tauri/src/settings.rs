@@ -1,4 +1,4 @@
-//! Choices from the Keys tab, saved as JSON in ~/.config/lumen/settings.json.
+//! Choices from the Settings screen, saved as JSON in ~/.config/lumen/settings.json.
 //! Keys are not settings: they live in the keyring.
 
 use serde::{Deserialize, Serialize};
@@ -13,7 +13,12 @@ pub struct Settings {
     pub results: u8,
     /// "fast" or "deep"
     pub depth: String,
+    /// The user's own instructions, sent with every question; empty for none.
+    pub personality: String,
 }
+
+/// Longest personality kept, in characters.
+pub const PERSONALITY_MAX: usize = 4000;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -21,6 +26,7 @@ impl Default for Settings {
             perplexity_model: "google/gemini-3.5-flash".into(),
             results: 4,
             depth: "fast".into(),
+            personality: String::new(),
         }
     }
 }
@@ -34,6 +40,9 @@ impl Settings {
         }
         if !(3..=5).contains(&self.results) {
             self.results = d.results;
+        }
+        if self.personality.chars().count() > PERSONALITY_MAX {
+            self.personality = self.personality.chars().take(PERSONALITY_MAX).collect();
         }
         if self.perplexity_model.trim().is_empty() {
             self.perplexity_model = d.perplexity_model;
@@ -84,6 +93,7 @@ mod tests {
             perplexity_model: "openai/gpt-6-luna".into(),
             results: 5,
             depth: "deep".into(),
+            personality: "Be terse.".into(),
         };
         save(&file, &s).unwrap();
         assert_eq!(load(&file), s);
@@ -98,6 +108,12 @@ mod tests {
         assert_eq!(s.results, 4);
         assert_eq!(s.depth, "deep");
         assert_eq!(s.perplexity_model, Settings::default().perplexity_model);
+        std::fs::write(
+            &file,
+            format!(r#"{{"personality":"{}"}}"#, "p".repeat(5000)),
+        )
+        .unwrap();
+        assert_eq!(load(&file).personality.chars().count(), PERSONALITY_MAX);
         std::fs::write(&file, "not json").unwrap();
         assert_eq!(load(&file), Settings::default());
     }

@@ -131,6 +131,14 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
              COMMIT;",
         )?;
     }
+    if version < 3 {
+        conn.execute_batch(
+            "BEGIN;
+             ALTER TABLE turns ADD COLUMN files TEXT NOT NULL DEFAULT '[]';
+             PRAGMA user_version = 3;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -165,6 +173,8 @@ pub struct SavedTurn {
     pub answer: String,
     /// The numbered sources as JSON, `sources[0]` is [1].
     pub sources: serde_json::Value,
+    /// Files attached to this turn as JSON, `[{name, text}]`.
+    pub files: serde_json::Value,
     /// `streaming`, `done`, `stopped` or `error`.
     pub status: String,
     pub error_kind: Option<String>,
@@ -242,6 +252,15 @@ pub fn save_finished_turn(
         record(&tx, row)?;
     }
     tx.commit()
+}
+
+/// Keeps the files attached to a turn, as JSON `[{name, text}]`.
+pub fn set_turn_files(conn: &Connection, turn: i64, files_json: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE turns SET files = ?2 WHERE id = ?1",
+        params![turn, files_json],
+    )?;
+    Ok(())
 }
 
 /// Saves how a turn ended. Does nothing if its conversation was deleted meanwhile.
@@ -352,11 +371,13 @@ pub fn search_history(conn: &Connection, filter: &str) -> rusqlite::Result<Histo
 /// A conversation's turns in order; empty if it doesn't exist.
 pub fn load_conversation(conn: &Connection, id: i64) -> rusqlite::Result<Vec<SavedTurn>> {
     let mut q = conn.prepare(
-        "SELECT position, question, answer, sources, status, error_kind, error_message, created_at
+        "SELECT position, question, answer, sources, status, error_kind, error_message, created_at,
+                files
          FROM turns WHERE conversation_id = ?1 ORDER BY position",
     )?;
     let rows = q.query_map(params![id], |r| {
         let sources: String = r.get(3)?;
+        let files: String = r.get(8)?;
         Ok(SavedTurn {
             position: r.get(0)?,
             question: r.get(1)?,
@@ -366,6 +387,7 @@ pub fn load_conversation(conn: &Connection, id: i64) -> rusqlite::Result<Vec<Sav
             error_kind: r.get(5)?,
             error_message: r.get(6)?,
             created_at: r.get(7)?,
+            files: serde_json::from_str(&files).unwrap_or(serde_json::Value::Array(vec![])),
         })
     })?;
     rows.collect()
@@ -586,10 +608,16 @@ mod tests {
         let v: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 2);
+        assert_eq!(v, 3);
         assert_eq!(stats(&conn, 5).unwrap().all_time.searches, 1);
-        begin_turn(&mut conn, 1, 0, "q", 5).unwrap();
+        let t = begin_turn(&mut conn, 1, 0, "q", 5).unwrap();
         assert_eq!(list_conversations(&conn).unwrap().len(), 1);
+        assert_eq!(load_conversation(&conn, 1).unwrap()[0].files, serde_json::json!([]));
+        set_turn_files(&conn, t, r#"[{"name":"a.txt","text":"hi"}]"#).unwrap();
+        assert_eq!(
+            load_conversation(&conn, 1).unwrap()[0].files,
+            serde_json::json!([{"name": "a.txt", "text": "hi"}])
+        );
     }
 
     #[test]

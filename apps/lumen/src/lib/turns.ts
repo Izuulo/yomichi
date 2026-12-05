@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { earlierFiles, totalChars, type Attachment } from './attachments';
 
 export type Source = { url: string; title: string; excerpt: string; date: string | null };
 export type Usage = { tokens_in: number; tokens_out: number; cached_tokens: number };
@@ -15,6 +16,8 @@ export type TurnEvent =
 export type Turn = {
   id: number;
   question: string;
+  /** Files attached to this question. */
+  files: Attachment[];
   phase: 'searching' | 'writing' | 'done' | 'error' | 'stopped';
   sources: Source[];
   text: string;
@@ -29,9 +32,16 @@ export function history(turns: Turn[]) {
     .map((t) => ({ question: t.question, answer: t.text, sources: t.sources }));
 }
 
-/** Asks in `conversationId`; the turn is saved right after `past`, replacing anything from there on. */
-export const ask = (turnId: number, conversationId: number, question: string, past: Turn[]) =>
-  invoke<void>('ask', { turnId, conversationId, position: past.length, question, history: history(past) });
+/**
+ * Asks in `conversationId`; the turn is saved right after `past`, replacing anything from there on.
+ * Files attached earlier in the chat go along too, as far as they fit.
+ */
+export const ask = (turnId: number, conversationId: number, question: string, past: Turn[], files: Attachment[] = []) =>
+  invoke<void>('ask', {
+    turnId, conversationId, position: past.length, question, history: history(past),
+    files: files.map(({ name, text }) => ({ name, text })),
+    earlierFiles: earlierFiles(past, totalChars(files)).filter((e) => !files.some((f) => f.name === e.name)),
+  });
 
 export const cancel = (turnId: number) => invoke<void>('cancel', { turnId });
 

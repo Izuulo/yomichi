@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { Attachment } from './attachments';
 import type { Source, Turn, TurnError } from './turns';
 
 /** One saved chat, as the history list shows it. Times are unix seconds. */
@@ -16,6 +17,7 @@ export type SavedTurn = {
   question: string;
   answer: string;
   sources: Source[];
+  files: Attachment[];
   status: 'streaming' | 'done' | 'stopped' | 'error';
   error_kind: string | null;
   error_message: string | null;
@@ -55,6 +57,7 @@ export function toTurns(saved: SavedTurn[], firstId: number): Turn[] {
     return {
       id: firstId + i,
       question: t.question,
+      files: Array.isArray(t.files) ? t.files : [],
       // A turn still streaming in the database was cut short.
       phase: t.status === 'streaming' ? 'stopped' : t.status,
       sources: Array.isArray(t.sources) ? t.sources : [],

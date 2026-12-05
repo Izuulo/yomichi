@@ -8,6 +8,7 @@
   import { conversations } from './lib/conversations.svelte';
   import { loadConversation, newConversationId, toTurns } from './lib/history';
   import { onLaunch, type Launch } from './lib/launch';
+  import type { Attachment } from './lib/attachments';
   import { apply, ask as startTurn, cancel, onTurn, type Turn } from './lib/turns';
 
   const SIDEBAR_KEY = 'lumen.sidebar';
@@ -62,26 +63,50 @@
     if (chat) stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
   }
 
-  async function run(question: string, earlier: Turn[]) {
+  async function run(question: string, earlier: Turn[], files: Attachment[] = []) {
     const id = ++nextId;
-    turns = [...earlier, { id, question, phase: 'searching', sources: [], text: '', error: null }];
+    turns = [...earlier, { id, question, files, phase: 'searching', sources: [], text: '', error: null }];
     stick = true;
     follow();
     try {
-      await startTurn(id, conversationId, question, earlier);
+      await startTurn(id, conversationId, question, earlier, files);
     } catch (e) {
       const turn = turns.find((t) => t.id === id);
       if (turn) apply(turn, { type: 'error', kind: 'internal', message: String(e), action: 'retry' });
     }
   }
 
-  function ask(question: string) {
-    if (!busy) run(question, turns);
+  function ask(question: string, files: Attachment[] = []) {
+    if (!busy) run(question, turns, files);
   }
 
   function retry(turn: Turn) {
     const at = turns.indexOf(turn);
-    if (at >= 0 && !busy) run(turn.question, turns.slice(0, at));
+    if (at >= 0 && !busy) run(turn.question, turns.slice(0, at), turn.files);
+  }
+
+  /** Files dropped anywhere on the window go to the question box. */
+  let dragging = $state(false);
+  let dragDepth = 0;
+  const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  function ondragenter(e: DragEvent) {
+    if (!hasFiles(e) || settingsOpen) return;
+    e.preventDefault();
+    dragDepth++;
+    dragging = true;
+  }
+  function ondragover(e: DragEvent) {
+    if (hasFiles(e)) e.preventDefault();
+  }
+  function ondragleave() {
+    if (--dragDepth <= 0) { dragDepth = 0; dragging = false; }
+  }
+  function ondrop(e: DragEvent) {
+    e.preventDefault();
+    dragDepth = 0;
+    dragging = false;
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length && !settingsOpen) composer?.addFiles(files);
   }
 
   function stop() {
@@ -171,7 +196,10 @@
 
 <svelte:window {onkeydown} onfocus={() => conversations.refresh()} />
 
-<div class="window">
+<div class="window" role="presentation" {ondragenter} {ondragover} {ondragleave} {ondrop}>
+  {#if dragging}
+    <div class="drop" aria-hidden="true"><span>Drop files to attach</span></div>
+  {/if}
   <!-- The chat side's extra tint; the sidebar strip shows only the thinner window tint. -->
   <div class="backdrop" class:docked={sidebarOpen} aria-hidden="true"></div>
   {#if !sidebarOpen}
@@ -202,12 +230,8 @@
     </div>
   </main>
   <footer class="composer-row">
-    <Composer bind:this={composer} onsend={ask} onstop={stop} {busy} followup={turns.length > 0} />
-    <p class="hint">
-      <span>Ctrl+K history · Ctrl+N new · Ctrl+, settings</span>
-      <span class="bar" aria-hidden="true"></span>
-      <span class="disclaimer">Lumen can make mistakes. Check the sources.</span>
-    </p>
+    <Composer bind:this={composer} onsend={ask} onstop={stop} onsettings={() => (settingsOpen = true)}
+      {busy} followup={turns.length > 0} />
   </footer>
   </div>
   {#if settingsOpen}
@@ -248,8 +272,12 @@
     width: min(720px, 100% - 48px); margin: 0 auto; padding: 4px 0 24px;
     display: flex; flex-direction: column; gap: 40px;
   }
-  .composer-row { display: flex; flex-direction: column; align-items: center; padding: 18px 0 14px; }
-  .hint { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
-  .bar { width: 1px; height: 12px; background: var(--muted); opacity: 0.4; }
-  .disclaimer { opacity: 0.7; }
+  .drop {
+    position: absolute; inset: 10px; z-index: 30; pointer-events: none; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgb(0 0 0 / 0.35); box-shadow: inset 0 0 0 2px var(--link);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    color: var(--fg); font-size: 15px;
+  }
+  .composer-row { display: flex; flex-direction: column; align-items: center; padding: 18px 0 22px; }
 </style>

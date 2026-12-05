@@ -53,6 +53,16 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <article bind:this={root} {onclick}>
   <h2>{turn.question}</h2>
+  {#if turn.files.length}
+    <ul class="files" aria-label="Attached files">
+      {#each turn.files as f (f.name)}
+        <li title={f.name}>
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+          <span>{f.name}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if meta}<div class="meta" aria-live="polite">{meta}</div>{/if}
 
   {#if turn.text}
@@ -96,6 +106,13 @@
 <style>
   article { display: flex; flex-direction: column; gap: 14px; }
   h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .files { list-style: none; margin: -6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .files li {
+    display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 3px 10px;
+    border-radius: 8px; background: var(--pill); font-size: 12.5px; color: var(--text-2);
+  }
+  .files svg { flex-shrink: 0; color: var(--muted); }
+  .files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { margin-top: -4px; font-size: 13px; color: var(--muted); }
   .answer { color: var(--text-2); overflow-wrap: anywhere; }
   .answer :global(p) { margin: 0 0 0.8em; }

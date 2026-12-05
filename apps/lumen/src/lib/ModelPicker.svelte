@@ -1,37 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { groupByMaker, isFree, money, split } from './models';
   import type { ModelInfo } from './settings';
 
   let { models, value, onpick }: { models: ModelInfo[]; value: string; onpick: (id: string) => void } = $props();
 
-  const MAKERS: Record<string, string> = {
-    google: 'Google', perplexity: 'Perplexity', xai: 'xAI', amazon: 'Amazon',
-    openai: 'OpenAI', anthropic: 'Anthropic', meta: 'Meta', mistral: 'Mistral',
-  };
-
-  function split(id: string) {
-    const slash = id.indexOf('/');
-    const maker = slash > 0 ? id.slice(0, slash) : '';
-    return { maker: MAKERS[maker] ?? maker.charAt(0).toUpperCase() + maker.slice(1), name: id.slice(slash + 1) };
-  }
-
-  function money(n: number | null) {
-    if (n == null) return '—';
-    return `$${n.toFixed(2)}`;
-  }
-
-  const isFree = (m: ModelInfo) => m.input === 0 && m.output === 0;
-
-  const groups = $derived.by(() => {
-    const out: { maker: string; items: ModelInfo[] }[] = [];
-    for (const m of models) {
-      const { maker } = split(m.id);
-      let g = out.find((x) => x.maker === maker);
-      if (!g) out.push((g = { maker, items: [] }));
-      g.items.push(m);
-    }
-    return out;
-  });
+  const groups = $derived(groupByMaker(models));
   const flat = $derived(groups.flatMap((g) => g.items));
   const current = $derived(models.find((m) => m.id === value));
 

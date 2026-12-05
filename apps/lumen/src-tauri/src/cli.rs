@@ -209,7 +209,7 @@ pub fn ask(question: String, conversation: Option<i64>) -> i32 {
         let mut lines = Lines::new(std::io::stdout());
         let usage = {
             let mut emit = |event: TurnEvent| lines.event(&event);
-            turn::answer(&question, &history, stop, &prices, &mut emit).await
+            turn::answer(&question, &history, &[], stop, &prices, &mut emit).await
         };
         let saved = save(
             conn.as_mut(),
@@ -296,6 +296,7 @@ mod tests {
             question: question.into(),
             answer: answer.into(),
             sources: serde_json::json!([{"url": "https://a.com", "title": "A"}]),
+            files: serde_json::json!([]),
             status: status.into(),
             error_kind: None,
             error_message: None,

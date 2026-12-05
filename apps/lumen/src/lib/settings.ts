@@ -7,7 +7,12 @@ export interface Settings {
   perplexity_model: string;
   results: number;
   depth: 'fast' | 'deep';
+  /** The user's own instructions, sent with every question. */
+  personality: string;
 }
+
+/** Longest personality the backend keeps. */
+export const PERSONALITY_MAX = 4000;
 
 export interface ModelInfo {
   id: string;
