@@ -139,7 +139,6 @@
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
       Back to chat
     </button>
-    <h1>Settings</h1>
     {#each SECTIONS as s (s.id)}
       <button class="section" aria-current={section === s.id ? 'page' : undefined}
         onclick={() => (section = s.id)}>{s.label}</button>
@@ -279,7 +278,7 @@
     color: var(--muted); cursor: pointer; font-size: 13.5px;
   }
   .back:hover { background: var(--hover); color: var(--fg); }
-  h1 { margin: 18px 12px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .back + .section { margin-top: 14px; }
   .section {
     text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 12px;
     color: var(--muted); cursor: pointer; font-size: 14px;
