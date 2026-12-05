@@ -9,7 +9,19 @@ ProviderBase {
 
     function search(term, prefixed) {
         const q = term.trim()
-        if (!q) { publish(queryKey, []); return }
+        if (!q) {
+            // A bare "?" shows that Lumen is listening; without the prefix nothing shows.
+            publish(queryKey, prefixed ? [{
+                id: "lumen-hint",
+                title: "Ask Lumen",
+                subtitle: "Type a question, then press Enter",
+                icon: "lumen",
+                glyph: String.fromCodePoint(0xF0EB0),
+                score: 1,
+                keepOpen: true
+            }] : [])
+            return
+        }
         publish(queryKey, [{
             id: "lumen",
             title: "Ask Lumen: “" + q + "”",
@@ -24,7 +36,9 @@ ProviderBase {
     }
 
     // Spotlight opens the face itself on a plain Enter, so this runs only for Ctrl+Enter.
+    // The hint row has no question, so Enter on it does nothing.
     function activate(item, mods) {
+        if (!item || !item.faceArg) return
         api.run([bin, "open", "--ask", item.faceArg])
         api.close()
     }

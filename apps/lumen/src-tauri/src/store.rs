@@ -72,7 +72,10 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
 /// calls this, at startup: a `lumen ask` never leaves a `streaming` row, but the
 /// window may be streaming one while a `lumen ask` opens the database.
 pub fn recover_streaming(conn: &Connection) -> rusqlite::Result<usize> {
-    conn.execute("UPDATE turns SET status = 'stopped' WHERE status = 'streaming'", [])
+    conn.execute(
+        "UPDATE turns SET status = 'stopped' WHERE status = 'streaming'",
+        [],
+    )
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
@@ -220,18 +223,20 @@ fn insert_turn(
     Ok(tx.last_insert_rowid())
 }
 
-/// Saves a one-turn conversation that has already ended, plus its usage row,
-/// in one transaction. `lumen ask` uses this, so it never leaves a `streaming` row.
+/// Saves a turn that has already ended at `position`, plus its usage row, in one
+/// transaction, creating the conversation if needed. `lumen ask` uses this, so it
+/// never leaves a `streaming` row.
 pub fn save_finished_turn(
     conn: &mut Connection,
     conversation_id: i64,
+    position: u32,
     question: &str,
     at: i64,
     end: &TurnEnd,
     usage: Option<&UsageRow>,
 ) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
-    let turn = insert_turn(&tx, conversation_id, 0, question, at)?;
+    let turn = insert_turn(&tx, conversation_id, position, question, at)?;
     finish_turn(&tx, turn, end)?;
     if let Some(row) = usage {
         record(&tx, row)?;
@@ -732,9 +737,13 @@ mod tests {
     fn uses_wal_so_the_window_and_the_cli_can_share_it() {
         let dir = tempfile::tempdir().unwrap();
         let conn = open(&dir.path().join("db")).unwrap();
-        let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+        let mode: String = conn
+            .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(mode, "wal");
-        let timeout: i64 = conn.query_row("PRAGMA busy_timeout", [], |r| r.get(0)).unwrap();
+        let timeout: i64 = conn
+            .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(timeout, 5000);
     }
 
@@ -742,20 +751,59 @@ mod tests {
     fn saves_a_finished_turn_with_its_usage_at_once() {
         let dir = tempfile::tempdir().unwrap();
         let mut conn = open(&dir.path().join("db")).unwrap();
-        save_finished_turn(&mut conn, 5, "how tall is everest", 10, &done("8849 m"), Some(&row(10, Some(0.01))))
-            .unwrap();
+        save_finished_turn(
+            &mut conn,
+            5,
+            0,
+            "how tall is everest",
+            10,
+            &done("8849 m"),
+            Some(&row(10, Some(0.01))),
+        )
+        .unwrap();
         let turns = load_conversation(&conn, 5).unwrap();
         assert_eq!(turns.len(), 1);
-        assert_eq!((turns[0].status.as_str(), turns[0].answer.as_str()), ("done", "8849 m"));
-        assert_eq!(list_conversations(&conn).unwrap()[0].title, "how tall is everest");
+        assert_eq!(
+            (turns[0].status.as_str(), turns[0].answer.as_str()),
+            ("done", "8849 m")
+        );
+        assert_eq!(
+            list_conversations(&conn).unwrap()[0].title,
+            "how tall is everest"
+        );
         assert_eq!(stats(&conn, 10).unwrap().all_time.searches, 1);
+    }
+
+    #[test]
+    fn saves_a_follow_up_after_the_earlier_turns() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        save_finished_turn(
+            &mut conn,
+            5,
+            0,
+            "how tall is everest",
+            10,
+            &done("8849 m"),
+            None,
+        )
+        .unwrap();
+        save_finished_turn(&mut conn, 5, 1, "and k2?", 20, &done("8611 m"), None).unwrap();
+        let turns = load_conversation(&conn, 5).unwrap();
+        let questions: Vec<_> = turns.iter().map(|t| t.question.as_str()).collect();
+        assert_eq!(questions, ["how tall is everest", "and k2?"]);
+        let c = &list_conversations(&conn).unwrap()[0];
+        assert_eq!(
+            (c.title.as_str(), c.updated_at),
+            ("how tall is everest", 20)
+        );
     }
 
     #[test]
     fn saves_a_finished_turn_without_usage() {
         let dir = tempfile::tempdir().unwrap();
         let mut conn = open(&dir.path().join("db")).unwrap();
-        save_finished_turn(&mut conn, 6, "q", 10, &done(""), None).unwrap();
+        save_finished_turn(&mut conn, 6, 0, "q", 10, &done(""), None).unwrap();
         assert_eq!(load_conversation(&conn, 6).unwrap().len(), 1);
         assert_eq!(stats(&conn, 10).unwrap().all_time.searches, 0);
     }

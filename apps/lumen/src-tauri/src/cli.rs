@@ -1,6 +1,6 @@
 //! `lumen ask` and `lumen open`: the command line Spotlight (or any launcher) talks to.
 
-use crate::pipeline::{Transcript, TurnEvent};
+use crate::pipeline::{PastTurn, Transcript, TurnEvent};
 use crate::{store, turn};
 use futures_util::future::AbortHandle;
 use serde::Serialize;
@@ -9,6 +9,7 @@ use std::io::Write;
 pub const USAGE: &str = "Usage:
   lumen                          open the window
   lumen ask <question>           answer on stdout as JSON lines, and save the chat
+  lumen ask --in <id> <question> ask a follow-up in a saved chat
   lumen open <conversation-id>   show a saved chat in the window
   lumen open --ask <question>    ask a question in the window
   lumen open --settings          open the window's settings";
@@ -18,8 +19,11 @@ pub const USAGE: &str = "Usage:
 pub enum Command {
     /// Run (or focus) the window, then show something in it.
     Window(Option<Launch>),
-    /// Answer headless with JSON lines.
-    Ask(String),
+    /// Answer headless with JSON lines, as a new chat or a follow-up in `conversation`.
+    Ask {
+        question: String,
+        conversation: Option<i64>,
+    },
 }
 
 /// What the window should show once it's up. Sent to the window as is.
@@ -38,26 +42,57 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         return Ok(Command::Window(None));
     };
     match command.as_str() {
-        "ask" => match question(rest) {
-            q if q.is_empty() => Err("lumen ask needs a question".into()),
-            q => Ok(Command::Ask(q)),
-        },
+        "ask" => {
+            let (conversation, words) = match rest {
+                [flag, id, words @ ..] if flag == "--in" => (Some(conversation_id(id)?), words),
+                [flag] if flag == "--in" => {
+                    return Err("lumen ask --in needs a conversation id".into())
+                }
+                words => (None, words),
+            };
+            match question(words) {
+                q if q.is_empty() => Err("lumen ask needs a question".into()),
+                q => Ok(Command::Ask {
+                    question: q,
+                    conversation,
+                }),
+            }
+        }
         "open" => match rest {
             [flag] if flag == "--settings" => Ok(Command::Window(Some(Launch::Settings))),
             [flag, words @ ..] if flag == "--ask" => match question(words) {
                 q if q.is_empty() => Err("lumen open --ask needs a question".into()),
                 q => Ok(Command::Window(Some(Launch::Ask { question: q }))),
             },
-            [id] => id
-                .parse::<i64>()
-                .ok()
-                .filter(|&n| n > 0)
-                .map(|id| Command::Window(Some(Launch::Open { id })))
-                .ok_or_else(|| format!("Not a conversation id: {id}")),
+            [id] => conversation_id(id).map(|id| Command::Window(Some(Launch::Open { id }))),
             _ => Err("lumen open needs a conversation id, --ask <question> or --settings".into()),
         },
         other => Err(format!("Unknown command: {other}")),
     }
+}
+
+fn conversation_id(id: &str) -> Result<i64, String> {
+    id.parse::<i64>()
+        .ok()
+        .filter(|&n| n > 0)
+        .ok_or_else(|| format!("Not a conversation id: {id}"))
+}
+
+/// The earlier turns a follow-up sends as history: answered ones, the last four,
+/// as the window sends them.
+pub fn past_turns(saved: &[store::SavedTurn]) -> Vec<PastTurn> {
+    let answered: Vec<_> = saved
+        .iter()
+        .filter(|t| !t.answer.trim().is_empty() && (t.status == "done" || t.status == "stopped"))
+        .collect();
+    answered[answered.len().saturating_sub(4)..]
+        .iter()
+        .map(|t| PastTurn {
+            question: t.question.clone(),
+            answer: t.answer.clone(),
+            sources: serde_json::from_value(t.sources.clone()).unwrap_or_default(),
+        })
+        .collect()
 }
 
 /// Writes a turn's events as JSON lines, one per line and flushed, and
@@ -107,18 +142,19 @@ impl<W: Write> Lines<W> {
     }
 }
 
-/// Saves the ended turn as a new conversation with its usage.
+/// Saves the ended turn at `position` in the conversation, with its usage.
 /// None when there's no database or it couldn't be written.
 pub fn save(
     conn: Option<&mut rusqlite::Connection>,
     conversation_id: i64,
+    position: u32,
     question: &str,
     at: i64,
     transcript: &Transcript,
     usage: Option<&store::UsageRow>,
 ) -> Option<i64> {
     let end = transcript.turn_end();
-    match store::save_finished_turn(conn?, conversation_id, question, at, &end, usage) {
+    match store::save_finished_turn(conn?, conversation_id, position, question, at, &end, usage) {
         Ok(()) => Some(conversation_id),
         Err(err) => {
             let _ = writeln!(std::io::stderr(), "lumen: couldn't save the chat: {err}");
@@ -127,10 +163,12 @@ pub fn save(
     }
 }
 
-/// `lumen ask`: answers on stdout as JSON lines, then saves the chat.
+/// `lumen ask`: answers on stdout as JSON lines, then saves the chat. With a
+/// `conversation`, it's a follow-up: the saved turns go along as history and the
+/// new turn is added after them.
 /// SIGTERM or Ctrl+C stops the turn, which is then saved as `stopped`.
 /// Returns the exit code.
-pub fn ask(question: String) -> i32 {
+pub fn ask(question: String, conversation: Option<i64>) -> i32 {
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -156,16 +194,27 @@ pub fn ask(question: String) -> i32 {
             })
             .ok();
         let at = turn::now();
-        let conversation_id = now_ms();
+        let conversation_id = conversation.unwrap_or_else(now_ms);
+        let earlier = match (&conn, conversation) {
+            (Some(c), Some(id)) => store::load_conversation(c, id).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let history = past_turns(&earlier);
+        // Asking again after an error replaces the error turn, as a retry in the window does.
+        let position = match earlier.last() {
+            Some(last) if last.status == "error" && last.question == question => earlier.len() - 1,
+            _ => earlier.len(),
+        };
         let prices = turn::PriceCache::default();
         let mut lines = Lines::new(std::io::stdout());
         let usage = {
             let mut emit = |event: TurnEvent| lines.event(&event);
-            turn::answer(&question, &[], stop, &prices, &mut emit).await
+            turn::answer(&question, &history, stop, &prices, &mut emit).await
         };
         let saved = save(
             conn.as_mut(),
             conversation_id,
+            position as u32,
             &question,
             at,
             &lines.transcript,
@@ -215,8 +264,59 @@ mod tests {
     fn ask_joins_the_words_of_the_question() {
         assert_eq!(
             parse(&args(&["ask", "how", "tall", "is everest"])),
-            Ok(Command::Ask("how tall is everest".into()))
+            Ok(Command::Ask {
+                question: "how tall is everest".into(),
+                conversation: None
+            })
         );
+    }
+
+    #[test]
+    fn ask_in_continues_a_saved_chat() {
+        assert_eq!(
+            parse(&args(&["ask", "--in", "1733400000000", "and", "k2?"])),
+            Ok(Command::Ask {
+                question: "and k2?".into(),
+                conversation: Some(1733400000000)
+            })
+        );
+        for bad in [
+            &["ask", "--in"][..],
+            &["ask", "--in", "7"],
+            &["ask", "--in", "abc", "q"],
+            &["ask", "--in", "0", "q"],
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    fn saved_turn(question: &str, answer: &str, status: &str) -> crate::store::SavedTurn {
+        crate::store::SavedTurn {
+            position: 0,
+            question: question.into(),
+            answer: answer.into(),
+            sources: serde_json::json!([{"url": "https://a.com", "title": "A"}]),
+            status: status.into(),
+            error_kind: None,
+            error_message: None,
+            created_at: 0,
+        }
+    }
+
+    #[test]
+    fn history_is_the_last_four_answered_turns() {
+        let saved = vec![
+            saved_turn("q1", "a1", "done"),
+            saved_turn("q2", "a2", "stopped"),
+            saved_turn("q3", "", "error"),
+            saved_turn("q4", "a4", "done"),
+            saved_turn("q5", "a5", "done"),
+            saved_turn("q6", "a6", "done"),
+        ];
+        let past = past_turns(&saved);
+        let questions: Vec<_> = past.iter().map(|t| t.question.as_str()).collect();
+        assert_eq!(questions, ["q2", "q4", "q5", "q6"]);
+        assert_eq!(past[0].sources[0].url, "https://a.com");
     }
 
     #[test]
@@ -366,7 +466,7 @@ mod tests {
         };
         assert!(Abortable::new(turn, stop).await.is_err());
         assert_eq!(
-            save(Some(&mut conn), 42, "q", 10, &lines.transcript, None),
+            save(Some(&mut conn), 42, 0, "q", 10, &lines.transcript, None),
             Some(42)
         );
         let saved = crate::store::load_conversation(&conn, 42).unwrap();
@@ -382,6 +482,7 @@ mod tests {
             save(
                 None,
                 42,
+                0,
                 "q",
                 10,
                 &crate::pipeline::Transcript::default(),

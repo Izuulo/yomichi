@@ -1,5 +1,7 @@
 // Lumen face: streams `lumen ask <question>` into Spotlight with numbered sources.
-// Ctrl+Enter opens the saved chat in the Lumen window, Ctrl+C copies the answer, Enter retries after an error,
+// Once an answer is saved, Spotlight's bar takes a follow-up ("Ask follow up", Spotlight hook 3: barHint,
+// barSubmit, barKey); it's asked with `lumen ask --in <chat>` and added to the thread under the earlier answers.
+// Ctrl+Enter opens the saved chat in the Lumen window, Ctrl+C copies the latest answer, Enter retries after an error,
 // Esc stops a running answer (SIGTERM, so it's saved as stopped) and then folds back to the search.
 // lumen runs behind a small sh wrapper: Quickshell hard-kills a Process when its owner is destroyed (Spotlight
 // reopening), and that kill must hit the wrapper, not lumen, so the turn still finishes and is saved.
@@ -20,7 +22,9 @@ FocusScope {
     implicitWidth: 720
     implicitHeight: 520
 
-    property var st: Lumen.initial()
+    property var st: Lumen.initial()      // the latest turn
+    property var past: []                   // earlier turns in this face: [{ question, st }]
+    property var conversation: null         // the saved chat follow-ups go into
     property bool gone: false               // it exited without a `saved` line
     property int exitCode: -1               // the wrapper's exit status (lumen's, or 127 when lumen is missing)
     property bool closing: false            // Esc while streaming: fold once saved
@@ -29,23 +33,40 @@ FocusScope {
     readonly property bool notInstalled: gone && exitCode === 127 && st.phase === "starting"
     // Enter asks again after an error, or when the process went away without saving (not installed, crashed).
     readonly property bool canRetry: !proc.running && question !== "" && (st.phase === "error" || gone)
-    // `sh -c`: $0 is lumen, $1 the question. A missing binary exits 127 with no output. setsid keeps lumen out of the
-    // wrapper's session; the wrapper forwards TERM/INT, then waits until lumen is really gone and exits with its status.
-    readonly property string wrapper: '[ -x "$0" ] || exit 127; setsid "$0" ask "$1" & p=$!; '
+    // `sh -c`: $0 is lumen, then `ask`'s arguments ([--in <chat>] question). A missing binary exits 127 with no
+    // output. setsid keeps lumen out of the wrapper's session; the wrapper forwards TERM/INT, then waits until lumen
+    // is really gone and exits with its status.
+    readonly property string wrapper: '[ -x "$0" ] || exit 127; setsid "$0" ask "$@" & p=$!; '
         + 'trap "kill -TERM $p" TERM INT; wait $p; s=$?; '
         + 'while kill -0 $p 2>/dev/null; do wait $p; s=$?; done; exit $s'
-    readonly property string question: arg.trim()
+    property string question: arg.trim()
+    // Spotlight's bar takes a follow-up once the answer is saved into a chat; "" keeps the bar read-only.
+    readonly property string barHint: !proc.running && st.saved && conversation !== null ? "Ask follow up" : ""
 
     function ask() {
         if (!question || proc.running) return
         st = Lumen.initial(); gone = false; exitCode = -1
+        proc.command = ["sh", "-c", wrapper, bin].concat(
+            conversation !== null ? ["--in", String(conversation), question] : [question])
         proc.running = true
     }
+    // The bar's Enter: ask `text` as a follow-up. False leaves the text in the bar.
+    function barSubmit(text) {
+        const q = text.trim()
+        if (!q || !barHint) return false
+        past = past.concat([{ question: question, st: st }])
+        question = q
+        ask()
+        flick.toEnd()
+        return true
+    }
+    // Keys typed in the bar while it shows this face; true when the face used the key.
+    function barKey(event) { return handleKey(event) }
     function stop() { if (proc.running) proc.signal(15) }
     function openInLumen() {
         if (streaming) { openWhenSaved = true; stop(); return }
         if (st.error && st.error.action === "settings") api.run([bin, "open", "--settings"])
-        else if (st.conversation !== null) api.run([bin, "open", String(st.conversation)])
+        else if (conversation !== null) api.run([bin, "open", String(conversation)])
         else return
         api.close()
     }
@@ -53,11 +74,11 @@ FocusScope {
         if (Lumen.isWebUrl(url)) api.run(["xdg-open", url])
     }
     // A link from the rendered answer: lumen-cite:N (N is an existing source) or a web URL. Anything else is ignored.
-    function openLink(link) {
+    function openLink(link, sources) {
         const m = /^lumen-cite:(\d+)$/.exec(link)
         if (m) {
             const n = Number(m[1])
-            const s = n >= 1 ? st.sources[n - 1] : null
+            const s = n >= 1 ? sources[n - 1] : null
             if (s && typeof s === "object") openUrl(s.url)
             return
         }
@@ -68,19 +89,19 @@ FocusScope {
         if (!ev) return
         st = Lumen.apply(st, ev)
         if (ev.type !== "saved") return
+        if (st.conversation !== null) conversation = st.conversation
         if (closing) api.closeFace()
         else if (openWhenSaved) { openWhenSaved = false; openInLumen() }
     }
 
     Process {
         id: proc
-        command: ["sh", "-c", face.wrapper, face.bin, face.question]
         stdout: SplitParser { onRead: data => face.onLine(data) }
         onExited: code => face.exitCode = code
         onRunningChanged: if (!running) {
             if (!face.st.saved) face.gone = true
             // Died without `saved`: there's no chat to open, so drop the pending Ctrl+Enter (the error line stays).
-            if (face.openWhenSaved && face.st.conversation === null) face.openWhenSaved = false
+            if (face.openWhenSaved && face.conversation === null) face.openWhenSaved = false
         }
     }
     Timer { id: foldTimer; interval: 1000; onTriggered: face.api.closeFace() }
@@ -90,7 +111,8 @@ FocusScope {
     Component.onDestruction: stop()
 
     focus: true
-    Keys.onPressed: event => {
+    Keys.onPressed: event => { if (handleKey(event)) event.accepted = true }
+    function handleKey(event) {
         const ctrl = event.modifiers & Qt.ControlModifier
         if (event.key === Qt.Key_Escape) {
             if (streaming) { closing = true; stop(); foldTimer.start() }
@@ -105,67 +127,58 @@ FocusScope {
             flick.flick(0, -1200)
         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
             flick.flick(0, 1200)
-        } else return
-        event.accepted = true
+        } else return false
+        return true
     }
 
-    Column {
-        anchors.fill: parent
-        anchors.margins: 20
-        spacing: 10
+    // One question and its answer. Earlier turns are frozen; the latest also shows the status line.
+    component TurnView: Column {
+        id: turn
+        property string question: ""
+        property var st: Lumen.initial()
+        property bool latest: false
+        spacing: 8
 
         Text {
             width: parent.width
             textFormat: Text.PlainText
-            text: face.question || "Type ? and a question in Spotlight to ask Lumen"
+            text: turn.question || "Type ? and a question in Spotlight to ask Lumen"
             color: face.c.on_surface
             font.family: face.font; font.pixelSize: 15; font.weight: Font.DemiBold
-            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+            wrapMode: Text.Wrap
         }
         Text {
             width: parent.width
             textFormat: Text.PlainText
             visible: text !== ""
-            text: face.notInstalled ? "Lumen isn't installed. Run scripts/lumen-install"
+            text: !turn.latest ? (turn.st.phase === "stopped" ? "Stopped" : "")
+                : face.notInstalled ? "Lumen isn't installed. Run scripts/lumen-install"
                 : face.gone ? "Lumen stopped unexpectedly"
-                : face.st.saved && face.st.conversation === null && face.st.phase !== "error" ? "Couldn't save this chat"
-                : face.question ? Lumen.statusLine(face.st) : ""
+                : turn.st.saved && turn.st.conversation === null && turn.st.phase !== "error" ? "Couldn't save this chat"
+                : turn.question ? Lumen.statusLine(turn.st) : ""
             color: face.c.on_surface_variant
             font.family: face.font; font.pixelSize: 12
         }
-
-        Flickable {
-            id: flick
+        Text {
+            id: answer
             width: parent.width
-            height: parent.height - y - sourceList.height - footer.height - 2 * parent.spacing
-            contentHeight: answer.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
-            Text {
-                id: answer
-                width: flick.width - 12
-                textFormat: face.st.phase === "error" ? Text.PlainText : Text.MarkdownText
-                text: face.st.phase === "error" ? face.st.error.message
-                    : Lumen.answerMarkdown(face.st.text, face.st.sources.length)
-                color: face.st.phase === "error" ? face.c.on_surface_variant : face.c.on_surface
-                linkColor: face.c.primary
-                font.family: face.font; font.pixelSize: 13
-                wrapMode: Text.Wrap
-                onLinkActivated: link => face.openLink(link)
-                HoverHandler { cursorShape: answer.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
-            }
-            // Follow the stream while the reader is at the bottom.
-            onContentHeightChanged: if (face.streaming && contentY >= contentHeight - height - 60)
-                contentY = Math.max(0, contentHeight - height)
+            visible: text !== ""
+            textFormat: turn.st.phase === "error" ? Text.PlainText : Text.MarkdownText
+            text: turn.st.phase === "error" ? turn.st.error.message
+                : Lumen.answerMarkdown(turn.st.text, turn.st.sources.length)
+            color: turn.st.phase === "error" ? face.c.on_surface_variant : face.c.on_surface
+            linkColor: face.c.primary
+            font.family: face.font; font.pixelSize: 13
+            wrapMode: Text.Wrap
+            onLinkActivated: link => face.openLink(link, turn.st.sources)
+            HoverHandler { cursorShape: answer.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
-
         Column {
             id: sourceList
             width: parent.width
             spacing: 2
             Repeater {
-                model: face.st.sources.slice(0, 5)
+                model: turn.st.sources.slice(0, 5)
                 Text {
                     required property var modelData
                     required property int index
@@ -185,13 +198,59 @@ FocusScope {
                 }
             }
         }
+    }
+
+    Column {
+        anchors.fill: parent
+        anchors.margins: 20
+        spacing: 10
+
+        Flickable {
+            id: flick
+            width: parent.width
+            height: parent.height - footer.height - parent.spacing
+            contentHeight: thread.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            property bool pinned: false     // a follow-up was just asked: keep its question in view as it grows
+            function toEnd() { pinned = true }
+            Column {
+                id: thread
+                width: flick.width - 12
+                spacing: 22
+                Repeater {
+                    model: face.past
+                    TurnView {
+                        required property var modelData
+                        width: thread.width
+                        question: modelData.question
+                        st: modelData.st
+                    }
+                }
+                TurnView {
+                    id: latestTurn
+                    width: thread.width
+                    question: face.question
+                    st: face.st
+                    latest: true
+                }
+            }
+            // Follow the stream while the reader is at the bottom, but never scroll the new question out of view.
+            onContentHeightChanged: {
+                if (!face.streaming) return
+                if (pinned) contentY = Math.max(0, Math.min(contentHeight - height, latestTurn.y))
+                else if (contentY >= contentHeight - height - 60) contentY = Math.max(0, contentHeight - height)
+            }
+            onMovementStarted: pinned = false
+        }
 
         Row {
             id: footer
             spacing: 14
             Text {
                 id: openBtn
-                readonly property bool can: face.streaming || face.st.conversation !== null
+                readonly property bool can: face.streaming || face.conversation !== null
                     || (face.st.error !== null && face.st.error.action === "settings")
                 visible: can
                 text: (face.st.error && face.st.error.action === "settings" ? "Open Lumen settings" : "Open in Lumen") + "  Ctrl+Enter"

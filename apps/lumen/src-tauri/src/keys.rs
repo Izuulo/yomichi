@@ -201,7 +201,10 @@ mod tests {
             return;
         }
         let store = MemoryStore(Default::default(), true);
-        assert_eq!(resolve(&store, Provider::Perplexity).1, KeySource::Unavailable);
+        assert_eq!(
+            resolve(&store, Provider::Perplexity).1,
+            KeySource::Unavailable
+        );
     }
 
     #[test]
