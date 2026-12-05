@@ -10,6 +10,7 @@ import "lib/query.js" as Query
 import "lib/rank.js" as Rank
 import "lib/plugins.js" as Plugins
 import "lib/usage.js" as Usage
+import "lib/settings.js" as Settings
 
 ShellRoot {
     id: root
@@ -53,6 +54,33 @@ ShellRoot {
     }
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.home + "/.cache/spotlight"])
 
+    // ---- settings (~/.config/spotlight/settings.json, or $SPOTLIGHT_SETTINGS for tests; see lib/settings.js) ----
+    readonly property string settingsPath: Quickshell.env("SPOTLIGHT_SETTINGS") || root.home + "/.config/spotlight/settings.json"
+    property var settings: Settings.defaults()
+    FileView {
+        id: settingsFile
+        path: root.settingsPath
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: {
+            const t = text()
+            if (!t.trim()) { root.settings = Settings.defaults(); return }
+            // A half-edited file keeps the last good settings, so saving from the face can't wipe it to defaults.
+            try { root.settings = Settings.normalize(JSON.parse(t)) }
+            catch (e) { console.warn("spotlight: settings.json is not valid JSON, keeping the last good settings:", e) }
+        }
+    }
+    function saveSettings(next) {
+        settings = Settings.normalize(next)
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")"', "sh", root.settingsPath])
+        settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
+    }
+    // Plugins turned off in Settings stay loaded; they just aren't asked, so turning one back on is instant.
+    readonly property var live: Plugins.enabledOnly(manifests, settings.plugins.disabled)
+    function enabled(id) { return live.some(m => m.id === id) }
+    onSettingsChanged: if (open && face === "") search()
+
     // ---- what plugins get (root.api; the id differs so `api: root.api` bindings can't bind to themselves) ----
     readonly property QtObject api: apiObj
     QtObject {
@@ -60,6 +88,9 @@ ShellRoot {
         readonly property string home: root.home
         readonly property var colors: root.colors
         readonly property string font: "JetBrainsMono Nerd Font"
+        readonly property var settings: root.settings
+        readonly property var manifests: root.manifests
+        function saveSettings(next) { root.saveSettings(next) }
         function close() { root.hide() }
         function openFace(id, arg) { root.openFace(id, arg) }
         function closeFace() { root.closeFace() }
@@ -80,7 +111,7 @@ ShellRoot {
     // ---- plugins: every plugins/*/plugin.json ----
     property var manifests: []
     property var providers: ({})
-    property var prefixes: ({})
+    readonly property var prefixes: Plugins.prefixMap(live)
     Process {
         running: true
         command: ["sh", "-c", 'for f in "$1"/plugins/*/plugin.json; do [ -e "$f" ] || continue; printf "%s\\t" "$(dirname "$f")"; tr -d "\\n" < "$f"; echo; done', "sh", root.dir]
@@ -110,7 +141,6 @@ ShellRoot {
         }
         manifests = list
         providers = provs
-        prefixes = Plugins.prefixMap(list)
         console.info("spotlight: plugins", list.map(m => m.id).join(", "))
         search()
     }
@@ -130,7 +160,7 @@ ShellRoot {
         for (const id in providers) {
             const p = providers[id]
             const mine = parsed.plugin === id
-            const active = parsed.plugin === "" || mine
+            const active = root.enabled(id) && (parsed.plugin === "" || mine)
             const t = active ? parsed.term : ""
             p.term = t
             p.prefixed = mine
@@ -175,7 +205,7 @@ ShellRoot {
             groups.push({ plugin: m.id, section: m.section, order: m.order, weight: m.weight, items: p.results })
         }
         if (parsed.plugin === "") {
-            const faces = Plugins.faceResults(manifests, parsed.term)
+            const faces = Plugins.faceResults(live, parsed.term)
             if (faces.length) groups.push({ plugin: "faces", section: "Panels", order: 15, weight: 1, items: faces })
         }
         // A prefix ("@", ">", "/", "=") means one plugin only: show all of its rows, not 5.
@@ -240,9 +270,32 @@ ShellRoot {
         function dump(): string {
             const v = root.view
             return JSON.stringify({
-                open: root.open, screen: root.screenName, face: root.face, selected: root.selected, hint: root.prefixHint,
+                open: root.open, screen: root.screenName, look: root.settings.appearance,
+                shortcuts: root.settings.shortcuts.length, disabled: root.settings.plugins.disabled, face: root.face, selected: root.selected, hint: root.prefixHint,
                 rows: v.rows.map(r => r.kind === "header" ? "# " + r.title : v.items[r.index].title)
             })
+        }
+    }
+
+    // The backdrop: blur on -> the "backdrop" namespace (blurred by the Hyprland rule), else a plain dim, else none.
+    Variants {
+        model: root.settings.appearance.blur ? Quickshell.screens : []
+        Backdrop {
+            required property var modelData
+            screen: modelData
+            screenName: modelData.name
+            sp: root
+            ns: "quickshell-spotlight-backdrop"
+        }
+    }
+    Variants {
+        model: !root.settings.appearance.blur && root.settings.appearance.dim > 0 ? Quickshell.screens : []
+        Backdrop {
+            required property var modelData
+            screen: modelData
+            screenName: modelData.name
+            sp: root
+            ns: "quickshell-spotlight-dim"
         }
     }
 

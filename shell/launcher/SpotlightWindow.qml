@@ -23,10 +23,13 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: win.sp.hide() }
 
     Panel {
+        id: panel
         sp: win.sp
         api: win.api
         x: Math.round((win.width - width) / 2)
-        y: Math.round(win.height * 0.22)
+        // "center": the bar sits mid-screen and results unfold below it, so it doesn't jump as they arrive.
+        y: win.sp.settings.appearance.position === "center" ? Math.round((win.height - panel.barH) / 2)
+                                                            : Math.round(win.height * 0.22)
         opacity: win.p
         scale: 0.96 + 0.04 * win.p
         transformOrigin: Item.Top

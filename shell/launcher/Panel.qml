@@ -21,7 +21,7 @@ Rectangle {
     Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     radius: 18
-    color: Qt.alpha(c.surface, 0.86)
+    color: Qt.alpha(c.surface, sp.settings.appearance.panelOpacity)
     border.width: 1
     border.color: Qt.alpha(c.outline, 0.35)
     clip: true

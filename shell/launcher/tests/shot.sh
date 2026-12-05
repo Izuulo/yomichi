@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Opens Spotlight (dev daemon must run with SPOTLIGHT_NOFOCUS=1), types $1, screenshots its monitor
-# to the scratchpad, closes it again. Look at the PNG to check the look.
+# Opens Spotlight (dev daemon must run with SPOTLIGHT_NOFOCUS=1), types $1, screenshots its monitor to
+# $SHOT_DIR (default $TMPDIR or /tmp), closes it again. "face:<id>" as $1 opens that face instead of typing.
+# Look at the PNG to check the look.
 set -euo pipefail
-out=/tmp/claude-1000/s/839023557214/scratchpad/spotlight-${2:-shot}.png
+out=${SHOT_DIR:-${TMPDIR:-/tmp}}/spotlight-${2:-shot}.png
 qs -c spotlight ipc call -- spotlight show   # "--" needed: bare `show` is a qs subcommand
-qs -c spotlight ipc call spotlight setText "$1"
-sleep 0.8
+if [[ $1 == face:* ]]; then qs -c spotlight ipc call spotlight face "${1#face:}"
+else qs -c spotlight ipc call spotlight setText "$1"; fi
+sleep "${WAIT:-0.8}"
 mon=$(qs -c spotlight ipc call spotlight dump | jq -r .screen)
 grim -o "$mon" "$out"
 qs -c spotlight ipc call spotlight hide
