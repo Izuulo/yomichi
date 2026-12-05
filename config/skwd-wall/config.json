@@ -145,9 +145,11 @@
   "selectorUi": "minimal",
   "minimalUi": {
     "rail": {
-      "side": "right"
+      "side": "left",
+      "autoHide": true
     },
     "previewOnSelect": false,
-    "hideWindows": true
+    "hideWindows": true,
+    "view": "hex"
   }
 }
