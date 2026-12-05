@@ -51,7 +51,9 @@
   }
 </script>
 
-<aside class="sidebar {mode}" aria-label="Chats" inert={mode === 'hidden'}
+<!-- No slide while Settings covers it: a hidden element's transition never starts,
+     so it would stay parked in view with its frosted backing showing through Settings. -->
+<aside class="sidebar {mode}" class:still={settingsOpen} aria-label="Chats" inert={mode === 'hidden'}
   {onpointerenter} {onpointerleave}>
   <!-- Room for the window's sidebar toggle, which stays put above this. -->
   <div class="head" data-tauri-drag-region></div>
@@ -133,6 +135,7 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
   }
   .sidebar.hidden { transform: translateX(calc(-100% - 24px)); }
+  .sidebar.still { transition: none; }
   @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
   .head { height: 40px; flex: none; }
   .search {
