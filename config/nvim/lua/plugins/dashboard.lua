@@ -2,7 +2,7 @@
 -- in the theme accent by tint.sh), shown with kitty's image protocol via snacks.image so it can be smaller than
 -- text. The header is a block of blank marker lines; after every dashboard render the image is laid over them.
 local LOGO = vim.fn.expand("~/.config/fastfetch/art/logo.png")
-local W, H = 40, 18          -- size in cells (logo.png is ~square: 512x528)
+local W, H = 49, 22          -- size in cells (logo.png is ~square: 512x528)
 local MARK = "\u{2800}"      -- blank braille cell: invisible, but lets us find the header in the buffer
 
 local header = table.concat(vim.fn["repeat"]({ string.rep(MARK, W) }, H), "\n")

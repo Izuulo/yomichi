@@ -6,8 +6,8 @@
     // theme accent) so kitty can show it smaller than text. Terminals without images fall back to the CachyOS logo.
     "type": "kitty",
     "source": "~/.config/fastfetch/art/logo.png",
-    "width": 40,
-    "height": 18,
+    "width": 49,
+    "height": 22,
     "color": { "1": "{{colors.primary.default.hex}}" },
     "padding": { "top": 1, "left": 2, "right": 3 }
   },
