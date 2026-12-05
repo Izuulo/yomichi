@@ -6,7 +6,7 @@ R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclud
 
 # ~/.config apps (the Hyprland desktop + its tools)
 CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole xdg-desktop-portal
-         gtk-3.0 gtk-4.0 qt6ct Kvantum brave-theme yazi btop skwd skwd-wall spicetify xsettingsd)
+         gtk-3.0 gtk-4.0 qt6ct Kvantum brave-theme yazi btop skwd skwd-wall spicetify xsettingsd environment.d)
 mkdir -p config
 for c in "${CONFIGS[@]}"; do [ -e ~/.config/$c ] && $R ~/.config/$c/ config/$c/; done
 cp ~/.config/starship.toml config/
@@ -18,6 +18,8 @@ cp ~/.local/share/color-schemes/KittyGlass.colors ~/.config/systemsettingsrc con
 cp ~/.config/mimeapps.list config/
 mkdir -p local/share/dbus-1/services
 cp ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service local/share/dbus-1/services/
+# nvim = default text editor: Terminal=false launcher that runs kitty (GLib finds no terminal for the stock Terminal=true one)
+mkdir -p local/share/applications && cp ~/.local/share/applications/nvim.desktop local/share/applications/
 
 # skwd-daemon drop-in: run the skwd-wall UI from the fork in ~/Documents/projects/skwd-wall-minimal
 # (kept out of config/ so install.sh doesn't replace all of ~/.config/systemd)

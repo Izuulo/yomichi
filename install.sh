@@ -26,6 +26,7 @@ put systemd/spotlight-index.timer ~/.config/systemd/user/spotlight-index.timer
 echo "  then: ~/Documents/projects/skwd-wall-minimal/wallfx/wallfx install && systemctl --user enable --now skwd-wallfx"
 echo "  then: systemctl --user enable --now spotlight-index.timer   # Spotlight file search"
 echo "home"
+put local/share/applications/nvim.desktop ~/.local/share/applications/nvim.desktop
 put home/.Xresources ~/.Xresources
 put home/.icons/default ~/.icons/default
 put home/.icons/WhiteSur-cursors ~/.icons/WhiteSur-cursors
