@@ -13,7 +13,25 @@ ListView {
     model: sp.view.rows
 
     readonly property int selectedRow: sp.view.rows.findIndex(r => r.kind === "item" && r.index === sp.selected)
-    onSelectedRowChanged: if (selectedRow >= 0) positionViewAtIndex(selectedRow, ListView.Contain)
+    // Exact content height from the row list (contentHeight is only an estimate for delegates not created yet).
+    readonly property real rowsHeight: {
+        let h = 0
+        for (const r of sp.view.rows) h += r.kind === "header" ? 28 : 44
+        return h + topMargin + bottomMargin
+    }
+    // Keep the highlight on screen; also the section header above it when the row is a section's first.
+    function reveal() {
+        const i = selectedRow
+        if (i < 0) return
+        positionViewAtIndex(i, ListView.Contain)
+        if (i > 0 && sp.view.rows[i - 1].kind === "header") positionViewAtIndex(i - 1, ListView.Contain)
+    }
+    onSelectedRowChanged: reveal()
+    // A reassigned view resets the model and contentY, even when the selected index stays the same.
+    Connections {
+        target: list.sp
+        function onViewChanged() { Qt.callLater(list.reveal) }
+    }
 
     delegate: Item {
         id: d

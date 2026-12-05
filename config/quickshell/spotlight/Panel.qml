@@ -12,8 +12,9 @@ Rectangle {
     readonly property int barH: 56
     readonly property int listW: 680
     readonly property int previewW: 380
+    readonly property int previewMinH: 240   // the preview content is ~190px tall; short lists must not squash it
     readonly property int bodyH: faceOpen ? faceHost.implicitHeight
-                               : hasResults ? Math.min(results.contentHeight + results.topMargin + results.bottomMargin, 440) : 0
+                               : hasResults ? Math.min(Math.max(results.rowsHeight, showPreview ? previewMinH : 0), 440) : 0
 
     width: faceOpen ? Math.max(listW, faceHost.implicitWidth) : showPreview ? listW + previewW : listW
     height: barH + (bodyH > 0 ? bodyH + 1 : 0)

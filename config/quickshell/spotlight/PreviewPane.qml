@@ -3,6 +3,7 @@ import QtQuick
 
 Item {
     id: pane
+    clip: true
     required property var sp
     required property var api
     readonly property var entry: sp.selectedItem
