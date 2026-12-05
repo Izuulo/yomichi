@@ -77,7 +77,6 @@ FocusScope {
             width: parent.width; c: tab.c; font: tab.font
             on: tab.row === "browser"
             label: "Browser"
-            note: "Opens shortcuts, URLs and web searches"
             onClicked: tab.focusRow(0)
             Choice {
                 c: tab.c; font: tab.font
@@ -108,7 +107,6 @@ FocusScope {
             width: parent.width; c: tab.c; font: tab.font
             on: tab.row === "engine"
             label: "Search engine"
-            note: "For “Search the web” and the ! prefix"
             onClicked: tab.focusRow(tab.rows.indexOf("engine"))
             Choice {
                 c: tab.c; font: tab.font
