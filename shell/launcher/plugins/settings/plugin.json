@@ -1,3 +1,10 @@
 { "id": "settings", "name": "Settings", "faceTitle": "Spotlight Settings", "provider": false, "face": true,
-  "icon": "preferences-system", "glyph": "󰒓",
-  "keywords": ["settings", "preferences", "config", "shortcuts", "spotlight settings"] }
+  "glyph": "󰢻",
+  "keywords": ["settings", "preferences", "config", "spotlight settings"],
+  "sections": [
+    {"title": "Appearance", "arg": "appearance", "glyph": "󰏘", "keywords": ["look", "theme", "dim", "blur", "backdrop", "opacity", "position"]},
+    {"title": "Appearance/Fonts", "arg": "fonts", "glyph": "󰛖", "keywords": ["font", "typeface", "text size"]},
+    {"title": "Shortcuts", "arg": "shortcuts", "glyph": "󰌌", "keywords": ["quicklinks", "keywords", "aliases"]},
+    {"title": "Plugins", "arg": "plugins", "glyph": "󰐱", "keywords": ["extensions"]},
+    {"title": "Web", "arg": "web", "glyph": "󰖟", "keywords": ["browser", "search engine"]}
+  ] }

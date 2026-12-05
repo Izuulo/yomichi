@@ -86,6 +86,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `preview` | false | has `Preview.qml` |
 | `face` | false | has `Face.qml` |
 | `icon` / `glyph` / `faceTitle` | | for the face's result row and bar placeholder |
+| `sections` | [] | for faces: parts you can search for directly, shown as a path: `[{ "title": "Appearance/Fonts", "arg": "fonts", "glyph"?, "keywords"? }]` gives "Settings/Appearance/Fonts", which opens the face with that `arg` |
 | `hint` | none | grey text shown after the bare prefix (`! Search or enter a URL`) |
 
 `Provider.qml`:
@@ -111,7 +112,8 @@ Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle`,
 `activate(item, mods)` gets `{ ctrl }`, and an item with `face` plus `faceArg` opens that face with the face's `arg` property set; Ctrl+Enter on it calls `activate` instead.
 Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 
-`api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `copy(text)`,
+`api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `openUrl(url)` (a new tab in the browser's
+window on this workspace, or a new window if it has none here), `copy(text)`,
 `hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`, `settings` (see Settings; `settings.web` has the browser
 and engine), `saveSettings(next)`, `manifests`, `font` (the user's font), `monoFont` (the Nerd Font: use it for icon
 glyphs and code), `textScale`.
