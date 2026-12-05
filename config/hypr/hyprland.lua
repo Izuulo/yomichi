@@ -123,7 +123,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
     hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/overview-daemon.sh")   -- Mission Control daemon (Super+Tab)
-    hl.exec_cmd("qs -c spotlight -d -n")   -- Spotlight search daemon (Super tap / Super+Space)
+    hl.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/spotlight/scripts/start.sh")   -- Spotlight search daemon (Super tap / Super+Space), with the GTK icon theme (WhiteSur)
 end)
 
 ---------------------------------------------------------------------------
