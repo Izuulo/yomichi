@@ -203,4 +203,15 @@ ShellRoot {
             })
         }
     }
+
+    Variants {
+        model: Quickshell.screens
+        SpotlightWindow {
+            required property var modelData
+            screen: modelData
+            screenName: modelData.name
+            sp: root
+            api: root.api
+        }
+    }
 }
