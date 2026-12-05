@@ -3,7 +3,7 @@
 //! Run: cargo run --example turn_smoke -- "your question"
 
 use lumen_lib::keys::{resolve, Provider, SystemKeyring};
-use lumen_lib::pipeline::{run_turn, TurnConfig, TurnEvent};
+use lumen_lib::pipeline::{run_turn, TurnConfig, TurnEvent, TurnRecord};
 use lumen_lib::{
     answer::orchestrator::Orchestrator, search::perplexity::PerplexitySearch, search::Depth,
     settings,
@@ -31,12 +31,14 @@ async fn main() {
     eprintln!("model {}", s.perplexity_model);
     let start = std::time::Instant::now();
     let mut chunks = 0;
+    let mut record = TurnRecord::default();
     run_turn(
         &search,
         &answer,
         &config,
         &[],
         &question,
+        &mut record,
         &mut |e| match e {
             TurnEvent::Chunk { .. } => chunks += 1,
             TurnEvent::Sources { sources } => {
@@ -55,4 +57,5 @@ async fn main() {
         },
     )
     .await;
+    eprintln!("record {record:?}");
 }

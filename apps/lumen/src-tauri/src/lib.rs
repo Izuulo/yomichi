@@ -4,10 +4,12 @@ pub mod keys;
 pub mod pipeline;
 pub mod search;
 pub mod settings;
+pub mod store;
 #[cfg(test)]
 mod test_server;
 mod theme;
 
+use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -70,8 +72,15 @@ fn get_theme() -> BTreeMap<String, String> {
 /// Turns in flight, so the window can stop one.
 #[derive(Default)]
 struct Turns {
-    running: Mutex<HashMap<u64, tauri::async_runtime::JoinHandle<()>>>,
+    running: Mutex<HashMap<u64, AbortHandle>>,
 }
+
+/// The usage database, if it could be opened.
+struct Db(Mutex<Option<rusqlite::Connection>>);
+
+/// Orchestrator prices, fetched once per run for working out turn costs.
+#[derive(Default)]
+struct Prices(Mutex<Option<Vec<answer::orchestrator::ModelInfo>>>);
 
 #[derive(Clone, serde::Serialize)]
 struct TurnMessage {
@@ -86,12 +95,21 @@ fn key_for(p: keys::Provider) -> Result<keys::ApiKey, error::ProviderError> {
         .ok_or(error::ProviderError::MissingKey(p.name()))
 }
 
-/// Runs one turn with the providers chosen in settings, emitting `turn` events.
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Runs one turn with the providers chosen in settings, emitting `turn` events,
+/// then logs what it used, whether it finished, failed or was stopped.
 async fn run_turn(
     app: AppHandle,
     turn_id: u64,
     question: String,
     history: Vec<pipeline::PastTurn>,
+    stop: AbortRegistration,
 ) {
     let mut emit = |event: pipeline::TurnEvent| {
         let _ = app.emit("turn", TurnMessage { turn_id, event });
@@ -124,7 +142,65 @@ async fn run_turn(
             search::Depth::Fast
         },
     };
-    pipeline::run_turn(&search, &answer, &config, &history, &question, &mut emit).await;
+    let mut record = pipeline::TurnRecord::default();
+    let turn = pipeline::run_turn(
+        &search,
+        &answer,
+        &config,
+        &history,
+        &question,
+        &mut record,
+        &mut emit,
+    );
+    let _ = Abortable::new(turn, stop).await;
+
+    if !record.searched {
+        return;
+    }
+    let usage = record.usage_or_estimate();
+    let answer_cost = match &usage {
+        None => Some(0.0),
+        Some((u, _)) => price_of(&app, &answer, &s.perplexity_model)
+            .await
+            .and_then(|m| answer::orchestrator::cost(u, &m)),
+    };
+    let (u, estimated) = usage.unwrap_or_default();
+    let row = store::UsageRow {
+        at: now(),
+        is_follow_up: !history.is_empty(),
+        search_provider: s.search_provider.clone(),
+        answer_provider: s.answer_provider.clone(),
+        model: s.perplexity_model.clone(),
+        searches: 1,
+        pages: record.pages,
+        tokens_in: u.tokens_in,
+        tokens_out: u.tokens_out,
+        cached_tokens: u.cached_tokens,
+        estimated,
+        cost_usd: record.search_cost.zip(answer_cost).map(|(a, b)| a + b),
+    };
+    if let Some(conn) = app.state::<Db>().0.lock().unwrap().as_ref() {
+        if let Err(err) = store::record(conn, &row) {
+            eprintln!("lumen: couldn't log usage: {err}");
+        }
+    }
+}
+
+/// The model's prices, fetching the catalogue once if it isn't cached yet.
+async fn price_of(
+    app: &AppHandle,
+    answer: &answer::orchestrator::Orchestrator,
+    model: &str,
+) -> Option<answer::orchestrator::ModelInfo> {
+    let find =
+        |list: &Vec<answer::orchestrator::ModelInfo>| list.iter().find(|m| m.id == model).cloned();
+    if let Some(list) = app.state::<Prices>().0.lock().unwrap().as_ref() {
+        return find(list);
+    }
+    let list = answer.list_models().await.ok()?;
+    let found = find(&list);
+    *app.state::<Prices>().0.lock().unwrap() = Some(list);
+    found
 }
 
 /// Starts a turn under the window-chosen `turn_id`; progress arrives as `turn` events.
@@ -136,26 +212,33 @@ fn ask(
     question: String,
     history: Vec<pipeline::PastTurn>,
 ) {
-    let mut running = turns.running.lock().unwrap();
-    let task_app = app.clone();
-    let handle = tauri::async_runtime::spawn(async move {
-        run_turn(task_app.clone(), turn_id, question, history).await;
-        task_app
-            .state::<Turns>()
+    let (handle, stop) = AbortHandle::new_pair();
+    turns.running.lock().unwrap().insert(turn_id, handle);
+    tauri::async_runtime::spawn(async move {
+        run_turn(app.clone(), turn_id, question, history, stop).await;
+        app.state::<Turns>()
             .running
             .lock()
             .unwrap()
             .remove(&turn_id);
     });
-    running.insert(turn_id, handle);
 }
 
-/// Stops a turn. Text already streamed stays in the window.
+/// Stops a turn. Text already streamed stays in the window; usage so far is logged.
 #[tauri::command]
 fn cancel(turns: tauri::State<'_, Turns>, turn_id: u64) {
     if let Some(handle) = turns.running.lock().unwrap().remove(&turn_id) {
         handle.abort();
     }
+}
+
+#[tauri::command]
+fn get_stats(db: tauri::State<'_, Db>) -> Result<store::Stats, String> {
+    let conn = db.0.lock().unwrap();
+    let conn = conn
+        .as_ref()
+        .ok_or("The usage database couldn't be opened")?;
+    store::stats(conn, now()).map_err(|e| format!("Couldn't read usage: {e}"))
 }
 
 pub fn run() {
@@ -169,10 +252,19 @@ pub fn run() {
             set_settings,
             list_models,
             ask,
-            cancel
+            cancel,
+            get_stats
         ])
         .plugin(tauri_plugin_opener::init())
         .manage(Turns::default())
+        .manage(Prices::default())
+        .manage(Db(Mutex::new(match store::open(&store::path()) {
+            Ok(conn) => Some(conn),
+            Err(err) => {
+                eprintln!("lumen: no usage stats, couldn't open the database: {err}");
+                None
+            }
+        })))
         .setup(|app| {
             let handle = app.handle().clone();
             match theme::watch::watch(theme::watch::kitty_conf_path(), move |vars| {

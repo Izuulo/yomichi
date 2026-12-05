@@ -136,13 +136,45 @@ fn sentence(s: &str) -> String {
     }
 }
 
-/// Runs one turn, reporting progress through `emit`. Dropping the future stops it.
+/// What a turn used, filled in as it goes so a stopped turn still has it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TurnRecord {
+    pub searched: bool,
+    pub search_cost: Option<f64>,
+    pub pages: u32,
+    pub prompt_chars: usize,
+    pub answer_chars: usize,
+    pub usage: Option<Usage>,
+}
+
+impl TurnRecord {
+    /// Reported usage, or a rough guess (4 characters a token) when the answer
+    /// was stopped before the provider reported it. The flag says it's a guess.
+    pub fn usage_or_estimate(&self) -> Option<(Usage, bool)> {
+        match self.usage {
+            Some(u) => Some((u, false)),
+            None if self.prompt_chars > 0 => Some((
+                Usage {
+                    tokens_in: self.prompt_chars.div_ceil(4) as u64,
+                    tokens_out: self.answer_chars.div_ceil(4) as u64,
+                    cached_tokens: 0,
+                },
+                true,
+            )),
+            None => None,
+        }
+    }
+}
+
+/// Runs one turn, reporting progress through `emit` and spend into `record`.
+/// Dropping the future stops it; `record` keeps whatever happened so far.
 pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     search: &S,
     answer: &A,
     config: &TurnConfig<'_>,
     history: &[PastTurn],
     question: &str,
+    record: &mut TurnRecord,
     emit: &mut (dyn FnMut(TurnEvent) + Send),
 ) {
     emit(TurnEvent::Searching);
@@ -156,7 +188,12 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
         })
         .await
     {
-        Ok(outcome) => outcome.sources,
+        Ok(outcome) => {
+            record.searched = true;
+            record.search_cost = outcome.cost_usd;
+            record.pages = outcome.sources.len() as u32;
+            outcome.sources
+        }
         Err(err) => return emit(TurnEvent::from_error(&err)),
     };
 
@@ -176,7 +213,9 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     });
 
     let messages = build_messages(history, &sources, question);
+    record.prompt_chars = messages.iter().map(|m| m.content.chars().count()).sum();
     let mut text = String::new();
+    let answer_chars = &mut record.answer_chars;
     let result = answer
         .stream(
             &AnswerRequest {
@@ -186,6 +225,7 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
             },
             &mut |piece| {
                 text.push_str(piece);
+                *answer_chars += piece.chars().count();
                 emit(TurnEvent::Chunk {
                     text: piece.to_string(),
                 });
@@ -193,10 +233,13 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
         )
         .await;
     match result {
-        Ok(usage) => emit(TurnEvent::Done {
-            answer: strip_unknown_citations(&text, sources.len()),
-            usage,
-        }),
+        Ok(usage) => {
+            record.usage = usage;
+            emit(TurnEvent::Done {
+                answer: strip_unknown_citations(&text, sources.len()),
+                usage,
+            })
+        }
         Err(err) => emit(TurnEvent::from_error(&err)),
     }
 }
@@ -457,18 +500,86 @@ mod tests {
         answer: FakeAnswer,
         history: &[PastTurn],
     ) -> (Vec<TurnEvent>, Option<String>) {
+        run_recorded(search, answer, history).await.0
+    }
+
+    async fn run_recorded(
+        search: FakeSearch,
+        answer: FakeAnswer,
+        history: &[PastTurn],
+    ) -> ((Vec<TurnEvent>, Option<String>), TurnRecord) {
         let config = TurnConfig {
             model: "m",
             results: 4,
             depth: Depth::Fast,
         };
         let mut events = vec![];
-        run_turn(&search, &answer, &config, history, "q", &mut |e| {
-            events.push(e)
-        })
+        let mut record = TurnRecord::default();
+        run_turn(
+            &search,
+            &answer,
+            &config,
+            history,
+            "q",
+            &mut record,
+            &mut |e| events.push(e),
+        )
         .await;
         let query = search.1.lock().unwrap().clone();
-        (events, query)
+        ((events, query), record)
+    }
+
+    #[tokio::test]
+    async fn record_holds_search_cost_pages_and_usage() {
+        let ((_, _), r) = run_recorded(
+            FakeSearch(
+                Ok(vec![src("https://a.com", "a"), src("https://b.com", "b")]),
+                Mutex::new(None),
+            ),
+            FakeAnswer(vec!["12345678"], Ok(())),
+            &[],
+        )
+        .await;
+        assert!(r.searched);
+        assert_eq!((r.pages, r.answer_chars), (2, 8));
+        assert!(r.prompt_chars > 0);
+        assert_eq!(
+            r.usage_or_estimate(),
+            Some((
+                Usage {
+                    tokens_in: 10,
+                    tokens_out: 3,
+                    cached_tokens: 0
+                },
+                false
+            ))
+        );
+    }
+
+    #[tokio::test]
+    async fn record_estimates_when_usage_is_missing() {
+        let ((_, _), r) = run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            FakeAnswer(vec!["12345678"], Err(ProviderError::CutOff)),
+            &[],
+        )
+        .await;
+        let (u, estimated) = r.usage_or_estimate().unwrap();
+        assert!(estimated);
+        assert_eq!(u.tokens_out, 2);
+        assert_eq!(u.tokens_in as usize, r.prompt_chars.div_ceil(4));
+    }
+
+    #[tokio::test]
+    async fn failed_search_records_nothing() {
+        let ((_, _), r) = run_recorded(
+            FakeSearch(Err(ProviderError::Timeout("Perplexity")), Mutex::new(None)),
+            FakeAnswer(vec![], Ok(())),
+            &[],
+        )
+        .await;
+        assert_eq!(r, TurnRecord::default());
+        assert_eq!(r.usage_or_estimate(), None);
     }
 
     #[tokio::test]

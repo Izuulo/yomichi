@@ -3,6 +3,7 @@
   import { cubicOut } from 'svelte/easing';
   import { fade } from 'svelte/transition';
   import ModelPicker from './ModelPicker.svelte';
+  import StatsView from './StatsView.svelte';
   import {
     clearKey, getSettings, keyStatus, listModels, saveSettings, setKey, sourceLabel,
     type KeySource, type ModelInfo, type ProviderId, type Settings,
@@ -22,6 +23,7 @@
   let models = $state<ModelInfo[]>([]);
   let modelsNote = $state('');
   let error = $state('');
+  let tab = $state<'keys' | 'stats'>('keys');
 
   const usesPerplexity = $derived(
     settings?.search_provider === 'perplexity' || settings?.answer_provider === 'perplexity',
@@ -126,11 +128,13 @@
 
 <section class="sheet" aria-label="Settings" in:appear out:appear={{ out: true }}>
   <nav aria-label="Settings sections">
-    <button class="tab" aria-current="page">Keys</button>
-    <button class="tab word" disabled title="Coming with usage tracking">Stats</button>
+    <button class="tab" aria-current={tab === 'keys' ? 'page' : undefined} onclick={() => (tab = 'keys')}>Keys</button>
+    <button class="tab" aria-current={tab === 'stats' ? 'page' : undefined} onclick={() => (tab = 'stats')}>Stats</button>
   </nav>
 
-  {#if settings}
+  {#if tab === 'stats'}
+    <StatsView />
+  {:else if settings}
     <div class="choices">
       <div role="radiogroup" aria-label="Search with" class="choice">
         <span class="name">Search with</span>
@@ -206,8 +210,10 @@
     </div>
   {/if}
 
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <span class="foot">Keys are stored in your system keyring, never on disk.</span>
+  {#if tab === 'keys'}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <span class="foot">Keys are stored in your system keyring, never on disk.</span>
+  {/if}
 </section>
 
 <style>
@@ -230,7 +236,7 @@
   nav { display: flex; gap: 20px; }
   .tab { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; }
   .tab[aria-current='page'] { color: var(--fg); font-weight: 700; }
-  .tab:disabled { cursor: default; opacity: 0.5; }
+  .tab:hover { color: var(--fg); }
   .choices { display: flex; flex-direction: column; gap: 10px; }
   .rule { border-top: 1px solid var(--rule); padding-top: 16px; }
   .choice { display: flex; align-items: baseline; gap: 18px; font-size: 14px; }
