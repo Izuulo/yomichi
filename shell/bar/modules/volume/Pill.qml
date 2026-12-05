@@ -9,7 +9,7 @@ Pill {
     onRightClicked: Audio.toggleMute(Audio.sink)
     onMiddleClicked: Audio.toggleMute(Audio.sink)
     Label {
-        text: Audio.icon(Audio.sink, Audio.volume, Audio.muted) + " " + (Audio.muted ? "muted" : Math.round(Audio.volume * 100) + "%")
+        text: Audio.icon(Audio.sink, Audio.volume, Audio.muted) + "\u2002\u2009" + (Audio.muted ? "muted" : Math.round(Audio.volume * 100) + "%")
         color: parent.parent.fg
     }
 }

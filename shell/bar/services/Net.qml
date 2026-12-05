@@ -23,9 +23,9 @@ Singleton {
     function scan(on) { if (wifi) wifi.scannerEnabled = on }
 
     // the waybar text
-    readonly property string label: wiredUp ? String.fromCodePoint(0xF0200) + " wired"
-                                  : wifiNet ? String.fromCodePoint(0xF05A9) + " " + ssid
-                                  : String.fromCodePoint(0xF05AA) + " offline"
+    readonly property string label: wiredUp ? String.fromCodePoint(0xF0200) + "\u2002\u2009wired"
+                                  : wifiNet ? String.fromCodePoint(0xF05A9) + "\u2002\u2009" + ssid
+                                  : String.fromCodePoint(0xF05AA) + "\u2002\u2009offline"
     function bars(s) { return s >= 0.75 ? 0xF0928 : s >= 0.5 ? 0xF0925 : s >= 0.25 ? 0xF0922 : 0xF091F }
 
     // ---- speed (bytes/s) and IP of the active interface ----

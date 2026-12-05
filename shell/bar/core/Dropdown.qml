@@ -33,7 +33,7 @@ PanelWindow {
     }
 
     onShownChanged: {
-        if (shown) { closing.stop(); load(); card.opacity = 0; card.lift = -8; opening.restart() }
+        if (shown) { closing.stop(); load(); card.opacity = 0; card.grow = 0; opening.restart() }
         else closing.restart()
     }
     Connections {
@@ -50,14 +50,14 @@ PanelWindow {
 
     ParallelAnimation {
         id: opening
-        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 140; easing.type: Easing.OutCubic }
-        NumberAnimation { target: card; property: "lift"; to: 0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 120; easing.type: Easing.OutCubic }
+        NumberAnimation { target: card; property: "grow"; to: 1; duration: 240; easing.type: Easing.OutQuart }
     }
     SequentialAnimation {
         id: closing
         ParallelAnimation {
             NumberAnimation { target: card; property: "opacity"; to: 0; duration: 110; easing.type: Easing.InCubic }
-            NumberAnimation { target: card; property: "lift"; to: -6; duration: 110; easing.type: Easing.InCubic }
+            NumberAnimation { target: card; property: "grow"; to: 0; duration: 140; easing.type: Easing.InCubic }
         }
         ScriptAction { script: { panel.source = ""; win.current = "" } }
     }
@@ -66,10 +66,17 @@ PanelWindow {
     readonly property real wantH: panel.item ? panel.item.implicitHeight + 24 : 100
     Rectangle {
         id: card
-        property real lift: 0
+        // 0..1 while opening/closing: the card unfolds downward out of the bar, from the pill it belongs to
+        property real grow: 1
         readonly property real targetX: Math.max(8, Math.min(win.width - win.wantW - 8, Ui.anchorX + Ui.anchorW / 2 - win.wantW / 2))
         x: targetX
-        y: Config.barHeight + 6 + lift
+        y: Config.barHeight + 6
+        transform: Scale {
+            origin.x: Math.max(0, Math.min(card.width, Ui.anchorX + Ui.anchorW / 2 - card.x))
+            origin.y: 0
+            xScale: 0.92 + 0.08 * card.grow
+            yScale: 0.15 + 0.85 * card.grow
+        }
         width: win.wantW
         height: Math.min(win.wantH, win.height - y - 12)
         radius: 16

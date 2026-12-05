@@ -3,6 +3,6 @@
 # no exclusive zone, no focus grab, settings from $MENUBAR_SETTINGS (default: a scratch copy).
 # tests/dev.sh 20 &  then  qs -p <repo> ipc call menubar open network ; grim ...
 here="$(cd "$(dirname "$0")/.." && pwd)"
-export MENUBAR_DEV=1 MENUBAR_MAIN="${MENUBAR_MAIN:-DP-1}"
+export FONTCONFIG_FILE="$here/fonts/fonts.conf" MENUBAR_DEV=1 MENUBAR_MAIN="${MENUBAR_MAIN:-DP-1}"
 export MENUBAR_SETTINGS="${MENUBAR_SETTINGS:-${XDG_RUNTIME_DIR:-/tmp}/menubar-test-settings.json}"
 exec timeout "${1:-12}" qs -p "$here"
