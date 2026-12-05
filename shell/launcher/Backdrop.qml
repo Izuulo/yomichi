@@ -15,7 +15,8 @@ PanelWindow {
     readonly property var look: sp.settings.appearance
     readonly property bool shown: sp.open && screenName === sp.screenName
     property real p: shown ? 1 : 0
-    Behavior on p { NumberAnimation { duration: bd.shown ? 180 : 120; easing.type: Easing.OutCubic } }
+    // Quick, so the whole screen darkens at once with the panel instead of trailing it.
+    Behavior on p { NumberAnimation { duration: bd.shown ? 90 : 80; easing.type: Easing.OutQuad } }
 
     visible: shown || p > 0.001
     // With blur on and no dim, a near-invisible fill still gives Hyprland a surface to blur.
