@@ -1,0 +1,3 @@
+{ "id": "settings", "name": "Settings", "faceTitle": "Spotlight Settings", "provider": false, "face": true,
+  "icon": "preferences-system", "glyph": "󰒓",
+  "keywords": ["settings", "preferences", "config", "shortcuts", "spotlight settings"] }

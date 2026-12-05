@@ -1,6 +1,6 @@
 // Spotlight search: one search bar that results, previews and plugin "faces" unfold out of.
 // Daemon: `qs -c spotlight -d -n` (hyprland.lua). Toggle: ~/.config/hypr/scripts/spotlight.sh
-// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | setText <text> | dump
+// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | faceWith <id> <arg> | setText <text> | dump
 // Testing without taking keyboard focus: SPOTLIGHT_NOFOCUS=1. Plugins: plugins/<id>/, see README.md.
 import QtQuick
 import Quickshell
@@ -266,6 +266,7 @@ ShellRoot {
         function show(): void { root.show() }
         function hide(): void { root.hide() }
         function face(id: string): void { root.openFace(id) }
+        function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
         function setText(text: string): void { root.text = text }
         function dump(): string {
             const v = root.view

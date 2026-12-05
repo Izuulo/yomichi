@@ -15,12 +15,45 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `!` | the web (Brave Search), or a URL (`! github.com`) | opens the search or site in Brave |
 | `?` | Lumen (if the plugin is installed) | |
 
+## Settings
+Type `settings` (or bind `qs -c spotlight ipc call spotlight face settings`; `faceWith settings shortcuts` opens a tab).
+Ctrl+Tab switches tabs, ↑ ↓ move, ← → change, Esc goes back to the search. Every change is saved at once to
+`~/.config/spotlight/settings.json`, which you can also edit by hand (it reloads live; a broken edit keeps the last
+good settings).
+
+- **Appearance**: dim the screen behind Spotlight (0–90%), blur it, the panel's opacity, and its position.
+- **Shortcuts**: keywords of your own. `gh` → "Open GitHub" as the Top Hit; with a Search URL
+  (`https://github.com/search?q={query}`), `gh tokio` searches GitHub for tokio. A shortcut can also launch an app
+  (`ff` → `firefox`, by desktop id) or run a command (`top` → `kitty -e btop`; `{query}` there is the typed text, shell-quoted).
+- **Plugins**: turn any plugin off; its results, prefix and panel keywords go away until you turn it back on.
+- **Web**: the browser (Brave, Firefox, Chromium or a command) and the search engine (Brave, DuckDuckGo, Google, Kagi or a `{query}` URL).
+
+```json
+{
+  "appearance": { "dim": 0.35, "blur": false, "panelOpacity": 0.86, "position": "upper" },
+  "web": { "browser": "brave", "engine": "https://search.brave.com/search?q={query}" },
+  "plugins": { "disabled": [] },
+  "shortcuts": [
+    { "keyword": "gh", "name": "GitHub", "type": "url", "target": "https://github.com",
+      "search": "https://github.com/search?q={query}" }
+  ]
+}
+```
+
+**Blur** needs Hyprland to blur the backdrop's layer. Add to `~/.config/hypr/hyprland.lua` (Settings → Appearance copies it):
+```lua
+hl.layer_rule({ match = { namespace = "quickshell-spotlight-backdrop" }, blur = true, ignore_alpha = 0, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell-spotlight-dim" }, no_anim = true })
+```
+The dim is its own layer (`Backdrop.qml`) because the panel's layer already has a blur rule with `ignore_alpha = 0.3`:
+a dim drawn there would blur the whole screen whenever it was darker than 30%.
+
 ## Requirements
 - [Quickshell](https://quickshell.org) on Hyprland
 - `qalc` (libqalculate) for the calculator
 - `plocate`, with `scripts/index-home.sh` building `~/.cache/spotlight/home.db` (run by `spotlight-index.timer`)
 - `wl-copy` (wl-clipboard) for copying results
-- `brave` for web searches
+- `brave` for web searches (or another browser, chosen in Settings)
 - the actions plugin runs scripts from `~/.config/hypr/scripts/`, so edit `plugins/actions/Provider.qml` to match your setup
 - for the tests: `node`, `jq`
 
@@ -45,7 +78,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `section` | name | header above this plugin's results |
 | `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ?`) |
 | `keywords` | [] | for faces: typing one offers "Open <faceTitle>" |
-| `order` | 50 | section order (apps 10, panels 15, calc 20, windows 25, actions 30, files 40, web 99) |
+| `order` | 50 | section order (apps 10, shortcuts 12, panels 15, calc 20, windows 25, actions 30, files 40, web 99) |
 | `weight` | 1 | multiplies scores (Top Hit competition) |
 | `provider` | true | has `Provider.qml` |
 | `preview` | false | has `Preview.qml` |
@@ -77,7 +110,8 @@ Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle`,
 Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 
 `api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `copy(text)`,
-`hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`.
+`hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`, `settings` (see Settings; `settings.web` has the browser
+and engine), `saveSettings(next)`, `manifests`.
 
 **Icons:** an `Image` whose source is `api.icon(...)` (an `image://icon/` URL) must NOT set
 `asynchronous: true`. The icon provider builds a QPixmap, and doing that off the GUI thread aborts the
@@ -86,3 +120,5 @@ whole daemon (`__cxa_pure_virtual` in `QPixmap::load`). Async is fine for `file:
 ## Testing
 - `node --test tests/`: the lib/ unit tests
 - `SPOTLIGHT_NOFOCUS=1 qs -c spotlight -d -n`, then `tests/ipc-check.sh "<text>" '<jq>'` and `tests/shot.sh "<text>" <name>`
+  (`tests/shot.sh face:settings:web web` shots a face's tab). `SPOTLIGHT_SETTINGS=<copy of tests/fixtures/settings.json>`
+  runs it with test settings instead of yours: `gh`, `gh tokio`, `ff`, `top`.
