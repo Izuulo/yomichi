@@ -38,3 +38,10 @@ test("perSection caps each section, best first", () => {
   assert.deepStrictEqual(plain(lines(v)), ["# Files", "f3", "f1"])
 })
 test("empty groups give nothing", () => assert.deepStrictEqual(plain(R.merge([], {})), { items: [], rows: [], top: -1 }))
+test("items whose score is not a finite number are dropped", () => {
+  const bad = { plugin: "bad", section: "Bad", order: 5, weight: 1,
+    items: [{ id: "n", title: "nan", score: NaN }, { id: "u", title: "undef" }, { id: "s", title: "str", score: "0.9" },
+      { id: "i", title: "inf", score: Infinity }, { id: "ok", title: "fine", score: 0.7 }] }
+  const v = R.merge([bad, apps], {})
+  assert.deepStrictEqual(plain(lines(v)), ["# Top Hit", "Firefox", "# Bad", "fine", "# Applications", "Firewall"])
+})

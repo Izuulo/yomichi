@@ -126,8 +126,14 @@ ShellRoot {
             const t = active ? parsed.term : ""
             p.term = t
             p.prefixed = mine
-            if (active && (t !== "" || mine)) p.search(t, mine)
-            else p.publish(t, [])
+            // One plugin throwing must not stop the others, nor rebuild().
+            try {
+                if (active && (t !== "" || mine)) p.search(t, mine)
+                else p.publish(t, [])
+            } catch (e) {
+                console.warn("spotlight: plugin", id, "search failed:", e)
+                try { p.publish(t, []) } catch (e2) {}
+            }
         }
         rebuild()
     }
@@ -136,7 +142,7 @@ ShellRoot {
         const groups = []
         for (const m of manifests) {
             const p = providers[m.id]
-            if (!p || p.resultsFor !== p.term || !p.results.length) continue
+            if (!p || p.resultsFor !== p.queryKey || !Array.isArray(p.results) || !p.results.length) continue
             groups.push({ plugin: m.id, section: m.section, order: m.order, weight: m.weight, items: p.results })
         }
         if (parsed.plugin === "") {
@@ -163,7 +169,7 @@ ShellRoot {
         if (item.face) { openFace(item.face); return }
         const p = providers[item.plugin]
         if (!p) return
-        p.activate(item)
+        try { p.activate(item) } catch (e) { console.warn("spotlight: plugin", item.plugin, "activate failed:", e) }
         if (!item.keepOpen) hide()
     }
 

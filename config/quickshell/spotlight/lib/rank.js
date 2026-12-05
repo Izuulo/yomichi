@@ -7,6 +7,8 @@
 function merge(groups, opts) {
     const perSection = opts && opts.perSection ? opts.perSection : 5
     const minTop = opts && opts.minTop !== undefined ? opts.minTop : 0.5
+    // A plugin's bad score (NaN, undefined, a string) must not poison sorting or the top hit: drop the row.
+    groups = (groups || []).map(g => Object.assign({}, g, { items: (g.items || []).filter(it => it && Number.isFinite(it.score)) }))
     const sorted = groups.slice().sort((a, b) => (a.order === undefined ? 50 : a.order) - (b.order === undefined ? 50 : b.order))
 
     let best = null

@@ -7,16 +7,24 @@ import "../../lib/calc.js" as Calc
 ProviderBase {
     id: calc
     function search(term, prefixed) {
-        if (!term || (!prefixed && !Calc.looksLikeMath(term))) { publish(term, []); return }
-        job.request(term, ["qalc", "-t", "--", term])
+        if (!term || (!prefixed && !Calc.looksLikeMath(term))) {
+            job.cancel()                  // a queued or running qalc for the old text is no longer wanted
+            publish(calc.queryKey, [])
+            return
+        }
+        // The job term is the queryKey, so "=pi" and "pi" never share a result.
+        job.request(calc.queryKey, ["qalc", "-t", "--", term])
     }
     function activate(item) { api.copy(item.title) }
 
     LatestJob {
         id: job
-        onResult: (term, output) => {
+        onResult: (key, output) => {
+            const term = key.replace(/^\u0001/, "")
+            // Re-check on arrival: still the current query, and still something that qualifies.
+            if (key !== calc.queryKey || (!calc.prefixed && !Calc.looksLikeMath(term))) return
             const r = Calc.cleanResult(output, term)
-            calc.publish(term, r === null ? [] : [{
+            calc.publish(key, r === null ? [] : [{
                 id: "calc:" + term, title: r, subtitle: term + " =", glyph: String.fromCodePoint(0xF00EC),
                 detail: "Enter copies the result", score: 1 }])
         }
