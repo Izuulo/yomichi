@@ -19,10 +19,12 @@ cp ~/.config/mimeapps.list config/
 mkdir -p local/share/dbus-1/services
 cp ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service local/share/dbus-1/services/
 
-# skwd-daemon drop-in: run the skwd-wall UI from the fork in ~/Documents/projects/skwd-wall
+# skwd-daemon drop-in: run the skwd-wall UI from the fork in ~/Documents/projects/skwd-wall-minimal
 # (kept out of config/ so install.sh doesn't replace all of ~/.config/systemd)
 mkdir -p systemd/skwd-daemon.service.d
 cp ~/.config/systemd/user/skwd-daemon.service.d/override.conf systemd/skwd-daemon.service.d/
+# wallfx: wallpaper transitions (outline / pixel colonies), from the fork's wallfx/
+cp ~/.config/systemd/user/skwd-wallfx.service systemd/
 
 # strip secrets from copied configs (fill them back in by hand on the new machine)
 if [ -f config/skwd-wall/config.json ]; then
