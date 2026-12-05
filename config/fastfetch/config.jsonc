@@ -2,12 +2,10 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
-    // Kaguya dot art (white + red, not tinted), made transparent by ~/.config/fastfetch/art/tint.sh.
-    // Terminals without image support (TTY, Konsole) fall back to the CachyOS ASCII logo.
-    "type": "kitty",
-    "source": "~/.config/fastfetch/art/logo.png",
-    "width": 48,
-    "height": 18,
+    // Braille art from ~/.config/fastfetch/art/logo.txt. Colour "1" = the theme accent, set by
+    // ~/.config/fastfetch/art/tint.sh after matugen: the wallpaper colour, or red in mono / on grey wallpapers.
+    "type": "file",
+    "source": "~/.config/fastfetch/art/logo.txt",
     "color": { "1": "#84a190" },
     "padding": { "top": 1, "left": 2, "right": 3 }
   },
