@@ -81,7 +81,6 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 0
                 label: "Dim the screen behind"
-                note: "Darkens everything under Spotlight so it stands out"
                 onClicked: tab.current = 0
                 Slider { c: tab.c; font: tab.font; value: tab.look.dim; from: 0; to: 0.9; onMoved: v => { tab.current = 0; tab.face.set("appearance.dim", v) } }
             }
@@ -90,7 +89,6 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 1
                 label: "Blur the screen behind"
-                note: "Needs the Hyprland rule below"
                 onClicked: { tab.current = 1; tab.change(1, 0) }
                 Toggle { c: tab.c; checked: tab.look.blur; onToggled: { tab.current = 1; tab.change(1, 0) } }
             }
@@ -99,18 +97,9 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 2
                 label: "Copy the Hyprland blur rule"
-                note: tab.copied ? "Copied: paste it into ~/.config/hypr/hyprland.lua" : "Copies the two lines blur needs"
+                note: tab.copied ? "Copied: paste it into ~/.config/hypr/hyprland.lua" : ""
                 onClicked: { tab.current = 2; tab.change(2, 0) }
                 Text { text: tab.copied ? "󰄬" : "󰆏"; color: tab.c.on_surface_variant; font.family: tab.monoFont; font.pixelSize: 16 }
-            }
-            Text {
-                width: parent.width
-                leftPadding: 14
-                wrapMode: Text.WrapAnywhere
-                text: tab.rule
-                color: Qt.alpha(tab.c.on_surface_variant, 0.75)
-                font.family: tab.monoFont
-                font.pixelSize: 10
             }
 
             Heading { text: "PANEL" }
@@ -119,7 +108,6 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 3
                 label: "Panel opacity"
-                note: "Lower lets more of the screen show through"
                 onClicked: tab.current = 3
                 Slider { c: tab.c; font: tab.font; value: tab.look.panelOpacity; from: 0.3; to: 1; onMoved: v => { tab.current = 3; tab.face.set("appearance.panelOpacity", v) } }
             }
@@ -143,7 +131,6 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 5
                 label: "Font"
-                note: "For the search bar, results and these settings"
                 onClicked: { tab.current = 5; tab.openPicker() }
                 Text {
                     text: (tab.look.font || "Default") + "   ›"
@@ -157,7 +144,6 @@ FocusScope {
                 width: parent.width; c: tab.c; font: tab.font
                 on: tab.current === 6
                 label: "Text size"
-                note: "Of the search bar and results"
                 onClicked: tab.current = 6
                 Slider { c: tab.c; font: tab.font; value: tab.look.textSize; from: 0.85; to: 1.3; onMoved: v => { tab.current = 6; tab.face.set("appearance.textSize", v) } }
             }

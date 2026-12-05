@@ -108,8 +108,8 @@ ProviderBase {
     function activate(item) { api.run(["notify-send", item.title]) }
 }
 ```
-Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle`, `icon` (icon name or absolute path), `glyph`
-(Nerd Font text), `detail` (default preview), `noTop`, `face` (opening it unfolds that face), `keepOpen`, and anything your
+Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle` (shown on the selected row), `icon` (icon name or absolute path), `glyph`
+(Nerd Font text), `noTop`, `face` (opening it unfolds that face), `keepOpen`, and anything your
 `activate` needs. For commands, use `core/LatestJob.qml`: `job.request(term, argv)` → `onResult: (term, output) => publish(term, ...)`.
 
 `Preview.qml`: an Item with `property var entry` and `property var api`.

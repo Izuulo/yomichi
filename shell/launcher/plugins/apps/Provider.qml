@@ -18,8 +18,7 @@ ProviderBase {
             const s = Match.best(term, [e.name, e.genericName, (e.keywords || []).join(";"), e.id])
             if (s <= 0) continue
             const key = "app:" + e.id
-            out.push({ id: key, entryId: e.id, title: e.name, subtitle: e.genericName || "", icon: e.icon,
-                       detail: e.comment || "", score: Math.min(1, s + apps.api.usageBoost(key)) })
+            out.push({ id: key, entryId: e.id, title: e.name, subtitle: e.genericName || "", icon: e.icon, score: Math.min(1, s + apps.api.usageBoost(key)) })
         }
         publish(term, out)
     }
