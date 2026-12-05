@@ -32,6 +32,14 @@
     if (on) peeking = true;
     else peekTimer = setTimeout(() => (peeking = false), 280);
   }
+  // Settings covers the sidebar, so the pointer never leaves it: drop the peek
+  // now rather than have it pop back when Settings closes.
+  $effect(() => {
+    if (settingsOpen) {
+      clearTimeout(peekTimer);
+      peeking = false;
+    }
+  });
   let turns = $state<Turn[]>([]);
   /** The chat on screen; it's saved under this id from its first question. */
   let conversationId = $state(newConversationId());
@@ -253,7 +261,7 @@
     <div class="edge" aria-hidden="true" onpointerenter={() => peekFor(true)}
       onpointerleave={() => peekFor(false)}></div>
   {/if}
-  <Sidebar mode={sidebarOpen ? 'open' : peeking ? 'peek' : 'hidden'}
+  <Sidebar mode={sidebarOpen ? 'open' : peeking && !settingsOpen ? 'peek' : 'hidden'}
     current={conversationId} {settingsOpen} onnew={fresh} onopen={open} ondelete={remove}
     onsettings={() => { settingsStart = 'general'; settingsOpen = !settingsOpen; }}
     onpointerenter={() => peekFor(true)} onpointerleave={() => peekFor(false)} />

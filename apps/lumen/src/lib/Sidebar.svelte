@@ -135,7 +135,12 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
   }
   .sidebar.hidden { transform: translateX(calc(-100% - 24px)); }
-  .sidebar.still { transition: none; }
+  /* WebKitGTK paints a frosted backing even under visibility: hidden, so drop it
+     outright while Settings covers the sidebar. */
+  .sidebar.still {
+    transition: none; background: none; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
   @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
   .head { height: 40px; flex: none; }
   .search {
