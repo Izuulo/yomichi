@@ -123,6 +123,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
     hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/overview-daemon.sh")   -- Mission Control daemon (Super+Tab)
+    hl.exec_cmd("qs -c spotlight -d -n")   -- Spotlight search daemon (Super tap / Super+Space)
 end)
 
 ---------------------------------------------------------------------------
@@ -326,6 +327,7 @@ hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
+hl.layer_rule({ match = { namespace = "quickshell-spotlight" }, blur = true, ignore_alpha = 0.3, no_anim = true })  -- Spotlight animates itself
 hl.layer_rule({ match = { namespace = "edgebounce" }, no_anim = true })            -- Ctrl+Super+arrow edge bounce animates itself
 hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
 
@@ -337,8 +339,8 @@ local exec = hl.dsp.exec_cmd
 local locked, rep = { locked = true }, { repeating = true }
 
 -- Apps
-bind("SUPER + SUPER_L", exec("pkill -x rofi || rofi -show drun"), { release = true })   -- tap Super (fuzzel: "pkill fuzzel || fuzzel")
-bind("SUPER + Space",   exec("pkill -x rofi || rofi -show drun"))
+bind("SUPER + SUPER_L", exec(scripts .. "spotlight.sh"), { release = true })   -- tap Super: Spotlight (rofi if its daemon is down)
+bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))
 bind("SUPER + T", exec(terminal))
 bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim (LazyVim)
 bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))  -- music visualiser, toggle
