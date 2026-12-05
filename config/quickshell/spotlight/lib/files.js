@@ -32,7 +32,7 @@ function rankPaths(paths, term, home) {
 // From the name only (the row icon). Previews correct "folder" with stat.
 function kindOf(name) {
     const dot = name.lastIndexOf(".")
-    if (dot <= 0) return "folder"
+    if (dot <= 0) return "other"   // README, Makefile, .bashrc; directories are found by stat
     const ext = name.slice(dot + 1).toLowerCase()
     if (IMAGE.indexOf(ext) >= 0) return "image"
     if (TEXT.indexOf(ext) >= 0) return "text"

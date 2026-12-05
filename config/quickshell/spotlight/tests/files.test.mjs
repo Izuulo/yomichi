@@ -19,7 +19,9 @@ test("kinds and icons", () => {
   assert.equal(F.kindOf("a.PNG"), "image")
   assert.equal(F.kindOf("init.lua"), "text")
   assert.equal(F.kindOf("paper.pdf"), "pdf")
-  assert.equal(F.kindOf("Documents"), "folder")
+  assert.equal(F.kindOf("Documents"), "other")   // no extension: unknown until stat says directory
+  assert.equal(F.kindOf("README"), "other")
+  assert.equal(F.kindOf(".bashrc"), "other")
   assert.equal(F.kindOf("game.iso"), "other")
   assert.equal(F.iconFor("folder"), "folder")
   assert.equal(F.iconFor("image"), "image-x-generic")
