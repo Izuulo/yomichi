@@ -1,12 +1,12 @@
 //! Minimal live check of Lumen's Perplexity providers.
-//! Reads PERPLEXITY_API_KEY from the environment and never prints it.
+//! Uses the key saved in Lumen (keyring) or PERPLEXITY_API_KEY, and never prints it.
 //!
 //!     cargo run --example perplexity_smoke
 //!     cargo run --example perplexity_smoke -- openai/gpt-6-luna   # pick a model
 
 use lumen_lib::answer::orchestrator::Orchestrator;
 use lumen_lib::answer::{AnswerProvider, AnswerRequest, Message, Role};
-use lumen_lib::keys::{env_key, Provider};
+use lumen_lib::keys::{resolve, Provider, SystemKeyring};
 use lumen_lib::search::perplexity::PerplexitySearch;
 use lumen_lib::search::{Depth, SearchProvider, SearchRequest};
 
@@ -14,8 +14,8 @@ const DEFAULT_MODEL: &str = "google/gemini-3.5-flash";
 
 #[tokio::main]
 async fn main() {
-    let Some(key) = env_key(Provider::Perplexity) else {
-        eprintln!("PERPLEXITY_API_KEY is not set. Create a key at https://console.perplexity.ai and export it in your terminal.");
+    let Some(key) = resolve(&SystemKeyring, Provider::Perplexity).0 else {
+        eprintln!("No Perplexity key in the keyring or PERPLEXITY_API_KEY. Create a key at https://console.perplexity.ai and export it in your terminal.");
         std::process::exit(2);
     };
     let client = reqwest::Client::new();

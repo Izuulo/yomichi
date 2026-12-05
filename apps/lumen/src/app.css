@@ -21,6 +21,7 @@
 html, body { margin: 0; height: 100%; background: transparent; }
 #app { height: 100%; }
 .window {
+  position: relative;
   box-sizing: border-box;
   height: 100%;
   padding: 10px;
