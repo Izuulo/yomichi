@@ -142,5 +142,12 @@
   "paper": {
     "engine": "awww"
   },
-  "selectorUi": "minimal"
+  "selectorUi": "minimal",
+  "minimalUi": {
+    "rail": {
+      "side": "right"
+    },
+    "previewOnSelect": false,
+    "hideWindows": true
+  }
 }
