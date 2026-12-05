@@ -305,7 +305,7 @@ hl.window_rule({ match = { class = "^(org.pulseaudio.pavucontrol|com.saivert.pwv
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, float = true, pin = true, keep_aspect_ratio = true })
 hl.window_rule({ match = { class = "^(org.kde.plasma.emojier)$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(kdesystemsettings|systemsettings)$" }, opacity = "0.94 0.94" })   -- kitty-like glass (Dolphin gets it from Kvantum KittyGlass instead)
-hl.window_rule({ match = { class = "^(brave-browser)$" }, opacity = "1.0 0.96" })   -- solid while focused, glass when not (colours: ~/.config/brave-theme, matugen)
+hl.window_rule({ match = { class = "^(brave-browser)$" }, opacity = "0.90 0.82" })   -- glass like kitty (0.82 unfocused), a bit more solid while focused (colours: ~/.config/brave-theme, matugen)
 -- Scratch apps
 hl.window_rule({ match = { class = "^([Ss]potify)$" }, workspace = "special:music" })
 hl.window_rule({ match = { initial_title = "^(Spotify|Spotify Free)$" }, workspace = "special:music" })

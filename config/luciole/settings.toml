@@ -3,6 +3,10 @@ schema_version = 1
 [browser]
 always_show_tab_bar = false
 background_opacity = 0.82
+chooser_directories_first = true
+chooser_hidden_last = false
+chooser_sort_by = "name"
+chooser_sort_descending = false
 operations_button = "never"
 show_new_folder_button = false
 show_preview = false
