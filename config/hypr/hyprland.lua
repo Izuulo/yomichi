@@ -98,7 +98,10 @@ hl.curve("glide",  { type = "spring", mass = 1, stiffness = 320, damping = 36 })
 hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4,   spring = "bouncy", style = "popin 80%" })
 hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.5, bezier = "accel",  style = "popin 85%" })
 hl.animation({ leaf = "windowsMove", enabled = true, speed = 4,   spring = "snappy" })
-hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   spring = "glide",  style = "slide" })
+-- workspaces: plain ease-out bezier, NOT a spring. Even the critically damped "glide" spring visibly
+-- overshot (jiggle) in practice; a bezier with y <= 1 can't overshoot, it just slides into place.
+hl.curve("easeOut", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })   -- easeOutQuint
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   bezier = "easeOut", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "bouncy", style = "slidevert" })
 hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   spring = "bouncy", style = "popin 85%" })
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.5, bezier = "accel",  style = "fade" })
