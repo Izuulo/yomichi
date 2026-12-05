@@ -340,6 +340,7 @@ hl.layer_rule({ match = { namespace = "quickshell-spotlight-dim" }, no_anim = tr
 hl.layer_rule({ match = { namespace = "quickshell-spotlight-backdrop" }, blur = true, ignore_alpha = 0, no_anim = true })  -- Spotlight backdrop with blur on (Settings)
 hl.layer_rule({ match = { namespace = "edgebounce" }, no_anim = true })            -- Ctrl+Super+arrow edge bounce animates itself
 hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
+hl.layer_rule({ match = { namespace = "^skwd-wall-minimal(-dim)?$" }, blur = true, ignore_alpha = 0.3 })  -- picker panel frosted; whole screen + bar strip blur behind a flipped card (scrim > 0.3)
 
 ---------------------------------------------------------------------------
 -- Keybinds (mostly the same as Caelestia's, so muscle memory carries over)
