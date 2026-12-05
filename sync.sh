@@ -2,7 +2,7 @@
 # Copy the live setup INTO this repo (run before committing). install.sh does the reverse on a new machine.
 set -euo pipefail
 cd "$(dirname "$0")"
-R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=*.bak* --exclude=.claude --exclude=/spotlight"  # spotlight = own repo (docs/apps.md)
+R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=*.bak* --exclude=.claude --exclude=/spotlight --exclude=/menubar"  # spotlight, menubar = own repos (docs/apps.md)
 
 # ~/.config apps (the Hyprland desktop + its tools)
 CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole xdg-desktop-portal

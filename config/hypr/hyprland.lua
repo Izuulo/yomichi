@@ -120,8 +120,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("sleep 0.5 && " .. scripts .. "wallpaper.sh --restore")
     hl.exec_cmd(scripts .. "skwd-colors.py")   -- skwd-wall picks a wallpaper -> matugen re-colours everything
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("mako")
+    hl.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh start")   -- waybar or menubar (bar.sh use menubar|waybar), + mako unless menubar shows notifications
     hl.exec_cmd("hypridle")
     hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/overview-daemon.sh")   -- Mission Control daemon (Super+Tab)
     hl.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/spotlight/scripts/start.sh")   -- Spotlight search daemon (Super tap / Super+Space), with the GTK icon theme (WhiteSur)
@@ -283,6 +282,7 @@ local function toggle_link()
         and "notify-send -a workspaces -r 4242 -t 1600 -i link '󰌹  Workspaces linked' 'Both monitors switch together'"
         or  "notify-send -a workspaces -r 4242 -t 1600 -i link-broken '󰌺  Workspaces unlinked' 'Each monitor switches on its own'")
     hl.exec_cmd("qs -c overview ipc call linkbar refresh")   -- LG workspace pill (shown only while unlinked)
+    hl.exec_cmd("qs -c menubar ipc call menubar refresh")    -- menubar's desktop pills (no-op when waybar runs)
 end
 
 -- pair n (1-5) -> the member of that pair on the focused monitor
@@ -332,6 +332,9 @@ hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 90%", blu
 hl.layer_rule({ match = { namespace = "rofi" }, animation = "popin 90%", blur = true, ignore_alpha = 0.3 })
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.3 })
 hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0.3 })   -- LG workspace pill (quickshell overview)
+hl.layer_rule({ match = { namespace = "menubar" }, blur = true, ignore_alpha = 0.3 })          -- menubar pills
+hl.layer_rule({ match = { namespace = "menubar-drop" }, blur = true, ignore_alpha = 0.3 })     -- menubar dropdowns
+hl.layer_rule({ match = { namespace = "menubar-notify" }, blur = true, ignore_alpha = 0.3 })   -- menubar notification popups
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
@@ -349,8 +352,11 @@ local exec = hl.dsp.exec_cmd
 local locked, rep = { locked = true }, { repeating = true }
 
 -- Apps
-bind("SUPER + SUPER_L", exec(scripts .. "spotlight.sh"), { release = true })   -- tap Super: Spotlight (rofi if its daemon is down)
-bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))
+-- Spotlight: its keys come from Settings → Keybinds (spotlight-binds.lua, written by Spotlight); today's keys if that's missing
+if not pcall(dofile, home .. "/.config/hypr/spotlight-binds.lua") then
+    bind("SUPER + SUPER_L", exec(scripts .. "spotlight.sh"), { release = true })   -- tap Super: Spotlight (rofi if its daemon is down)
+    bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))
+end
 bind("SUPER + T", exec(terminal))
 bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim (LazyVim)
 bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))  -- music visualiser, toggle
@@ -485,9 +491,9 @@ bind("ALT + Print",       exec(scripts .. "screenshot.sh window"))   -- focused 
 bind("SUPER + SHIFT + A", exec(scripts .. "screenshot.sh edit"))     -- region -> Satty annotate
 bind("SUPER + SHIFT + P", exec(scripts .. "screenshot.sh screen"))   -- whole monitor (keyboard has no Print key)
 bind("SUPER + SHIFT + O", exec(scripts .. "screenshot.sh window"))   -- focused window
-bind("SUPER + SHIFT + N", exec("makoctl restore"))       -- bring back the last notification (was Super+N)
-bind("CTRL + ALT + C",    exec("makoctl dismiss --all"))
-bind("CTRL + SUPER + R",  exec("pkill waybar; waybar"))  -- restart the bar
+bind("SUPER + SHIFT + N", exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh notify-restore"))   -- bring back the last notification (mako or menubar)
+bind("CTRL + ALT + C",    exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh notify-dismiss"))
+bind("CTRL + SUPER + R",  exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh restart"))          -- restart the bar (waybar or menubar)
 
 -- Media / volume
 bind("CTRL + SUPER + Space",  exec("playerctl play-pause"), locked)

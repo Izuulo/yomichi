@@ -15,7 +15,7 @@ tooltip { background: @surface; border: 1px solid @outline; border-radius: 8px; 
 
 /* every module is its own pill, the wallpaper shows between them */
 #workspaces, #cpu, #memory, #custom-gputemp, #mpris, #custom-cava,
-#tray, #network, #pulseaudio, #clock, #custom-power {
+#tray, #network, #pulseaudio, #clock {
     background: alpha(@surface, 0.62);
     color: @on_surface;
     border: 1px solid alpha(@primary, 0.45);
@@ -51,5 +51,3 @@ tooltip { background: @surface; border: 1px solid @outline; border-radius: 8px; 
 #pulseaudio     { color: @tertiary; }
 #pulseaudio.muted { color: @on_surface_variant; }
 #clock          { color: @on_surface; }
-#custom-power   { color: @error; padding: 0 14px 0 12px; }
-#custom-power:hover { background: @error; color: @surface; }
