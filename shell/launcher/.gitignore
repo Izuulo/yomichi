@@ -4,3 +4,12 @@
 .claude/
 # Lumen plugin lives in github.com/Izuulo/lumen-search (integrations/spotlight/lumen), symlinked in
 plugins/lumen
+# Quickshell writes this for the QML language server
+.qmlls.ini
+# editors / OS
+*.swp
+*~
+.vscode/
+.idea/
+.DS_Store
+node_modules/

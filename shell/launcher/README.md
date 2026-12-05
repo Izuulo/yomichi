@@ -3,6 +3,27 @@
 A Spotlight-style search (Quickshell, `qs -c spotlight -d`) that results, previews and **faces** unfold out of.
 Super tap / Super+Space toggles it (`~/.config/hypr/scripts/spotlight.sh`, rofi if the daemon is down).
 
+## Usage
+Type to search apps, windows, actions, files and the web at once. Start the text with a prefix to search one thing only:
+
+| prefix | searches | Enter |
+|---|---|---|
+| `=` | calculator (`qalc`) | copies the answer |
+| `@` | open windows | focuses the window |
+| `>` | desktop actions (`>` alone lists them all) | runs it |
+| `/` | files in `$HOME` | opens the file |
+| `!` | the web (Brave Search) | opens the search in Brave |
+| `?` | Lumen (if the plugin is installed) | |
+
+## Requirements
+- [Quickshell](https://quickshell.org) on Hyprland
+- `qalc` (libqalculate) for the calculator
+- `plocate`, with `scripts/index-home.sh` building `~/.cache/spotlight/home.db` (run by `spotlight-index.timer`)
+- `wl-copy` (wl-clipboard) for copying results
+- `brave` for web searches
+- the actions plugin runs scripts from `~/.config/hypr/scripts/`, so edit `plugins/actions/Provider.qml` to match your setup
+- for the tests: `node`, `jq`
+
 ## Install
 Quickshell looks for configs in `~/.config/quickshell/<name>`, so clone this anywhere and symlink it there:
 ```
@@ -22,7 +43,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `id` | required | `[a-z][a-z0-9-]*`, the folder's name |
 | `name` | id | shown name |
 | `section` | name | header above this plugin's results |
-| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / >`) |
+| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ?`) |
 | `keywords` | [] | for faces: typing one offers "Open <faceTitle>" |
 | `order` | 50 | section order (apps 10, panels 15, calc 20, windows 25, actions 30, files 40, web 99) |
 | `weight` | 1 | multiplies scores (Top Hit competition) |
