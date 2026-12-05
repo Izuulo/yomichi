@@ -94,6 +94,14 @@ ShellRoot {
     function swapDesktops(a, b, monitorName) {   // a, b = desktop numbers 1..spaces
         hyprRepl('return spaces_swap(' + a + ', ' + b + ', "' + monitorName + '")'); refreshSoon.restart()
     }
+    // drag-reorder: desktop `from` goes to position `to`, the ones between shift by one (hyprland.lua spaces_move).
+    // reorderHold keeps the strip drawn in the new order until the refreshed contents arrive, so nothing bounces.
+    property var reorderHold: null        // { from, to, mon }
+    Timer { id: reorderHoldEnd; interval: 420; onTriggered: root.reorderHold = null }
+    function moveDesktop(from, to, monitorName) {
+        reorderHold = { from: from, to: to, mon: monitorName }; reorderHoldEnd.restart()
+        hyprRepl('return spaces_move(' + from + ', ' + to + ', "' + monitorName + '")'); refreshSoon.restart()
+    }
 
     // ---- dragging, shared by every monitor's overlay ----
     // Wayland keeps sending the pointer to the surface where the drag started, even over the other monitor,

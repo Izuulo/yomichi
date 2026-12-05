@@ -288,6 +288,25 @@ PanelWindow {
         return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y)
     }
     function isHere(gx, gy) { return gx >= gx0 && gx < gx0 + width && gy >= gy0 && gy < gy0 + height }
+    // drag-reorder: the position (1..spaces) a desktop dragged from `num` would take with the pointer at global x `gx`.
+    // Uses the Row's own slot positions (not the shifted drawing), so the gap doesn't feed back into the target.
+    readonly property real cardStep: cardW + cards.spacing
+    function insertIndex(num, gx) {
+        let n = 1
+        for (let i = 0; i < cardRep.count; i++) {
+            const c = cardRep.itemAt(i)
+            if (!c || c.num === num) continue
+            if (gx > toGlobal(cards, c.x + c.width / 2, 0).x) n++
+        }
+        return n
+    }
+    readonly property var reorder: {      // { from, to } while a desktop of this strip is dragged (or just dropped)
+        const d = ov.dragData
+        if (ov.dragKind === "desktop" && d && d.mon === (screen?.name ?? "")) return { from: d.num, to: insertIndex(d.num, ov.dragX), live: true }
+        const h = ov.reorderHold
+        if (h && h.mon === (screen?.name ?? "")) return { from: h.from, to: h.to, live: false }
+        return null
+    }
     function cardAt(gx, gy) {
         for (let i = 0; i < cardRep.count; i++) { const c = cardRep.itemAt(i); if (c && hit(c.frameItem, gx, gy)) return c }
         return null
@@ -298,7 +317,9 @@ PanelWindow {
             if (!d || !win.isHere(gx, gy)) return
             const card = win.cardAt(gx, gy)
             if (kind === "desktop") {          // reorder desktops (only within the strip it came from)
-                if (card && d.mon === win.screen.name && card.num !== d.num) { win.ov.swapDesktops(d.num, card.num, d.mon); win.ov.dropResult = "swap" }
+                if (d.mon !== win.screen.name) return
+                const to = win.insertIndex(d.num, gx)
+                if (to !== d.num) { win.ov.moveDesktop(d.num, to, d.mon); win.ov.dropResult = "move" }
                 return
             }
             if (card) { if (card.wsId !== d.wsId) { win.ov.moveWindow(d.address, card.wsId); win.ov.dropResult = "move" } return }

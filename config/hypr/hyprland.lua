@@ -214,6 +214,40 @@ function spaces_swap(a, b, mon)
     return true
 end
 
+-- Move desktop `from` to position `to`; the ones in between shift over by one (Mission Control drag-reorder).
+-- Same scope rules as spaces_swap: both monitors while linked, else only `mon`'s strip.
+function spaces_move(from, to, mon)
+    if from == to or from < 1 or to < 1 or from > spaces or to > spaces then return false end
+    local function dest(k)
+        if k == from then return to end
+        if from < to and k > from and k <= to then return k - 1 end
+        if to < from and k >= to and k < from then return k + 1 end
+        return k
+    end
+    local offs = {}
+    if linked or mon == nil then offs = { 0, LINK } else offs = { (mon == SIDE) and LINK or 0 } end
+    local moves = {}
+    for _, w in ipairs(hl.get_windows()) do
+        local id = w.workspace and w.workspace.id
+        for _, off in ipairs(offs) do
+            if id and id > off and id <= off + spaces and dest(id - off) ~= id - off then
+                moves[#moves + 1] = { w.address, off + dest(id - off) }
+            end
+        end
+    end
+    for _, m in ipairs(moves) do
+        hl.dispatch(hl.dsp.window.move({ workspace = m[2], window = "address:" .. m[1], follow = false }))
+    end
+    syncing = true
+    for _, off in ipairs(offs) do
+        local m = hl.get_monitor(off == 0 and MAIN or SIDE)
+        local cur = m and m.active_workspace and m.active_workspace.id
+        if cur and cur > off and cur <= off + spaces and dest(cur - off) ~= cur - off then m:set_workspace(off + dest(cur - off)) end
+    end
+    syncing = false
+    return true
+end
+
 -- Super+K toggles the link; state survives reloads (matugen reloads Hyprland on every wallpaper change)
 local UNLINKED_FLAG = home .. "/.cache/hypr-workspaces-unlinked"
 local function file_exists(p) local f = io.open(p, "r"); if f then f:close() return true end return false end

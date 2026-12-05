@@ -1,6 +1,6 @@
 // A desktop in the strip: mini wallpaper + its windows.
 // Click = go there, double-click = go there and close, hover x = remove,
-// drag the card onto another card = swap the two desktops (reorder), drop a window on it = move the window here.
+// drag the card along the strip = reorder (the others slide aside to open a gap), drop a window on it = move the window here.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -23,10 +23,29 @@ Item {
         const d = ov.dragData
         if (!d || dragging) return false
         const ok = ov.dragKind === "window" ? d.wsId !== wsId
-                 : ov.dragKind === "desktop" ? d.num !== num && d.mon === (win.screen?.name ?? "")
                  : false
         return ok && win.hit(frame, ov.dragX, ov.dragY)
     }
+
+    // drag-reorder: slide one slot aside to open the gap (win.reorder = { from, to } of the dragged desktop)
+    readonly property real shift: {
+        const r = win.reorder
+        if (!r) return 0
+        if (num === r.from) return r.live ? 0 : (r.to - r.from) * win.cardStep   // after the drop: sits in its new slot
+        if (r.from < r.to && num > r.from && num <= r.to) return -win.cardStep
+        if (r.to < r.from && num >= r.to && num < r.from) return win.cardStep
+        return 0
+    }
+    // animate only while a desktop is being dragged; when the post-drop hold ends the shifts snap to 0,
+    // because the refreshed contents now match the plain slots
+    transform: Translate {
+        x: card.shift
+        Behavior on x {
+            enabled: card.ov.dragKind === "desktop" && !card.dragging && !card.landing
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        }
+    }
+    property bool landing: false
 
     width: win.cardW
     height: win.cardH + 26
@@ -37,13 +56,13 @@ Item {
         id: body
         width: card.width
         height: card.height
-        // a window held over it: grows to say "drop it in here" (a desktop held over it: a little, it's a swap)
-        scale: card.dragging ? 1.06 : tap.pressed ? 0.96 : card.dropHot ? (card.ov.dragKind === "window" ? 1.22 : 1.07) : hover.hovered ? 1.03 : 1
+        // a window held over it: grows to say "drop it in here"
+        scale: card.dragging ? 1.06 : tap.pressed ? 0.96 : card.dropHot ? 1.22 : hover.hovered ? 1.03 : 1
         opacity: card.dragging ? 0.9 : 1
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
         // spring back into the row after a drop (but follow the pointer 1:1 while dragging)
-        Behavior on x { enabled: !card.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: !card.dragging; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         ClippingRectangle {
             id: frame
@@ -88,20 +107,6 @@ Item {
                         border.width: 1
                         border.color: Qt.alpha(card.c.primary, 0.4)
                     }
-                }
-            }
-            // "swap" hint while another desktop is held over this one
-            Rectangle {
-                anchors.fill: parent
-                visible: card.dropHot && card.ov.dragKind === "desktop"
-                color: Qt.alpha(card.c.surface, 0.55)
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰓡  swap"
-                    color: card.c.on_surface
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 15
-                    font.weight: Font.Bold
                 }
             }
         }
@@ -158,7 +163,13 @@ Item {
         }
         onActiveChanged: {
             if (active) return
+            // the drop may give this card a new slot (shift jumps by whole slots): keep it where it was
+            // drawn, then glide into the slot (body x/y Behaviors)
+            card.landing = true
+            const before = card.shift
             card.ov.dragEnd()
+            body.x -= card.shift - before
+            card.landing = false
             body.x = 0; body.y = 0
         }
     }
