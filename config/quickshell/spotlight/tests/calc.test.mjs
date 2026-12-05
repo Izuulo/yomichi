@@ -14,3 +14,5 @@ test("cleanResult drops empty, errors and echoes", () => {
   assert.equal(C.cleanResult("error: bad", "1+"), null)
   assert.equal(C.cleanResult("4 2", "42"), null)
 })
+test("cleanResult turns qalc's Unicode minus into a plain hyphen", () =>
+  assert.equal(C.cleanResult("−12\n", "-3*4"), "-12"))

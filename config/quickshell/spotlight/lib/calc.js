@@ -14,7 +14,7 @@ function looksLikeMath(s) {
 }
 
 function cleanResult(out, input) {
-    const r = (out || "").split("\n")[0].trim()
+    const r = (out || "").split("\n")[0].trim().replace(/\u2212/g, "-")   // qalc prints U+2212; copy a real minus
     if (!r) return null
     if (/^(error|warning)\b/i.test(r)) return null
     if (r.replace(/\s/g, "") === (input || "").replace(/\s/g, "")) return null
