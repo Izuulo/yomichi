@@ -102,6 +102,7 @@ FocusScope {
         anchors.fill: parent
         spacing: 6
         clip: true
+        boundsBehavior: Flickable.StopAtBounds   // stop dead at the ends, no overscroll bounce
         model: tab.list.length + 1
         currentIndex: tab.current
         highlightMoveDuration: 0
