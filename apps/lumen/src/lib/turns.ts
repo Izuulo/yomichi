@@ -29,8 +29,9 @@ export function history(turns: Turn[]) {
     .map((t) => ({ question: t.question, answer: t.text, sources: t.sources }));
 }
 
-export const ask = (turnId: number, question: string, past: Turn[]) =>
-  invoke<void>('ask', { turnId, question, history: history(past) });
+/** Asks in `conversationId`; the turn is saved right after `past`, replacing anything from there on. */
+export const ask = (turnId: number, conversationId: number, question: string, past: Turn[]) =>
+  invoke<void>('ask', { turnId, conversationId, position: past.length, question, history: history(past) });
 
 export const cancel = (turnId: number) => invoke<void>('cancel', { turnId });
 

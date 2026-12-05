@@ -75,7 +75,7 @@ struct Turns {
     running: Mutex<HashMap<u64, AbortHandle>>,
 }
 
-/// The usage database, if it could be opened.
+/// The usage and history database, if it could be opened.
 struct Db(Mutex<Option<rusqlite::Connection>>);
 
 /// Orchestrator prices, fetched once per run for working out turn costs.
@@ -102,18 +102,65 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-/// Runs one turn with the providers chosen in settings, emitting `turn` events,
-/// then logs what it used, whether it finished, failed or was stopped.
+/// Runs `f` on the database, if it's open, logging failures as `what`.
+fn with_db<T>(
+    app: &AppHandle,
+    what: &str,
+    f: impl FnOnce(&mut rusqlite::Connection) -> rusqlite::Result<T>,
+) -> Option<T> {
+    let state = app.state::<Db>();
+    let mut conn = state.0.lock().unwrap();
+    match f(conn.as_mut()?) {
+        Ok(v) => Some(v),
+        Err(err) => {
+            eprintln!("lumen: couldn't {what}: {err}");
+            None
+        }
+    }
+}
+
+/// Runs one turn of a conversation, emitting `turn` events, and saves it to
+/// history: as `streaming` when it starts, then however it ended.
 async fn run_turn(
     app: AppHandle,
     turn_id: u64,
+    chat: ChatPlace,
     question: String,
     history: Vec<pipeline::PastTurn>,
     stop: AbortRegistration,
 ) {
+    let row = with_db(&app, "save the turn", |c| {
+        store::begin_turn(c, chat.conversation_id, chat.position, &question, now())
+    });
+    let mut transcript = pipeline::Transcript::default();
     let mut emit = |event: pipeline::TurnEvent| {
+        transcript.observe(&event);
         let _ = app.emit("turn", TurnMessage { turn_id, event });
     };
+    answer_turn(&app, &question, &history, stop, &mut emit).await;
+    let Some(row) = row else { return };
+    let (error_kind, error_message) = transcript.error.clone().unzip();
+    let end = store::TurnEnd {
+        answer: transcript.text.clone(),
+        sources_json: serde_json::to_string(&transcript.sources).unwrap_or_else(|_| "[]".into()),
+        status: transcript.status(),
+        error_kind,
+        error_message,
+    };
+    with_db(&app, "save the answer", |c| {
+        store::finish_turn(c, row, &end)
+    });
+}
+
+/// Answers with the providers chosen in settings, then logs what it used,
+/// whether it finished, failed or was stopped.
+async fn answer_turn(
+    app: &AppHandle,
+    question: &str,
+    history: &[pipeline::PastTurn],
+    stop: AbortRegistration,
+    emit: &mut (dyn FnMut(pipeline::TurnEvent) + Send),
+) {
     let s = settings::load(&settings::path());
     let unbuilt = |what: &str| pipeline::TurnEvent::Error {
         kind: "not_built".into(),
@@ -147,10 +194,10 @@ async fn run_turn(
         &search,
         &answer,
         &config,
-        &history,
-        &question,
+        history,
+        question,
         &mut record,
-        &mut emit,
+        emit,
     );
     let _ = Abortable::new(turn, stop).await;
 
@@ -160,7 +207,7 @@ async fn run_turn(
     let usage = record.usage_or_estimate();
     let answer_cost = match &usage {
         None => Some(0.0),
-        Some((u, _)) => price_of(&app, &answer, &s.perplexity_model)
+        Some((u, _)) => price_of(app, &answer, &s.perplexity_model)
             .await
             .and_then(|m| answer::orchestrator::cost(u, &m)),
     };
@@ -179,11 +226,7 @@ async fn run_turn(
         estimated,
         cost_usd: record.search_cost.zip(answer_cost).map(|(a, b)| a + b),
     };
-    if let Some(conn) = app.state::<Db>().0.lock().unwrap().as_ref() {
-        if let Err(err) = store::record(conn, &row) {
-            eprintln!("lumen: couldn't log usage: {err}");
-        }
-    }
+    with_db(app, "log usage", |c| store::record(c, &row));
 }
 
 /// The model's prices, fetching the catalogue once if it isn't cached yet.
@@ -203,19 +246,33 @@ async fn price_of(
     found
 }
 
+/// Where a turn goes in history: its conversation (chosen by the window,
+/// created on its first turn) and its index there.
+struct ChatPlace {
+    conversation_id: i64,
+    position: u32,
+}
+
 /// Starts a turn under the window-chosen `turn_id`; progress arrives as `turn` events.
+/// The turn is saved at `position` in `conversation_id`, replacing any turns from there on.
 #[tauri::command]
 fn ask(
     app: AppHandle,
     turns: tauri::State<'_, Turns>,
     turn_id: u64,
+    conversation_id: i64,
+    position: u32,
     question: String,
     history: Vec<pipeline::PastTurn>,
 ) {
     let (handle, stop) = AbortHandle::new_pair();
     turns.running.lock().unwrap().insert(turn_id, handle);
+    let chat = ChatPlace {
+        conversation_id,
+        position,
+    };
     tauri::async_runtime::spawn(async move {
-        run_turn(app.clone(), turn_id, question, history, stop).await;
+        run_turn(app.clone(), turn_id, chat, question, history, stop).await;
         app.state::<Turns>()
             .running
             .lock()
@@ -232,13 +289,46 @@ fn cancel(turns: tauri::State<'_, Turns>, turn_id: u64) {
     }
 }
 
+/// Runs `f` on the database for a command, turning failures into a message for the window.
+fn db_call<T>(
+    db: &tauri::State<'_, Db>,
+    what: &str,
+    f: impl FnOnce(&rusqlite::Connection) -> rusqlite::Result<T>,
+) -> Result<T, String> {
+    let conn = db.0.lock().unwrap();
+    let conn = conn.as_ref().ok_or("The database couldn't be opened")?;
+    f(conn).map_err(|e| format!("Couldn't {what}: {e}"))
+}
+
 #[tauri::command]
 fn get_stats(db: tauri::State<'_, Db>) -> Result<store::Stats, String> {
-    let conn = db.0.lock().unwrap();
-    let conn = conn
-        .as_ref()
-        .ok_or("The usage database couldn't be opened")?;
-    store::stats(conn, now()).map_err(|e| format!("Couldn't read usage: {e}"))
+    db_call(&db, "read usage", |c| store::stats(c, now()))
+}
+
+/// Saved conversations, most recently active first.
+#[tauri::command]
+fn list_conversations(db: tauri::State<'_, Db>) -> Result<Vec<store::Conversation>, String> {
+    db_call(&db, "read history", store::list_conversations)
+}
+
+#[tauri::command]
+fn load_conversation(db: tauri::State<'_, Db>, id: i64) -> Result<Vec<store::SavedTurn>, String> {
+    db_call(&db, "open the chat", |c| store::load_conversation(c, id))
+}
+
+/// Deletes a conversation. Its usage stays in stats.
+#[tauri::command]
+fn delete_conversation(db: tauri::State<'_, Db>, id: i64) -> Result<(), String> {
+    db_call(&db, "delete the chat", |c| {
+        store::delete_conversation(c, id)
+    })
+}
+
+#[tauri::command]
+fn rename_conversation(db: tauri::State<'_, Db>, id: i64, title: String) -> Result<(), String> {
+    db_call(&db, "rename the chat", |c| {
+        store::rename_conversation(c, id, &title)
+    })
 }
 
 pub fn run() {
@@ -253,7 +343,11 @@ pub fn run() {
             list_models,
             ask,
             cancel,
-            get_stats
+            get_stats,
+            list_conversations,
+            load_conversation,
+            delete_conversation,
+            rename_conversation
         ])
         .plugin(tauri_plugin_opener::init())
         .manage(Turns::default())
@@ -261,7 +355,7 @@ pub fn run() {
         .manage(Db(Mutex::new(match store::open(&store::path()) {
             Ok(conn) => Some(conn),
             Err(err) => {
-                eprintln!("lumen: no usage stats, couldn't open the database: {err}");
+                eprintln!("lumen: no history or usage stats, couldn't open the database: {err}");
                 None
             }
         })))

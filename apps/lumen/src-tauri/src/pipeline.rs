@@ -166,6 +166,45 @@ impl TurnRecord {
     }
 }
 
+/// What a turn showed the window, collected from its events so it can be saved
+/// to history however the turn ends.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Transcript {
+    pub sources: Vec<Source>,
+    pub text: String,
+    pub done: bool,
+    /// Kind and message of the error line, if the turn failed.
+    pub error: Option<(String, String)>,
+}
+
+impl Transcript {
+    pub fn observe(&mut self, event: &TurnEvent) {
+        match event {
+            TurnEvent::Searching => {}
+            TurnEvent::Sources { sources } => self.sources = sources.clone(),
+            TurnEvent::Chunk { text } => self.text.push_str(text),
+            TurnEvent::Done { answer, .. } => {
+                self.text = answer.clone();
+                self.done = true;
+            }
+            TurnEvent::Error { kind, message, .. } => {
+                self.error = Some((kind.clone(), message.clone()))
+            }
+        }
+    }
+
+    /// `done`, `error`, or `stopped` when it ended without either.
+    pub fn status(&self) -> &'static str {
+        if self.error.is_some() {
+            "error"
+        } else if self.done {
+            "done"
+        } else {
+            "stopped"
+        }
+    }
+}
+
 /// Runs one turn, reporting progress through `emit` and spend into `record`.
 /// Dropping the future stops it; `record` keeps whatever happened so far.
 pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
@@ -527,6 +566,38 @@ mod tests {
         .await;
         let query = search.1.lock().unwrap().clone();
         ((events, query), record)
+    }
+
+    #[tokio::test]
+    async fn transcript_follows_events() {
+        let ((events, _), _) = run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            FakeAnswer(vec!["Hot ", "[1][9]."], Ok(())),
+            &[],
+        )
+        .await;
+        let mut t = Transcript::default();
+        events.iter().for_each(|e| t.observe(e));
+        assert_eq!((t.status(), t.text.as_str()), ("done", "Hot [1]."));
+        assert_eq!(t.sources.len(), 1);
+
+        let mut stopped = Transcript::default();
+        events[..3].iter().for_each(|e| stopped.observe(e));
+        assert_eq!(
+            (stopped.status(), stopped.text.as_str()),
+            ("stopped", "Hot ")
+        );
+
+        let ((events, _), _) = run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            FakeAnswer(vec!["Hot"], Err(ProviderError::CutOff)),
+            &[],
+        )
+        .await;
+        let mut failed = Transcript::default();
+        events.iter().for_each(|e| failed.observe(e));
+        assert_eq!((failed.status(), failed.text.as_str()), ("error", "Hot"));
+        assert_eq!(failed.error.unwrap().0, "cut_off");
     }
 
     #[tokio::test]

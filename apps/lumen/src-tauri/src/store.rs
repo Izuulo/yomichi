@@ -1,5 +1,6 @@
 //! Local SQLite database at `~/.local/share/lumen/lumen.db`.
-//! For now it holds the usage log; history tables join it later.
+//! Holds the usage log and the chat history. The two aren't linked,
+//! so deleting history never loses stats.
 
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -59,7 +60,13 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
         let _ = std::fs::create_dir_all(dir);
     }
     let conn = Connection::open(path)?;
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     migrate(&conn)?;
+    // A turn still `streaming` at startup was cut short by a crash or quit.
+    conn.execute(
+        "UPDATE turns SET status = 'stopped' WHERE status = 'streaming'",
+        [],
+    )?;
     Ok(conn)
 }
 
@@ -86,6 +93,189 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
              CREATE INDEX usage_at ON usage(at);
              PRAGMA user_version = 1;
              COMMIT;",
+        )?;
+    }
+    if version < 2 {
+        conn.execute_batch(
+            "BEGIN;
+             CREATE TABLE conversations (
+               id INTEGER PRIMARY KEY,
+               title TEXT NOT NULL,
+               created_at INTEGER NOT NULL,
+               updated_at INTEGER NOT NULL
+             );
+             CREATE INDEX conversations_updated ON conversations(updated_at);
+             CREATE TABLE turns (
+               id INTEGER PRIMARY KEY,
+               conversation_id INTEGER NOT NULL
+                 REFERENCES conversations(id) ON DELETE CASCADE,
+               position INTEGER NOT NULL,
+               question TEXT NOT NULL,
+               answer TEXT NOT NULL DEFAULT '',
+               sources TEXT NOT NULL DEFAULT '[]',
+               status TEXT NOT NULL,
+               error_kind TEXT,
+               error_message TEXT,
+               created_at INTEGER NOT NULL
+             );
+             CREATE INDEX turns_conversation ON turns(conversation_id, position);
+             PRAGMA user_version = 2;
+             COMMIT;",
+        )?;
+    }
+    Ok(())
+}
+
+/// Longest conversation title, in characters, taken from the first question.
+const TITLE_CHARS: usize = 80;
+
+fn title_from(question: &str) -> String {
+    let flat = question.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() <= TITLE_CHARS {
+        return flat;
+    }
+    let cut: String = flat.chars().take(TITLE_CHARS - 1).collect();
+    format!("{}…", cut.trim_end())
+}
+
+/// One row in the history list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Conversation {
+    pub id: i64,
+    pub title: String,
+    /// Unix seconds.
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub turns: u32,
+}
+
+/// A saved turn as the window gets it back.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SavedTurn {
+    pub position: u32,
+    pub question: String,
+    pub answer: String,
+    /// The numbered sources as JSON, `sources[0]` is [1].
+    pub sources: serde_json::Value,
+    /// `streaming`, `done`, `stopped` or `error`.
+    pub status: String,
+    pub error_kind: Option<String>,
+    pub error_message: Option<String>,
+    pub created_at: i64,
+}
+
+/// How a turn ended, to save over its `streaming` row.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TurnEnd {
+    pub answer: String,
+    pub sources_json: String,
+    /// `done`, `stopped` or `error`.
+    pub status: &'static str,
+    pub error_kind: Option<String>,
+    pub error_message: Option<String>,
+}
+
+/// Saves a new turn as `streaming` at `position` and returns its row id.
+/// Creates the conversation, titled from the question, if this is its first turn.
+/// Turns already at or after `position` are replaced (a retry asks again in place).
+pub fn begin_turn(
+    conn: &mut Connection,
+    conversation_id: i64,
+    position: u32,
+    question: &str,
+    at: i64,
+) -> rusqlite::Result<i64> {
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)
+         ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at",
+        params![conversation_id, title_from(question), at],
+    )?;
+    tx.execute(
+        "DELETE FROM turns WHERE conversation_id = ?1 AND position >= ?2",
+        params![conversation_id, position],
+    )?;
+    tx.execute(
+        "INSERT INTO turns (conversation_id, position, question, status, created_at)
+         VALUES (?1, ?2, ?3, 'streaming', ?4)",
+        params![conversation_id, position, question, at],
+    )?;
+    let id = tx.last_insert_rowid();
+    tx.commit()?;
+    Ok(id)
+}
+
+/// Saves how a turn ended. Does nothing if its conversation was deleted meanwhile.
+pub fn finish_turn(conn: &Connection, turn: i64, end: &TurnEnd) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE turns SET answer = ?2, sources = ?3, status = ?4, error_kind = ?5, error_message = ?6
+         WHERE id = ?1",
+        params![
+            turn,
+            end.answer,
+            end.sources_json,
+            end.status,
+            end.error_kind,
+            end.error_message
+        ],
+    )?;
+    Ok(())
+}
+
+/// Every conversation, most recently active first.
+pub fn list_conversations(conn: &Connection) -> rusqlite::Result<Vec<Conversation>> {
+    let mut q = conn.prepare(
+        "SELECT c.id, c.title, c.created_at, c.updated_at,
+                (SELECT COUNT(*) FROM turns t WHERE t.conversation_id = c.id)
+         FROM conversations c ORDER BY c.updated_at DESC, c.id DESC",
+    )?;
+    let rows = q.query_map([], |r| {
+        Ok(Conversation {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            created_at: r.get(2)?,
+            updated_at: r.get(3)?,
+            turns: r.get(4)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// A conversation's turns in order; empty if it doesn't exist.
+pub fn load_conversation(conn: &Connection, id: i64) -> rusqlite::Result<Vec<SavedTurn>> {
+    let mut q = conn.prepare(
+        "SELECT position, question, answer, sources, status, error_kind, error_message, created_at
+         FROM turns WHERE conversation_id = ?1 ORDER BY position",
+    )?;
+    let rows = q.query_map(params![id], |r| {
+        let sources: String = r.get(3)?;
+        Ok(SavedTurn {
+            position: r.get(0)?,
+            question: r.get(1)?,
+            answer: r.get(2)?,
+            sources: serde_json::from_str(&sources).unwrap_or(serde_json::Value::Array(vec![])),
+            status: r.get(4)?,
+            error_kind: r.get(5)?,
+            error_message: r.get(6)?,
+            created_at: r.get(7)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Deletes a conversation and its turns. Usage rows stay.
+pub fn delete_conversation(conn: &Connection, id: i64) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM conversations WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+/// Renames a conversation. A blank title is ignored.
+pub fn rename_conversation(conn: &Connection, id: i64, title: &str) -> rusqlite::Result<()> {
+    let title = title_from(title);
+    if !title.is_empty() {
+        conn.execute(
+            "UPDATE conversations SET title = ?2 WHERE id = ?1",
+            params![id, title],
         )?;
     }
     Ok(())
@@ -255,5 +445,156 @@ mod tests {
             s.by_provider,
             vec![("perplexity".into(), 3), ("exa".into(), 1)]
         );
+    }
+
+    fn done(answer: &str) -> TurnEnd {
+        TurnEnd {
+            answer: answer.into(),
+            sources_json: r#"[{"url":"https://a.example","title":"A","excerpt":"","date":null}]"#
+                .into(),
+            status: "done",
+            ..TurnEnd::default()
+        }
+    }
+
+    #[test]
+    fn upgrades_a_version_1_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("lumen.db");
+        {
+            let conn = Connection::open(&p).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE usage (id INTEGER PRIMARY KEY, at INTEGER NOT NULL,
+                   is_follow_up INTEGER NOT NULL, search_provider TEXT NOT NULL,
+                   answer_provider TEXT NOT NULL, model TEXT NOT NULL, searches INTEGER NOT NULL,
+                   pages INTEGER NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL,
+                   cached_tokens INTEGER NOT NULL, estimated INTEGER NOT NULL, cost_usd REAL);
+                 PRAGMA user_version = 1;",
+            )
+            .unwrap();
+            record(&conn, &row(5, Some(0.001))).unwrap();
+        }
+        let mut conn = open(&p).unwrap();
+        let v: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 2);
+        assert_eq!(stats(&conn, 5).unwrap().all_time.searches, 1);
+        begin_turn(&mut conn, 1, 0, "q", 5).unwrap();
+        assert_eq!(list_conversations(&conn).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn saves_and_loads_a_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        let t1 = begin_turn(&mut conn, 7, 0, "  How tall is\n Everest? ", 100).unwrap();
+        finish_turn(&conn, t1, &done("8849 m [1]")).unwrap();
+        let t2 = begin_turn(&mut conn, 7, 1, "and K2?", 200).unwrap();
+        finish_turn(
+            &conn,
+            t2,
+            &TurnEnd {
+                answer: "K2 is".into(),
+                sources_json: "[]".into(),
+                status: "error",
+                error_kind: Some("cut_off".into()),
+                error_message: Some("Answer cut off".into()),
+            },
+        )
+        .unwrap();
+
+        let list = list_conversations(&conn).unwrap();
+        assert_eq!(
+            list,
+            vec![Conversation {
+                id: 7,
+                title: "How tall is Everest?".into(),
+                created_at: 100,
+                updated_at: 200,
+                turns: 2
+            }]
+        );
+        let turns = load_conversation(&conn, 7).unwrap();
+        assert_eq!(turns.len(), 2);
+        assert_eq!(turns[0].question, "  How tall is\n Everest? ");
+        assert_eq!(turns[0].answer, "8849 m [1]");
+        assert_eq!(turns[0].status, "done");
+        assert_eq!(turns[0].sources[0]["url"], "https://a.example");
+        assert_eq!(turns[1].status, "error");
+        assert_eq!(turns[1].error_kind.as_deref(), Some("cut_off"));
+        assert!(load_conversation(&conn, 99).unwrap().is_empty());
+    }
+
+    #[test]
+    fn lists_newest_activity_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        begin_turn(&mut conn, 1, 0, "old", 10).unwrap();
+        begin_turn(&mut conn, 2, 0, "new", 20).unwrap();
+        begin_turn(&mut conn, 1, 1, "old follow-up", 30).unwrap();
+        let ids: Vec<i64> = list_conversations(&conn)
+            .unwrap()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(ids, vec![1, 2]);
+        assert_eq!(list_conversations(&conn).unwrap()[0].title, "old");
+    }
+
+    #[test]
+    fn retry_replaces_the_turn_and_everything_after() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        for (i, q) in ["a", "b", "c"].iter().enumerate() {
+            let t = begin_turn(&mut conn, 1, i as u32, q, 10).unwrap();
+            finish_turn(&conn, t, &done(q)).unwrap();
+        }
+        begin_turn(&mut conn, 1, 1, "b again", 20).unwrap();
+        let qs: Vec<String> = load_conversation(&conn, 1)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.question)
+            .collect();
+        assert_eq!(qs, vec!["a", "b again"]);
+    }
+
+    #[test]
+    fn delete_removes_turns_but_keeps_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        let t = begin_turn(&mut conn, 1, 0, "q", 10).unwrap();
+        record(&conn, &row(10, Some(0.002))).unwrap();
+        delete_conversation(&conn, 1).unwrap();
+        // Finishing a turn whose chat was deleted mid-answer is harmless.
+        finish_turn(&conn, t, &done("late")).unwrap();
+        assert!(list_conversations(&conn).unwrap().is_empty());
+        let orphans: i64 = conn
+            .query_row("SELECT COUNT(*) FROM turns", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(orphans, 0);
+        assert_eq!(stats(&conn, 10).unwrap().all_time.searches, 1);
+    }
+
+    #[test]
+    fn startup_marks_streaming_turns_stopped() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("db");
+        begin_turn(&mut open(&p).unwrap(), 1, 0, "q", 10).unwrap();
+        let conn = open(&p).unwrap();
+        assert_eq!(load_conversation(&conn, 1).unwrap()[0].status, "stopped");
+    }
+
+    #[test]
+    fn renames_and_shortens_titles() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        begin_turn(&mut conn, 1, 0, &"word ".repeat(40), 10).unwrap();
+        let title = &list_conversations(&conn).unwrap()[0].title;
+        assert_eq!(title.chars().count(), TITLE_CHARS);
+        assert!(title.ends_with('…'));
+        rename_conversation(&conn, 1, "  Mountains ").unwrap();
+        rename_conversation(&conn, 1, "   ").unwrap();
+        assert_eq!(list_conversations(&conn).unwrap()[0].title, "Mountains");
     }
 }

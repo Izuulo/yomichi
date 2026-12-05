@@ -27,7 +27,8 @@ html, body { margin: 0; height: 100%; background: transparent; }
   padding: 10px;
   background: var(--bg);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  gap: 10px;
 }
 button {
   font: inherit;
