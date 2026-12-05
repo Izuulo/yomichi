@@ -34,4 +34,25 @@ PanelWindow {
         scale: 0.96 + 0.04 * win.p
         transformOrigin: Item.Top
     }
+
+    // While Spotlight opens, a parked pointer is hidden and ignored: Qt sends hover events when results slide under
+    // a cursor that hasn't moved, which would select the row under it (so typing "gh" + Enter opened that row).
+    // This layer sits over everything, takes hover and clicks, and gets out of the way once the pointer really
+    // moves (a few px from where it was) or the wheel turns. A click before then only wakes the pointer.
+    property bool pointerLive: false
+    property point pointerFrom: Qt.point(-1, -1)
+    onShownChanged: if (shown) { pointerLive = false; pointerFrom = Qt.point(-1, -1) }
+    MouseArea {
+        anchors.fill: parent
+        visible: win.shown && !win.pointerLive
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        cursorShape: Qt.BlankCursor
+        onPositionChanged: m => {
+            if (win.pointerFrom.x < 0) { win.pointerFrom = Qt.point(m.x, m.y); return }
+            if (Math.abs(m.x - win.pointerFrom.x) + Math.abs(m.y - win.pointerFrom.y) > 4) win.pointerLive = true
+        }
+        onPressed: win.pointerLive = true
+        onWheel: w => { win.pointerLive = true; w.accepted = false }
+    }
 }
