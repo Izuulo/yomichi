@@ -10,7 +10,6 @@
     onsettings,
     onopen,
     ondelete,
-    ontoggle,
     onpointerenter,
     onpointerleave,
   }: {
@@ -22,7 +21,6 @@
     onsettings: () => void;
     onopen: (id: number) => void;
     ondelete: (id: number) => void;
-    ontoggle: () => void;
     onpointerenter: () => void;
     onpointerleave: () => void;
   } = $props();
@@ -42,13 +40,8 @@
 
 <aside class="sidebar {mode}" aria-label="Chats" inert={mode === 'hidden'}
   {onpointerenter} {onpointerleave}>
-  <div class="head" data-tauri-drag-region>
-    <button class="icon" aria-label={mode === 'open' ? 'Hide sidebar' : 'Keep sidebar open'}
-      title={mode === 'open' ? 'Hide sidebar (Ctrl+B)' : 'Keep open (Ctrl+B)'}
-      aria-pressed={mode === 'open'} onclick={ontoggle}>
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-    </button>
-  </div>
+  <!-- Room for the window's sidebar toggle, which stays put above this. -->
+  <div class="head" data-tauri-drag-region></div>
 
   <div class="actions">
     <button class="action" onclick={onnew}>
@@ -103,25 +96,18 @@
     display: flex; flex-direction: column; gap: 6px;
     padding: 6px 8px 8px 6px;
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.025);
-    transition: transform 280ms var(--ease), opacity 220ms var(--ease),
-      background 220ms var(--ease), box-shadow 220ms var(--ease);
+    will-change: transform;
+    transition: transform var(--slide), background 200ms var(--ease), box-shadow 200ms var(--ease);
   }
-  /* Over the chat while peeking, so it needs its own frosted backing. */
-  .sidebar.peek {
+  /* Over the chat while peeking or sliding away, so it needs its own frosted backing. */
+  .sidebar.peek, .sidebar.hidden {
     background: var(--surface);
     -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
   }
-  .sidebar.hidden { transform: translateX(calc(-100% - 16px)); opacity: 0; }
+  .sidebar.hidden { transform: translateX(calc(-100% - 24px)); }
   @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
-  .head { display: flex; padding: 0 0 2px; }
-  .icon {
-    width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
-    display: flex; align-items: center; justify-content: center;
-    background: transparent; color: var(--muted); cursor: pointer;
-  }
-  .icon:hover { background: var(--hover); color: var(--fg); }
+  .head { height: 40px; flex: none; }
   .actions { display: flex; flex-direction: column; gap: 2px; }
   .action {
     display: flex; align-items: center; gap: 10px; width: 100%;

@@ -140,6 +140,8 @@
 <svelte:window {onkeydown} />
 
 <div class="window">
+  <!-- The chat side's extra tint; the sidebar strip shows only the thinner window tint. -->
+  <div class="backdrop" class:docked={sidebarOpen} aria-hidden="true"></div>
   {#if !sidebarOpen}
     <!-- Resting the pointer on the left edge slides the hidden sidebar in. -->
     <div class="edge" aria-hidden="true" onpointerenter={() => peekFor(true)}
@@ -147,17 +149,19 @@
   {/if}
   <Sidebar mode={sidebarOpen ? 'open' : peeking ? 'peek' : 'hidden'}
     current={conversationId} {settingsOpen} onnew={fresh} onopen={open} ondelete={remove}
-    onsettings={() => (settingsOpen = !settingsOpen)} ontoggle={toggleSidebar}
+    onsettings={() => (settingsOpen = !settingsOpen)}
     onpointerenter={() => peekFor(true)} onpointerleave={() => peekFor(false)} />
+  <!-- Outside the sidebar so it never moves; hovering it peeks, clicking it pins. -->
+  <button class="toggle" aria-pressed={sidebarOpen}
+    aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+    title={sidebarOpen ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'}
+    onclick={toggleSidebar}
+    onpointerenter={() => { if (!sidebarOpen) peekFor(true); }}
+    onpointerleave={() => { if (!sidebarOpen) peekFor(false); }}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+  </button>
   <div class="pane" class:docked={sidebarOpen}>
-  <header class="topbar" data-tauri-drag-region>
-    {#if !sidebarOpen}
-      <!-- Sits where the sidebar's own toggle is, so the button stays put when it slides in. -->
-      <button class="show" aria-label="Show sidebar" title="Show sidebar (Ctrl+B)" onclick={toggleSidebar}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-      </button>
-    {/if}
-  </header>
+  <header class="topbar" data-tauri-drag-region></header>
   <main class="chat" bind:this={chat} {onscroll}>
     <div class="column">
       {#each turns as turn (turn.id)}
@@ -181,21 +185,29 @@
 
 <style>
   .pane {
-    flex: 1; min-width: 0; display: flex; flex-direction: column;
-    transition: margin-left 280ms var(--ease);
+    position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+    transition: margin-left var(--slide);
   }
   /* Room for the docked sidebar (248px wide) plus a 10px gap. */
   .pane.docked { margin-left: 258px; }
+  .backdrop {
+    position: absolute; inset: 0; left: 0; pointer-events: none;
+    background: var(--bg-main);
+    transition: left var(--slide), box-shadow var(--slide);
+  }
+  .backdrop.docked { left: 268px; box-shadow: inset 1px 0 0 var(--rule); }
   .edge { position: absolute; z-index: 7; left: 0; top: 0; bottom: 0; width: 14px; }
-  .topbar { min-height: 46px; display: flex; align-items: flex-start; padding: 6px 0 0 6px; box-sizing: border-box; }
-  .show {
+  .topbar { min-height: 46px; }
+  /* Same spot as the old in-sidebar toggle: sidebar inset 10px plus its 6px padding. */
+  .toggle {
+    position: absolute; z-index: 8; top: 16px; left: 16px;
     width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
     display: flex; align-items: center; justify-content: center;
     background: transparent; color: var(--muted); cursor: pointer;
   }
-  .show:hover { background: var(--hover); color: var(--fg); }
-  .show:focus-visible { outline: 1px solid var(--link); outline-offset: -1px; }
-  @media (prefers-reduced-motion: reduce) { .pane { transition: none; } }
+  .toggle:hover { background: var(--hover); color: var(--fg); }
+  .toggle:focus-visible { outline: 1px solid var(--link); outline-offset: -1px; }
+  @media (prefers-reduced-motion: reduce) { .pane, .backdrop { transition: none; } }
   .chat { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }
   .column {
     width: min(720px, 100% - 48px); margin: 0 auto; padding: 4px 0 24px;

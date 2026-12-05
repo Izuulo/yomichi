@@ -105,14 +105,14 @@
 
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /** Drops in from the gear: a little scale and lift, plus fade and un-blur. */
+  /** Rises from the sidebar's Settings button: a little scale and lift, plus fade and un-blur. */
   function appear(_node: Element, { out = false } = {}) {
     return {
       duration: still ? 0 : out ? 140 : 220,
       easing: cubicOut,
       css: (t: number) => `
         opacity: ${t};
-        transform: translateY(${(1 - t) * -8}px) scale(${0.96 + t * 0.04});
+        transform: translateY(${(1 - t) * 8}px) scale(${0.96 + t * 0.04});
         filter: blur(${(1 - t) * 6}px);`,
     };
   }
@@ -223,9 +223,10 @@
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   }
   .sheet {
-    transform-origin: top right;
-    position: absolute; top: 62px; right: 18px; width: 440px; box-sizing: border-box;
-    max-height: calc(100% - 80px); overflow-y: auto;
+    /* Just above the Settings button at the foot of the sidebar. */
+    transform-origin: bottom left;
+    position: absolute; bottom: 62px; left: 16px; width: 440px; box-sizing: border-box;
+    max-width: calc(100% - 32px); max-height: calc(100% - 80px); overflow-y: auto;
     background: var(--surface);
     -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
     border-radius: 14px; padding: 20px 22px 22px;
