@@ -174,6 +174,7 @@ networkmanager
 networkmanager-openvpn
 nfs-utils
 nilfs-utils
+nlohmann-json
 nodejs
 noto-fonts
 noto-fonts-cjk
@@ -253,6 +254,7 @@ sof-firmware
 spectacle
 spotify-launcher
 starship
+stb
 steam
 sudo
 swayidle

@@ -150,6 +150,6 @@
     },
     "previewOnSelect": false,
     "hideWindows": true,
-    "view": "hex"
+    "view": "coverflow"
   }
 }
