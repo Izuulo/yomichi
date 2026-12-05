@@ -7,7 +7,7 @@
 # same accent rule for its icons (plugins/colorscheme.lua).
 art=~/.config/fastfetch/art
 # INVERT=1 swaps lit and unlit dots (art made for a light background reads better that way on a dark terminal)
-INVERT=1
+INVERT=0
 cfg=~/.config/fastfetch/config.jsonc
 hex=$(grep -oE '"keys": "#[0-9a-fA-F]{6}"' "$cfg" | grep -oE '#[0-9a-fA-F]{6}')
 mode=$(cat ~/.cache/hypr-theme-mode 2>/dev/null)
