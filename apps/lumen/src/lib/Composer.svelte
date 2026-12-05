@@ -1,15 +1,27 @@
 <script lang="ts">
   import ModePicker from './ModePicker.svelte';
+  import SlashMenu, { type Row } from './SlashMenu.svelte';
+  import {
+    blocked, matchModels, menuFor, parse, type Availability, type CommandName,
+  } from './commands';
+  import { priceLabel, split } from './models';
+  import { prefs } from './prefs.svelte';
   import {
     ACCEPT, MAX_FILES, MAX_TOTAL_CHARS, readAttachment, sizeLabel, totalChars, type Attachment,
   } from './attachments';
 
-  let { onsend, onstop, onsettings, busy = false, followup = false }: {
+  let {
+    onsend, oncommand, onstop, onsettings, busy = false, followup = false,
+    availability = { hasQuestion: false, hasAnswer: false, busy: false },
+  }: {
     onsend: (question: string, files: Attachment[]) => void;
+    /** A slash command; `files` are the attached ones when it asks a question, else empty. */
+    oncommand: (name: CommandName, arg: string, files: Attachment[]) => void;
     onstop: () => void;
     onsettings: () => void;
     busy?: boolean;
     followup?: boolean;
+    availability?: Availability;
   } = $props();
   type Chip = { id: number; name: string } & (
     | { state: 'reading' }
@@ -28,9 +40,87 @@
   /** More than one line shows: the box squares off a little so the text fits. */
   let tall = $state(false);
 
+  /** Esc hides the slash menu until the text changes again. */
+  let dismissed = $state(false);
+  let active = $state(0);
+  const menu = $derived(dismissed ? null : menuFor(value));
+  const models = $derived(menu?.kind === 'models' ? matchModels(menu.query, prefs.models) : []);
+  const rows = $derived.by((): Row[] => {
+    if (menu?.kind === 'commands') {
+      return menu.items.map((c) => ({
+        key: c.name, label: `/${c.name}`, hint: c.hint, blocked: blocked(c.name, '', availability),
+      }));
+    }
+    const current = prefs.settings?.perplexity_model;
+    return models.map((m) => {
+      const { maker, name } = split(m.id);
+      return { key: m.id, label: name, hint: m.id === current ? `${maker} · current` : maker, side: priceLabel(m) };
+    });
+  });
+  const empty = $derived(menu?.kind === 'models'
+    ? prefs.modelsNote || 'No model matches'
+    : 'No command matches. Enter asks this as a question.');
+
+  $effect(() => {
+    value;
+    active = 0;
+  });
+  $effect(() => {
+    if (menu?.kind === 'models') prefs.loadModels();
+  });
+
+  /** A short line above the box for commands that change nothing on screen. */
+  let note = $state('');
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  export function showNote(text: string) {
+    note = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => (note = ''), 1600);
+  }
+
+  /** Runs a command and clears the box; files go along only when it asks a question. */
+  function run(name: CommandName, arg: string) {
+    const why = blocked(name, arg, availability);
+    if (why) return showNote(why);
+    value = '';
+    if (name === 'attach') return picker?.click();
+    const asks = (name === 'fast' || name === 'deep') && arg !== '';
+    oncommand(name, arg, asks ? ready : []);
+    if (asks) chips = [];
+  }
+
+  /** Enter or a click on a menu row. */
+  function pick(i: number) {
+    const row = rows[i];
+    if (!row) return;
+    if (row.blocked) return showNote(row.blocked);
+    if (menu?.kind === 'models') return run('model', row.key);
+    const command = menu?.kind === 'commands' ? menu.items[i] : null;
+    if (!command) return;
+    if (command.arg === 'required') {
+      value = `/${command.name} `;
+      input?.focus();
+    } else run(command.name, '');
+  }
+
+  /** A typed command sent without the menu, e.g. "/deep why is the sky blue". */
+  function command(name: CommandName, arg: string) {
+    if (name !== 'model') return run(name, arg);
+    if (!arg) {
+      value = '/model ';
+      dismissed = false;
+      return;
+    }
+    const found = matchModels(arg, prefs.models)[0];
+    if (found) run('model', found.id);
+    else showNote('No model matches');
+  }
+
   function submit(event?: SubmitEvent) {
     event?.preventDefault();
     if (busy) return onstop();
+    const typed = parse(value);
+    if (typed && !reading) return command(typed.name, typed.arg);
     if (!canSend) return;
     onsend(value.trim(), ready);
     value = '';
@@ -83,8 +173,32 @@
 
   /** Enter sends; Shift+Enter starts a new line. IME composition is left alone. */
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.isComposing) return;
+    if (menu) {
+      const n = rows.length;
+      switch (event.key) {
+        case 'ArrowDown': if (n) { event.preventDefault(); active = (active + 1) % n; } return;
+        case 'ArrowUp': if (n) { event.preventDefault(); active = (active - 1 + n) % n; } return;
+        case 'Tab': {
+          const row = rows[active];
+          if (!row || event.shiftKey) return;
+          event.preventDefault();
+          value = menu.kind === 'models' ? `/model ${row.label}` : `${row.label} `;
+          return;
+        }
+        // Esc hides the menu without also stopping an answer.
+        case 'Escape': event.preventDefault(); event.stopPropagation(); dismissed = true; return;
+        case 'Enter':
+          if (event.shiftKey || !n) break;
+          event.preventDefault();
+          return pick(active);
+      }
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
+      const typed = parse(value);
+      // Commands work while an answer is writing; plain Enter there still stops it.
+      if (typed && !reading) return command(typed.name, typed.arg);
       submit();
     }
   }
@@ -126,6 +240,12 @@
       {/each}
     </ul>
   {/if}
+  {#if menu}
+    <SlashMenu {rows} {active} {empty} label={menu.kind === 'models' ? 'Models' : 'Commands'}
+      onpick={pick} onhover={(i) => (active = i)} />
+  {:else if note}
+    <div class="note" role="status">{note}</div>
+  {/if}
   <div class="row">
   <input bind:this={picker} type="file" multiple accept={ACCEPT} class="sr-only" tabindex="-1"
     aria-hidden="true" onchange={onpicked} />
@@ -135,6 +255,9 @@
   </button>
   <label class="sr-only" for="ask">Ask Lumen</label>
   <textarea id="ask" rows="1" bind:this={input} bind:value {onkeydown} {onpaste}
+    oninput={() => (dismissed = false)} onblur={() => (dismissed = true)} onfocus={() => (dismissed = false)}
+    aria-controls={menu && rows.length ? 'slash-menu' : undefined}
+    aria-activedescendant={menu && rows.length ? `slash-${active}` : undefined}
     placeholder={followup ? 'Ask a follow-up' : 'Ask anything'}
     autocomplete="off" spellcheck="false" title="Enter sends · Shift+Enter new line"></textarea>
   <ModePicker {onsettings} />
@@ -152,12 +275,20 @@
 
 <style>
   .composer {
+    position: relative;
     width: 62%;
     box-sizing: border-box;
     padding: 7px 7px 7px 10px;
     border-radius: 999px;
     background: var(--field);
     transition: border-radius 180ms var(--ease);
+  }
+  .note {
+    position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+    background: var(--surface); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+    -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
+    font-size: 12.5px; color: var(--text-2);
   }
   .row { display: flex; align-items: center; gap: 6px; }
   /* Several lines or files: rounder than a field, but no longer a full pill. Send stays at the bottom. */

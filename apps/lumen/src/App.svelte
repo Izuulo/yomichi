@@ -9,11 +9,17 @@
   import { loadConversation, newConversationId, toTurns } from './lib/history';
   import { onLaunch, type Launch } from './lib/launch';
   import type { Attachment } from './lib/attachments';
+  import type { CommandName } from './lib/commands';
+  import { split } from './lib/models';
+  import { prefs } from './lib/prefs.svelte';
+  import { withSources } from './lib/render';
   import { apply, ask as startTurn, cancel, onTurn, type Turn } from './lib/turns';
 
   const SIDEBAR_KEY = 'lumen.sidebar';
 
   let settingsOpen = $state(false);
+  /** The page Settings opens on; /stats opens it on Usage. */
+  let settingsStart = $state<'general' | 'usage'>('general');
   let paletteOpen = $state(false);
   let sidebarOpen = $state(localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
   /** The hidden sidebar is showing for now, because the pointer is on it or the left edge. */
@@ -36,6 +42,7 @@
 
   const current = $derived(turns.at(-1));
   const busy = $derived(current?.phase === 'searching' || current?.phase === 'writing');
+  const availability = $derived({ hasQuestion: !!current, hasAnswer: !!current?.text.trim(), busy });
 
   onMount(() => {
     conversations.refresh();
@@ -63,21 +70,57 @@
     if (chat) stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
   }
 
-  async function run(question: string, earlier: Turn[], files: Attachment[] = []) {
+  async function run(question: string, earlier: Turn[], files: Attachment[] = [], depth?: 'fast' | 'deep') {
     const id = ++nextId;
     turns = [...earlier, { id, question, files, phase: 'searching', sources: [], text: '', error: null }];
     stick = true;
     follow();
     try {
-      await startTurn(id, conversationId, question, earlier, files);
+      await startTurn(id, conversationId, question, earlier, files, depth);
     } catch (e) {
       const turn = turns.find((t) => t.id === id);
       if (turn) apply(turn, { type: 'error', kind: 'internal', message: String(e), action: 'retry' });
     }
   }
 
-  function ask(question: string, files: Attachment[] = []) {
-    if (!busy) run(question, turns, files);
+  function ask(question: string, files: Attachment[] = [], depth?: 'fast' | 'deep') {
+    if (!busy) run(question, turns, files, depth);
+  }
+
+  function openSettings(start: 'general' | 'usage' = 'general') {
+    paletteOpen = false;
+    settingsStart = start;
+    settingsOpen = true;
+  }
+
+  /** A slash command from the question box. /attach stays in the box. */
+  async function command(name: CommandName, arg: string, files: Attachment[]) {
+    switch (name) {
+      case 'new': return fresh();
+      case 'retry': if (current) retry(current); return;
+      case 'copy':
+        if (!current?.text.trim()) return;
+        try {
+          await navigator.clipboard.writeText(withSources(current.text, current.sources));
+          composer?.showNote('Copied');
+        } catch (e) {
+          composer?.showNote(`Couldn't copy: ${e}`);
+        }
+        return;
+      case 'fast':
+      case 'deep':
+        if (arg) return ask(arg, files, name);
+        await prefs.update({ depth: name });
+        composer?.showNote(prefs.error || `${name === 'fast' ? 'Fast' : 'Deep'} is now the default`);
+        return;
+      case 'model':
+        await prefs.update({ perplexity_model: arg });
+        composer?.showNote(prefs.error || `Model: ${split(arg).name}`);
+        return;
+      case 'history': settingsOpen = false; paletteOpen = true; return;
+      case 'settings': return openSettings();
+      case 'stats': return openSettings('usage');
+    }
   }
 
   function retry(turn: Turn) {
@@ -156,7 +199,7 @@
       fresh();
       ask(l.question);
     } else {
-      settingsOpen = true;
+      openSettings();
     }
   }
 
@@ -180,6 +223,7 @@
     } else if (event.ctrlKey && event.key === ',') {
       event.preventDefault();
       paletteOpen = false;
+      settingsStart = 'general';
       settingsOpen = !settingsOpen;
     } else if (event.ctrlKey && event.key.toLowerCase() === 'n') {
       event.preventDefault();
@@ -211,7 +255,7 @@
   {/if}
   <Sidebar mode={sidebarOpen ? 'open' : peeking ? 'peek' : 'hidden'}
     current={conversationId} {settingsOpen} onnew={fresh} onopen={open} ondelete={remove}
-    onsettings={() => (settingsOpen = !settingsOpen)}
+    onsettings={() => { settingsStart = 'general'; settingsOpen = !settingsOpen; }}
     onpointerenter={() => peekFor(true)} onpointerleave={() => peekFor(false)} />
   <!-- Outside the sidebar so it never moves; hovering it peeks, clicking it pins. -->
   <button class="toggle" aria-pressed={sidebarOpen}
@@ -227,18 +271,18 @@
   <main class="chat" bind:this={chat} {onscroll}>
     <div class="column">
       {#each turns as turn (turn.id)}
-        <Answer {turn} onretry={() => retry(turn)} onsettings={() => (settingsOpen = true)} />
+        <Answer {turn} onretry={() => retry(turn)} onsettings={() => openSettings()} />
       {/each}
     </div>
   </main>
   <footer class="composer-row">
-    <Composer bind:this={composer} onsend={ask} onstop={stop} onsettings={() => (settingsOpen = true)}
-      {busy} followup={turns.length > 0} />
+    <Composer bind:this={composer} onsend={ask} oncommand={command} onstop={stop}
+      onsettings={() => openSettings()} {busy} {availability} followup={turns.length > 0} />
   </footer>
   </div>
   </div>
   {#if settingsOpen}
-    <Settings onclose={() => (settingsOpen = false)} />
+    <Settings start={settingsStart} onclose={() => (settingsOpen = false)} />
   {/if}
   {#if paletteOpen}
     <Palette current={conversationId} onopen={open} ondelete={remove} onclose={closePalette} />

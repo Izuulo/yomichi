@@ -209,7 +209,7 @@ pub fn ask(question: String, conversation: Option<i64>) -> i32 {
         let mut lines = Lines::new(std::io::stdout());
         let usage = {
             let mut emit = |event: TurnEvent| lines.event(&event);
-            turn::answer(&question, &history, &[], stop, &prices, &mut emit).await
+            turn::answer(&question, &history, &[], None, stop, &prices, &mut emit).await
         };
         let saved = save(
             conn.as_mut(),

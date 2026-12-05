@@ -10,9 +10,10 @@
     type KeySource, type ProviderId, type Settings,
   } from './settings';
 
-  let { onclose }: { onclose: () => void } = $props();
-
   type Section = 'general' | 'personality' | 'appearance' | 'keys' | 'usage';
+  /** `start` picks the page Settings opens on. */
+  let { onclose, start = 'general' }: { onclose: () => void; start?: Section } = $props();
+
   const SECTIONS: { id: Section; label: string }[] = [
     { id: 'general', label: 'General' },
     { id: 'personality', label: 'Personality' },
@@ -33,7 +34,9 @@
     { label: 'Thorough', text: 'Be thorough: cover the main points, trade-offs and caveats, with headings when the answer is long.' },
   ];
 
-  let section = $state<Section>('general');
+  // Settings mounts fresh each time it opens, so the starting page only matters once.
+  // svelte-ignore state_referenced_locally
+  let section = $state<Section>(start);
   let status = $state<Partial<Record<ProviderId, KeySource>>>({});
   let drafts = $state<Record<ProviderId, string>>({ perplexity: '' });
   let keyError = $state('');

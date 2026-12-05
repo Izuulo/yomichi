@@ -161,6 +161,7 @@ async fn run_turn(
     question: String,
     history: Vec<pipeline::PastTurn>,
     files: TurnFiles,
+    depth: Option<String>,
     stop: AbortRegistration,
 ) {
     let row = with_db(&app, "save the turn", |c| {
@@ -184,7 +185,16 @@ async fn run_turn(
         let _ = app.emit("turn", TurnMessage { turn_id, event });
     };
     let prices = app.state::<turn::PriceCache>();
-    let usage = turn::answer(&question, &history, &all, stop, prices.inner(), &mut emit).await;
+    let usage = turn::answer(
+        &question,
+        &history,
+        &all,
+        depth.as_deref(),
+        stop,
+        prices.inner(),
+        &mut emit,
+    )
+    .await;
     if let Some(usage) = usage {
         with_db(&app, "log usage", |c| store::record(c, &usage));
     }
@@ -228,6 +238,7 @@ fn ask(
     history: Vec<pipeline::PastTurn>,
     files: Option<Vec<pipeline::Attachment>>,
     earlier_files: Option<Vec<pipeline::Attachment>>,
+    depth: Option<String>,
 ) {
     let files = TurnFiles {
         new: files.unwrap_or_default(),
@@ -240,7 +251,17 @@ fn ask(
         position,
     };
     tauri::async_runtime::spawn(async move {
-        run_turn(app.clone(), turn_id, chat, question, history, files, stop).await;
+        run_turn(
+            app.clone(),
+            turn_id,
+            chat,
+            question,
+            history,
+            files,
+            depth,
+            stop,
+        )
+        .await;
         app.state::<Turns>()
             .running
             .lock()

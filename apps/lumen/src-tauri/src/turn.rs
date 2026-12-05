@@ -50,12 +50,25 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
+/// The search depth for a turn: a one-off `over` ("fast"/"deep") if valid, else the saved one.
+pub fn pick_depth(saved: &str, over: Option<&str>) -> search::Depth {
+    let parse = |s: &str| match s {
+        "deep" => Some(search::Depth::Deep),
+        "fast" => Some(search::Depth::Fast),
+        _ => None,
+    };
+    over.and_then(parse)
+        .or_else(|| parse(saved))
+        .unwrap_or(search::Depth::Fast)
+}
+
 /// Searches and answers with Perplexity, emitting the turn's events. Returns
 /// what it used once it has searched, whether it finished, failed or was stopped.
 pub async fn answer(
     question: &str,
     history: &[pipeline::PastTurn],
     files: &[pipeline::Attachment],
+    depth: Option<&str>,
     stop: AbortRegistration,
     prices: &PriceCache,
     emit: &mut (dyn FnMut(pipeline::TurnEvent) + Send),
@@ -74,11 +87,7 @@ pub async fn answer(
     let config = pipeline::TurnConfig {
         model: &s.perplexity_model,
         results: s.results,
-        depth: if s.depth == "deep" {
-            search::Depth::Deep
-        } else {
-            search::Depth::Fast
-        },
+        depth: pick_depth(&s.depth, depth),
         personality: &s.personality,
         files,
     };
@@ -126,6 +135,14 @@ pub async fn answer(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_override_beats_the_saved_depth() {
+        assert_eq!(pick_depth("fast", Some("deep")), search::Depth::Deep);
+        assert_eq!(pick_depth("deep", Some("fast")), search::Depth::Fast);
+        assert_eq!(pick_depth("deep", None), search::Depth::Deep);
+        assert_eq!(pick_depth("fast", Some("bogus")), search::Depth::Fast);
+    }
 
     #[tokio::test]
     async fn a_stalled_price_lookup_counts_as_failed() {

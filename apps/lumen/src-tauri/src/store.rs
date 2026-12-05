@@ -612,7 +612,10 @@ mod tests {
         assert_eq!(stats(&conn, 5).unwrap().all_time.searches, 1);
         let t = begin_turn(&mut conn, 1, 0, "q", 5).unwrap();
         assert_eq!(list_conversations(&conn).unwrap().len(), 1);
-        assert_eq!(load_conversation(&conn, 1).unwrap()[0].files, serde_json::json!([]));
+        assert_eq!(
+            load_conversation(&conn, 1).unwrap()[0].files,
+            serde_json::json!([])
+        );
         set_turn_files(&conn, t, r#"[{"name":"a.txt","text":"hi"}]"#).unwrap();
         assert_eq!(
             load_conversation(&conn, 1).unwrap()[0].files,
@@ -686,7 +689,14 @@ mod tests {
         begin_turn(&mut conn, 1, 1, "And K2?", 11).unwrap();
         begin_turn(&mut conn, 2, 0, "Rust async traits", 20).unwrap();
         begin_turn(&mut conn, 3, 0, "Best pizza in Naples", 30).unwrap();
-        begin_turn(&mut conn, 3, 1, "Is 100% hydration dough everest-level hard?", 31).unwrap();
+        begin_turn(
+            &mut conn,
+            3,
+            1,
+            "Is 100% hydration dough everest-level hard?",
+            31,
+        )
+        .unwrap();
         rename_conversation(&conn, 2, "Tokio notes").unwrap();
 
         let all = search_history(&conn, "  ").unwrap();
@@ -699,10 +709,17 @@ mod tests {
         // Case-insensitive, any question in the chat, newest chat first, first matching question shown.
         let hits = search_history(&conn, "EVEREST").unwrap();
         assert_eq!(hits.total, 3);
-        let found: Vec<(i64, &str)> = hits.rows.iter().map(|r| (r.id, r.question.as_str())).collect();
+        let found: Vec<(i64, &str)> = hits
+            .rows
+            .iter()
+            .map(|r| (r.id, r.question.as_str()))
+            .collect();
         assert_eq!(
             found,
-            vec![(3, "Is 100% hydration dough everest-level hard?"), (1, "How tall is Everest?")]
+            vec![
+                (3, "Is 100% hydration dough everest-level hard?"),
+                (1, "How tall is Everest?")
+            ]
         );
 
         // A renamed title matches too.

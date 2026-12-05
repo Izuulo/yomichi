@@ -34,11 +34,14 @@ export function history(turns: Turn[]) {
 
 /**
  * Asks in `conversationId`; the turn is saved right after `past`, replacing anything from there on.
- * Files attached earlier in the chat go along too, as far as they fit.
+ * Files attached earlier in the chat go along too, as far as they fit. `depth` overrides the saved one for this turn.
  */
-export const ask = (turnId: number, conversationId: number, question: string, past: Turn[], files: Attachment[] = []) =>
+export const ask = (
+  turnId: number, conversationId: number, question: string, past: Turn[], files: Attachment[] = [],
+  depth?: 'fast' | 'deep',
+) =>
   invoke<void>('ask', {
-    turnId, conversationId, position: past.length, question, history: history(past),
+    turnId, conversationId, position: past.length, question, history: history(past), depth: depth ?? null,
     files: files.map(({ name, text }) => ({ name, text })),
     earlierFiles: earlierFiles(past, totalChars(files)).filter((e) => !files.some((f) => f.name === e.name)),
   });
