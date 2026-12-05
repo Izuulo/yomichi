@@ -1,5 +1,5 @@
 // A labelled one-line text field for the settings forms. Up/Down/Shift+Tab -> navigate(±1), Tab -> tabbed(),
-// Enter -> submit(), Esc -> cancel(); Ctrl+anything is left to the face (Ctrl+Tab switches tabs).
+// Enter -> submit(); Esc goes up to FaceHost (back to the search); Ctrl+anything is left to the face (Ctrl+Tab switches tabs).
 import QtQuick
 
 Rectangle {
@@ -12,7 +12,6 @@ Rectangle {
     readonly property bool on: input.activeFocus
     signal navigate(int d)
     signal submit()
-    signal cancel()
     signal tabbed()
     signal focused()
     function focusIn() { input.forceActiveFocus(); input.cursorPosition = input.text.length }
@@ -61,7 +60,6 @@ Rectangle {
             else if (k === Qt.Key_Up || k === Qt.Key_Backtab) field.navigate(-1)
             else if (k === Qt.Key_Tab) field.tabbed()
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) field.submit()
-            else if (k === Qt.Key_Escape) field.cancel()
             else return
             event.accepted = true
         }

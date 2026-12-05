@@ -1,6 +1,6 @@
 // Shortcuts: the list of keywords, and the form that adds or edits one.
 // List: ↑ ↓ move, Enter edits (on "+ Add" adds), n adds, Delete asks and Delete/Enter again removes.
-// Form: ↑ ↓ / Tab between fields, ← → change the type, Enter saves, Esc goes back to the list.
+// Form: ↑ ↓ / Tab between fields, ← → change the type, Enter saves, Cancel goes back to the list; Esc goes back to the search.
 // For an App, Tab in the Target field fills in the best matching app's id.
 import QtQuick
 import Quickshell
@@ -90,7 +90,6 @@ FocusScope {
         else if (enter) { if (confirming === current) remove(current); else openEditor(current < list.length ? current : -1) }
         else if (del && current < list.length) { if (confirming === current) remove(current); else confirming = current }
         else if (k === Qt.Key_N && !event.modifiers) openEditor(-1)
-        else if (k === Qt.Key_Escape && confirming >= 0) confirming = -1
         else return
         event.accepted = true
     }
@@ -158,7 +157,6 @@ FocusScope {
             onNavigate: d => tab.focusField(tab.field + d)
             onTabbed: tab.focusField(tab.field + 1)
             onSubmit: tab.save()
-            onCancel: tab.closeEditor()
         }
         Field {
             id: nm
@@ -168,7 +166,6 @@ FocusScope {
             onNavigate: d => tab.focusField(tab.field + d)
             onTabbed: tab.focusField(tab.field + 1)
             onSubmit: tab.save()
-            onCancel: tab.closeEditor()
         }
         FocusScope {
             id: typeRow
@@ -206,7 +203,6 @@ FocusScope {
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab) tab.focusField(3)
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab) tab.focusField(1)
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) tab.save()
-                else if (k === Qt.Key_Escape) tab.closeEditor()
                 else return
                 event.accepted = true
             }
@@ -220,7 +216,6 @@ FocusScope {
             onNavigate: d => tab.focusField(tab.field + d)
             onTabbed: tab.tabFromTarget()
             onSubmit: tab.save()
-            onCancel: tab.closeEditor()
         }
         Row {
             visible: tab.appSuggest.length > 0
@@ -255,7 +250,6 @@ FocusScope {
             onNavigate: d => tab.focusField(tab.field + d)
             onTabbed: tab.focusField(tab.field + 1)
             onSubmit: tab.save()
-            onCancel: tab.closeEditor()
         }
         Text {
             width: parent.width

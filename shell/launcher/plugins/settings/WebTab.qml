@@ -95,7 +95,6 @@ FocusScope {
             onSubmit: if (tab.saveBrowser()) tab.focusRow(tab.current + 1)
             onNavigate: d => { tab.saveBrowser(); tab.focusRow(tab.current + d) }
             onTabbed: { tab.saveBrowser(); tab.focusRow(tab.current + 1) }
-            onCancel: { text = tab.web.browser; tab.browserError = ""; tab.forceActiveFocus() }
         }
         Text {
             visible: !!tab.browserError
@@ -127,7 +126,6 @@ FocusScope {
             onSubmit: if (tab.saveEngine()) tab.focusRow(tab.current + 1)
             onNavigate: d => { tab.saveEngine(); tab.focusRow(tab.current + d) }
             onTabbed: { tab.saveEngine(); tab.focusRow(tab.current + 1) }
-            onCancel: { text = tab.web.engine; tab.engineError = ""; tab.forceActiveFocus() }
         }
         Text {
             visible: !!tab.engineError
