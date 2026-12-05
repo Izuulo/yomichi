@@ -63,7 +63,8 @@ pub fn pick_depth(saved: &str, over: Option<&str>) -> search::Depth {
 }
 
 /// Searches and answers with Perplexity, emitting the turn's events. Returns
-/// what it used once it has searched, whether it finished, failed or was stopped.
+/// what it used once it has searched or asked the model (small talk skips the
+/// search), whether it finished, failed or was stopped.
 pub async fn answer(
     question: &str,
     history: &[pipeline::PastTurn],
@@ -103,9 +104,15 @@ pub async fn answer(
     );
     let stopped = Abortable::new(turn, stop).await.is_err();
 
-    if !record.searched {
+    if !record.searched && record.prompt_chars == 0 {
         return None;
     }
+    // Small talk costs nothing to search.
+    let search_cost = if record.searched {
+        record.search_cost
+    } else {
+        Some(0.0)
+    };
     let usage = record.usage_or_estimate();
     let answer_cost = match &usage {
         None => Some(0.0),
@@ -122,13 +129,13 @@ pub async fn answer(
         search_provider: "perplexity".into(),
         answer_provider: "perplexity".into(),
         model: s.perplexity_model.clone(),
-        searches: 1,
+        searches: record.searched as u32,
         pages: record.pages,
         tokens_in: u.tokens_in,
         tokens_out: u.tokens_out,
         cached_tokens: u.cached_tokens,
         estimated,
-        cost_usd: record.search_cost.zip(answer_cost).map(|(a, b)| a + b),
+        cost_usd: search_cost.zip(answer_cost).map(|(a, b)| a + b),
     })
 }
 

@@ -43,6 +43,8 @@ function statusLine(state) {
     case "searching": return "Searching…"
     case "writing": {
         const n = state.sources.length
+        // Small talk is answered without searching.
+        if (n === 0) return "Writing answer"
         return "Searched " + n + (n === 1 ? " source" : " sources") + " · Writing answer"
     }
     case "stopped": return "Stopped"

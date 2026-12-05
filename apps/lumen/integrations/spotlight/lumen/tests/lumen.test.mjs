@@ -111,7 +111,7 @@ test("apply treats a non-array sources as empty", () => {
     const s = L.apply(L.initial(), { type: "sources", sources: bad })
     assert.equal(s.phase, "writing")
     assert.equal(s.sources.length, 0)
-    assert.equal(L.statusLine(s), "Searched 0 sources · Writing answer")
+    assert.equal(L.statusLine(s), "Writing answer")
   }
 })
 

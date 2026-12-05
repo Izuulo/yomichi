@@ -19,7 +19,11 @@
     const searched = `Searched ${n} source${n === 1 ? '' : 's'}`;
     switch (turn.phase) {
       case 'searching': return 'Searching…';
-      case 'writing': return turn.text ? `${searched} · Writing answer` : `${searched} · Thinking…`;
+      case 'writing': {
+        const step = turn.text ? 'Writing answer' : 'Thinking…';
+        // Small talk is answered without searching.
+        return n ? `${searched} · ${step}` : step;
+      }
       default: return n ? searched : '';
     }
   });
