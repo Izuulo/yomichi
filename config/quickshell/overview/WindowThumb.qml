@@ -189,6 +189,10 @@ Item {
                 sourceItem: src
                 live: hasContent
                 visible: seen
+                // at p=0 the thumb sits exactly on the real window; a translucent thumb over the translucent real
+                // window looked darker for the first/last frames, then popped back as the overlay unmapped.
+                // Fade the picture in over the first part of the open, so the ends show only the real window.
+                opacity: Math.min(1, thumb.p * 2.5)
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {
