@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import ModelPicker from './ModelPicker.svelte';
   import {
-    clearKey, getSettings, keyStatus, listModels, price, saveSettings, setKey, sourceLabel,
+    clearKey, getSettings, keyStatus, listModels, saveSettings, setKey, sourceLabel,
     type KeySource, type ModelInfo, type ProviderId, type Settings,
   } from './settings';
 
@@ -155,15 +156,8 @@
       {#if settings.answer_provider === 'perplexity'}
         <label for="model">Model {#if modelsNote === 'Loading models…'}<span>{modelsNote}</span>{/if}</label>
         {#if models.length}
-          <select id="model" value={settings.perplexity_model}
-            onchange={(e) => update({ perplexity_model: e.currentTarget.value })}>
-            {#if !models.some((m) => m.id === settings?.perplexity_model)}
-              <option value={settings.perplexity_model}>{settings.perplexity_model} (not available to this key)</option>
-            {/if}
-            {#each models as m (m.id)}
-              <option value={m.id}>{m.id}{price(m) ? `  —  ${price(m)}` : ''}</option>
-            {/each}
-          </select>
+          <ModelPicker {models} value={settings.perplexity_model}
+            onpick={(id) => update({ perplexity_model: id })} />
         {:else}
           <input id="model" value={settings.perplexity_model} disabled
             title={perplexityReady ? '' : 'Add a Perplexity key to pick a model'} />
@@ -225,14 +219,13 @@
   label .unset { color: var(--fg); }
   label .bad { color: var(--danger); }
   .row { display: flex; gap: 8px; }
-  input, select {
+  input {
     flex-grow: 1; min-width: 0; background: var(--field); border: 0; border-radius: 6px;
     padding: 9px 12px; color: var(--fg); font: inherit; font-size: 14px; outline: none;
   }
-  input:focus-visible, select:focus-visible { box-shadow: 0 0 0 1px var(--link); }
+  input:focus-visible { box-shadow: 0 0 0 1px var(--link); }
   input:disabled { opacity: 0.6; }
   input::placeholder { color: var(--muted); }
-  select option { background: #1b1b1b; color: var(--fg); }
   .pill {
     border: 0; border-radius: 999px; padding: 0 16px; cursor: pointer;
     background: var(--primary); color: var(--ink); font-size: 13.5px;

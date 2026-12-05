@@ -35,7 +35,3 @@ export function sourceLabel(source: KeySource | undefined, envVar: string): stri
   }
 }
 
-export function price(m: ModelInfo): string {
-  if (m.input == null || m.output == null) return '';
-  return `$${m.input} in · $${m.output} out per 1M`;
-}
