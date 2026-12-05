@@ -174,29 +174,34 @@ Item {
             // so showing nothing is invisible, whereas a grey box + app icon flashed for a frame or two.
             // Also transparent once it HAS a frame: translucent apps (kitty, Luciole) then show the blurred
             // wallpaper behind the overview like Hyprland's blur, instead of going solid over a grey box.
-            color: !cap.hasContent && (noFrame.stale || thumb.p > 0.5) ? thumb.c.surface_container : "transparent"
+            color: !cap.seen && (noFrame.stale || thumb.p > 0.5) ? thumb.c.surface_container : "transparent"
             // mirror of this window's shared capture (OverviewWindow capRep)
             ShaderEffectSource {
                 id: cap
                 readonly property var src: { void thumb.win.capCount; return thumb.win.capFor(thumb.toplevel) }
                 readonly property bool hasContent: !!src && src.hasContent
+                // captures fail at random (NVIDIA) and drop their picture until the retry ~200ms later; instead of
+                // blinking to empty/grey, freeze on the last good frame (live off keeps the texture) until it's back
+                property bool seen: false
+                onHasContentChanged: if (hasContent) seen = true
+                onSrcChanged: seen = hasContent
                 anchors.fill: parent
                 sourceItem: src
-                live: true
-                visible: hasContent
+                live: hasContent
+                visible: seen
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {
                 id: noFrame
                 property bool stale: false
                 interval: 400
-                running: thumb.win.visible && !cap.hasContent
+                running: thumb.win.visible && !cap.seen
                 onTriggered: stale = true
                 onRunningChanged: if (running) stale = false
             }
             IconImage {
                 anchors.centerIn: parent
-                visible: !cap.hasContent && noFrame.stale && source != ""
+                visible: !cap.seen && noFrame.stale && source != ""
                 implicitSize: Math.min(parent.width, parent.height) * 0.35
                 source: {
                     const id = thumb.toplevel.wayland?.appId ?? ""

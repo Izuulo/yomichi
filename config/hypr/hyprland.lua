@@ -323,6 +323,7 @@ hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, no_anim = true })  -- Mission Control animates itself
+hl.layer_rule({ match = { namespace = "edgebounce" }, no_anim = true })            -- Ctrl+Super+arrow edge bounce animates itself
 hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
 
 ---------------------------------------------------------------------------
@@ -425,7 +426,12 @@ bind("SUPER + mouse_up",   hl.dsp.focus({ workspace = "m-1" }))
 bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))
 bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))
 -- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor.
--- No wrap-around: at the first/last workspace it does nothing ("m+1"/"m-1" would wrap).
+-- No wrap-around: at the first/last workspace the screen does a small macOS-style bounce instead
+-- ("m+1"/"m-1" would wrap). The bounce is drawn by the overview daemon (quickshell EdgeBounce.qml):
+-- a snapshot of the monitor slides and springs back, so the real windows never move or resize.
+function edge_bounce(mon, dir)   -- global so it can be tried with: hyprctl eval 'edge_bounce("DP-3", -1)'
+    hl.exec_cmd("qs -c overview ipc call bounce nudge " .. mon .. " " .. dir)
+end
 local function step_workspace(dir)
     local m = hl.get_active_monitor()
     local cur = m and m.active_workspace and m.active_workspace.id
@@ -438,7 +444,7 @@ local function step_workspace(dir)
             if dir < 0 and id < cur and (not target or id > target) then target = id end
         end
     end
-    if target then hl.dispatch(hl.dsp.focus({ workspace = target })) end
+    if target then hl.dispatch(hl.dsp.focus({ workspace = target })) else edge_bounce(m.name, dir) end
 end
 bind("CTRL + SUPER + Right", function() step_workspace(1) end)
 bind("CTRL + SUPER + Left",  function() step_workspace(-1) end)

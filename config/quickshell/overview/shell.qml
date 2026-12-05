@@ -170,6 +170,22 @@ ShellRoot {
         function close(): void { root.close() }
     }
 
+    // edge bounce for Ctrl+Super+Left/Right at the first/last workspace (see EdgeBounce.qml)
+    Variants {
+        id: bounces
+        model: Quickshell.screens
+        EdgeBounce {
+            required property var modelData
+            screen: modelData
+        }
+    }
+    IpcHandler {
+        target: "bounce"
+        function nudge(monitor: string, dir: int): void {
+            for (const b of bounces.instances) if (b.screen.name === monitor) b.run(dir)
+        }
+    }
+
     // workspace pill on the LG while unlinked
     Variants {
         model: Quickshell.screens.filter(s => s.name === root.sideMonitor)

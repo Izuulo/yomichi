@@ -92,16 +92,19 @@ Item {
                         id: cap
                         readonly property var src: { void card.win.capCount; return card.win.capFor(mini.modelData) }
                         readonly property bool hasContent: !!src && src.hasContent
+                        property bool seen: false     // keep the last frame through a failed capture (see WindowThumb)
+                        onHasContentChanged: if (hasContent) seen = true
+                        onSrcChanged: seen = hasContent
                         anchors.fill: parent
                         sourceItem: src
-                        live: card.win.visible
+                        live: card.win.visible && hasContent
                         textureSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
-                        visible: hasContent
+                        visible: seen
                     }
                     // fallback while there's no frame yet
                     Rectangle {
                         anchors.fill: parent
-                        visible: !cap.hasContent
+                        visible: !cap.seen
                         radius: 3
                         color: Qt.alpha(card.c.surface_container_high, 0.9)
                         border.width: 1
