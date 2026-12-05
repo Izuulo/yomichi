@@ -49,6 +49,10 @@ pub fn extract(name: &str, bytes: &[u8]) -> Result<Extracted, String> {
         "xlsx" | "xlsm" | "xls" | "xlsb" => sheets(bytes)?,
         "html" | "htm" | "xhtml" => markup_text(&utf8(bytes), HTML_BLOCKS),
         "rtf" => rtf_text(&utf8(bytes)),
+        "xml" => {
+            let src = utf8(bytes);
+            xml_records(&src).unwrap_or_else(|| markup_text(&src, &[]))
+        }
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "heic" | "avif" | "tiff" | "svgz" => {
             return Err(format!("{name}: images can't be read yet"))
         }
@@ -208,6 +212,160 @@ fn sheets(bytes: &[u8]) -> Result<String, String> {
         out.push('\n');
     }
     Ok(out)
+}
+
+/// One element of a parsed XML file.
+#[derive(Default)]
+struct Node {
+    name: String,
+    text: String,
+    children: Vec<Node>,
+}
+
+impl Node {
+    fn is_leaf(&self) -> bool {
+        self.children.is_empty()
+    }
+    /// An element of only leaf elements, like one entry in an export.
+    fn is_record(&self) -> bool {
+        !self.children.is_empty() && self.children.iter().all(Node::is_leaf)
+    }
+}
+
+/// Data-style XML (exports, feeds, configs) as compact text: runs of alike
+/// records become one table with a header row instead of repeating every tag,
+/// and empty fields are left out. `None` when the XML doesn't parse.
+pub fn xml_records(src: &str) -> Option<String> {
+    let root = parse_xml(src)?;
+    let mut out = String::new();
+    render_node(&root, &mut out);
+    Some(out)
+}
+
+fn parse_xml(src: &str) -> Option<Node> {
+    let mut stack = vec![Node::default()];
+    let mut rest = src;
+    while !rest.is_empty() {
+        let Some(open) = rest.find('<') else {
+            stack.last_mut()?.text.push_str(&decode(rest));
+            break;
+        };
+        stack.last_mut()?.text.push_str(&decode(&rest[..open]));
+        rest = &rest[open..];
+        if let Some(r) = rest.strip_prefix("<![CDATA[") {
+            let end = r.find("]]>")?;
+            stack.last_mut()?.text.push_str(&r[..end]);
+            rest = &r[end + 3..];
+        } else if let Some(r) = rest.strip_prefix("<!--") {
+            rest = &r[r.find("-->")? + 3..];
+        } else if rest.starts_with("<?") || rest.starts_with("<!") {
+            rest = &rest[rest.find('>')? + 1..];
+        } else {
+            let close = rest.find('>')?;
+            let tag = &rest[1..close];
+            rest = &rest[close + 1..];
+            if tag.starts_with('/') {
+                let node = stack.pop()?;
+                stack.last_mut()?.children.push(node);
+            } else {
+                let name = tag
+                    .split(|c: char| c.is_whitespace() || c == '/')
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                let node = Node {
+                    name,
+                    ..Node::default()
+                };
+                if tag.ends_with('/') {
+                    stack.last_mut()?.children.push(node);
+                } else {
+                    stack.push(node);
+                }
+            }
+        }
+    }
+    if stack.len() != 1 {
+        return None;
+    }
+    stack.pop()
+}
+
+fn cell(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn render_node(node: &Node, out: &mut String) {
+    let text = cell(&node.text);
+    if !text.is_empty() {
+        out.push_str(&text);
+        out.push('\n');
+    }
+    let kids = &node.children;
+    let mut i = 0;
+    while i < kids.len() {
+        let k = &kids[i];
+        if k.is_leaf() {
+            let v = cell(&k.text);
+            if !v.is_empty() {
+                out.push_str(&format!("{}: {v}\n", k.name));
+            }
+            i += 1;
+        } else if k.is_record() {
+            let run = kids[i..]
+                .iter()
+                .take_while(|n| n.name == k.name && n.is_record())
+                .count();
+            render_records(&kids[i..i + run], out);
+            i += run;
+        } else {
+            out.push_str(&format!("\n{}\n", k.name));
+            render_node(k, out);
+            i += 1;
+        }
+    }
+}
+
+/// Alike records as one table: a header of field names, then a row each.
+fn render_records(records: &[Node], out: &mut String) {
+    let mut fields: Vec<&str> = Vec::new();
+    for r in records {
+        for c in &r.children {
+            if !fields.contains(&c.name.as_str()) && !cell(&c.text).is_empty() {
+                fields.push(&c.name);
+            }
+        }
+    }
+    let name = &records[0].name;
+    if records.len() == 1 {
+        out.push_str(&format!("\n{name}\n"));
+        for c in &records[0].children {
+            let v = cell(&c.text);
+            if !v.is_empty() {
+                out.push_str(&format!("{}: {v}\n", c.name));
+            }
+        }
+        return;
+    }
+    out.push_str(&format!(
+        "\n{name} ({} rows)\n{}\n",
+        records.len(),
+        fields.join("\t")
+    ));
+    for r in records {
+        let row: Vec<String> = fields
+            .iter()
+            .map(|f| {
+                r.children
+                    .iter()
+                    .find(|c| c.name == *f)
+                    .map(|c| cell(&c.text))
+                    .unwrap_or_default()
+            })
+            .collect();
+        out.push_str(&row.join("\t"));
+        out.push('\n');
+    }
 }
 
 /// Strips tags from XML or HTML, breaking lines at `blocks` and decoding entities.
@@ -490,5 +648,33 @@ mod tests {
         assert!(extract("a.docx", b"not a zip").is_err());
         assert!(extract("a.pdf", b"%PDF-1.4 garbage").is_err());
         assert!(extract("a.xlsx", b"nope").is_err());
+    }
+
+    #[test]
+    fn xml_exports_become_tables() {
+        let src = r#"<?xml version="1.0"?>
+<list><!-- note --><info><user>izu</user><total>2</total></info>
+<anime><id>1</id><title><![CDATA[[Oshi no Ko]]]></title><score>9</score><notes></notes></anime>
+<anime><id>2</id><title>Frieren &amp; co</title><score/><notes></notes></anime>
+</list>"#;
+        let e = extract("list.xml", src.as_bytes()).unwrap();
+        assert!(e.text.contains("user: izu"), "{}", e.text);
+        assert!(
+            e.text.contains("anime (2 rows)\nid\ttitle\tscore\n"),
+            "{}",
+            e.text
+        );
+        assert!(
+            e.text.contains("1\t[Oshi no Ko]\t9\n2\tFrieren & co"),
+            "{}",
+            e.text
+        );
+        assert!(!e.text.contains("notes"));
+    }
+
+    #[test]
+    fn broken_xml_still_reads() {
+        let e = extract("bad.xml", b"<a><b>hello</b>").unwrap();
+        assert!(e.text.contains("hello"));
     }
 }

@@ -200,6 +200,8 @@
   {#if dragging}
     <div class="drop" aria-hidden="true"><span>Drop files to attach</span></div>
   {/if}
+  <!-- Hidden, not unmounted, while Settings is open, so the chat keeps its scroll and draft. -->
+  <div class="app" class:away={settingsOpen} inert={settingsOpen}>
   <!-- The chat side's extra tint; the sidebar strip shows only the thinner window tint. -->
   <div class="backdrop" class:docked={sidebarOpen} aria-hidden="true"></div>
   {#if !sidebarOpen}
@@ -234,6 +236,7 @@
       {busy} followup={turns.length > 0} />
   </footer>
   </div>
+  </div>
   {#if settingsOpen}
     <Settings onclose={() => (settingsOpen = false)} />
   {/if}
@@ -243,6 +246,8 @@
 </div>
 
 <style>
+  .app { display: contents; }
+  .app.away { visibility: hidden; }
   .pane {
     position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
     transition: margin-left var(--slide);

@@ -121,9 +121,7 @@
       duration: still ? 0 : out ? 140 : 200,
       easing: cubicOut,
       css: (t: number) => `
-        opacity: ${t};
-        transform: scale(${0.985 + t * 0.015});
-        filter: blur(${(1 - t) * 4}px);`,
+        opacity: ${t};`,
     };
   }
 
@@ -135,6 +133,7 @@
 <svelte:window {onkeydown} />
 
 <section class="page" aria-label="Settings" in:appear out:appear={{ out: true }}>
+  <div class="drag" data-tauri-drag-region></div>
   <nav aria-label="Settings sections">
     <button class="back" onclick={onclose} title="Back to chat (Esc)">
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -266,16 +265,13 @@
 </section>
 
 <style>
-  .page {
-    position: absolute; inset: 10px; z-index: 10;
-    display: flex; border-radius: 14px; overflow: hidden;
-    background: var(--surface);
-    -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.06);
-  }
+  /* Takes the whole window: the nav sits on the window tint like the sidebar,
+     the content on the chat side's tint, and nothing of the chat shows through. */
+  .page { position: absolute; inset: 0; z-index: 10; display: flex; overflow: hidden; }
+  .drag { position: absolute; top: 0; left: 0; right: 0; height: 14px; z-index: 1; }
   nav {
-    width: 220px; flex-shrink: 0; box-sizing: border-box; padding: 16px 10px;
-    display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--rule);
+    width: 248px; flex-shrink: 0; box-sizing: border-box; padding: 16px;
+    display: flex; flex-direction: column; gap: 2px;
   }
   .back {
     display: flex; align-items: center; gap: 6px; align-self: flex-start;
@@ -292,7 +288,10 @@
   .section[aria-current='page'] { color: var(--fg); font-weight: 700; }
   button:focus-visible, input:focus-visible, textarea:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--link); }
 
-  .content { flex: 1; min-width: 0; overflow-y: auto; }
+  .content {
+    flex: 1; min-width: 0; overflow-y: auto;
+    background: var(--bg-main); box-shadow: inset 1px 0 0 var(--rule);
+  }
   .inner {
     width: min(600px, 100% - 64px); margin: 0 auto; padding: 56px 0 48px;
     display: flex; flex-direction: column; gap: 26px;
