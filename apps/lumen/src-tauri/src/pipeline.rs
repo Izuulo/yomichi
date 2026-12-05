@@ -6,8 +6,31 @@ use crate::error::ProviderError;
 use crate::search::{Depth, SearchProvider, SearchRequest, Source};
 use serde::{Deserialize, Serialize};
 
-/// Excerpts are cut to about this many characters before going into the prompt.
-const EXCERPT_CHARS: usize = 4000;
+/// How many characters of each page go into the prompt. Perplexity's default
+/// `max_tokens_per_page` (4,096 tokens, about 16,000 characters) already sends this
+/// much; asking for less returned shorter text. Deep reads twice as far.
+pub fn excerpt_chars(depth: Depth) -> usize {
+    match depth {
+        Depth::Fast => 8000,
+        Depth::Deep => 16000,
+    }
+}
+/// How long a follow-up waits for its rewritten search query before searching with
+/// the questions joined instead.
+const REWRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(6);
+/// Time between the rewrite finishing and the answer request starting. Lower
+/// Perplexity tiers allow one model request a second; the search runs meanwhile.
+const MODEL_GAP: std::time::Duration = std::time::Duration::from_millis(1100);
+/// Room for a thinking model to reason before writing a one-line query.
+const REWRITE_MAX_TOKENS: u32 = 1024;
+/// Earlier answers are cut to this many characters when giving the rewrite context.
+const REWRITE_ANSWER_CHARS: usize = 600;
+/// Turns of context the rewrite sees.
+const REWRITE_TURNS: usize = 3;
+const REWRITE_RULES: &str = "Rewrite the user's latest question as one standalone web search query.
+- Use the conversation to fill in what the question leaves out (names, places, products, versions).
+- Keep the user's intent and language. Don't answer the question.
+- Reply with the query only: one line, no quotes, no explanation, under 20 words.";
 /// Most sources one answer may use, counting ones carried over from the previous turn.
 const MAX_SOURCES: usize = 8;
 /// Room for thinking models to reason and still write the answer.
@@ -230,7 +253,24 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
 ) {
     emit(TurnEvent::Searching);
     let previous = history.last();
-    let query = search_query(previous.map(|t| t.question.as_str()), question);
+    let mut rewrite_usage = None;
+    // When the answer request may start; later only if a rewrite request was made.
+    let mut answer_at = tokio::time::Instant::now();
+    let rewritten = if history.is_empty() {
+        None
+    } else {
+        let result = rewrite_query(answer, config.model, history, question).await;
+        answer_at = tokio::time::Instant::now() + MODEL_GAP;
+        match result {
+            Some((query, usage)) => {
+                rewrite_usage = usage;
+                Some(query)
+            }
+            None => None,
+        }
+    };
+    let query =
+        rewritten.unwrap_or_else(|| search_query(previous.map(|t| t.question.as_str()), question));
     let found = match search
         .search(&SearchRequest {
             query: &query,
@@ -251,7 +291,12 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     let carried: Vec<Source> = previous
         .map(|t| t.sources.iter().cloned().map(Source::from).collect())
         .unwrap_or_default();
-    let sources = pick_sources(found, carried, config.results as usize);
+    let sources = pick_sources(
+        found,
+        carried,
+        config.results as usize,
+        excerpt_chars(config.depth),
+    );
     if sources.is_empty() {
         return emit(TurnEvent::plain_error(
             "no_sources",
@@ -264,6 +309,7 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     });
 
     let messages = build_messages(history, &sources, question, &today());
+    tokio::time::sleep_until(answer_at).await;
     record.prompt_chars = messages.iter().map(|m| m.content.chars().count()).sum();
     let mut text = String::new();
     let answer_chars = &mut record.answer_chars;
@@ -285,7 +331,14 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
         .await;
     match result {
         Ok(usage) => {
-            record.usage = usage;
+            record.usage = match (usage, rewrite_usage) {
+                (Some(a), Some(r)) => Some(Usage {
+                    tokens_in: a.tokens_in + r.tokens_in,
+                    tokens_out: a.tokens_out + r.tokens_out,
+                    cached_tokens: a.cached_tokens + r.cached_tokens,
+                }),
+                (a, _) => a,
+            };
             emit(TurnEvent::Done {
                 answer: strip_unknown_citations(&text, sources.len()),
                 usage,
@@ -295,7 +348,73 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     }
 }
 
-/// A follow-up searches with the previous question too, so "and on Everest?" still finds pages.
+/// Asks the answer model to turn a follow-up into a standalone search query, so
+/// "and on Everest?" searches for what it means. `None` if that fails, times out or
+/// comes back empty; the caller then joins the questions instead.
+pub async fn rewrite_query<A: AnswerProvider>(
+    answer: &A,
+    model: &str,
+    history: &[PastTurn],
+    question: &str,
+) -> Option<(String, Option<Usage>)> {
+    let messages = rewrite_messages(history, question, &today());
+    let mut text = String::new();
+    let request = AnswerRequest {
+        model,
+        messages: &messages,
+        max_tokens: Some(REWRITE_MAX_TOKENS),
+    };
+    let mut collect = |piece: &str| text.push_str(piece);
+    let call = answer.stream(&request, &mut collect);
+    let usage = tokio::time::timeout(REWRITE_TIMEOUT, call)
+        .await
+        .ok()?
+        .ok()?;
+    clean_query(&text).map(|q| (q, usage))
+}
+
+pub fn rewrite_messages(history: &[PastTurn], question: &str, today: &str) -> Vec<Message> {
+    let mut context = String::from("Conversation so far:\n");
+    let start = history.len().saturating_sub(REWRITE_TURNS);
+    for turn in &history[start..] {
+        let mut answer: String = turn.answer.chars().take(REWRITE_ANSWER_CHARS).collect();
+        if turn.answer.chars().count() > REWRITE_ANSWER_CHARS {
+            answer.push('…');
+        }
+        context.push_str(&format!(
+            "Q: {}\nA: {}\n\n",
+            turn.question.trim(),
+            answer.trim()
+        ));
+    }
+    context.push_str(&format!("Latest question: {}", question.trim()));
+    vec![
+        Message {
+            role: Role::System,
+            content: format!("{REWRITE_RULES}\n\nToday is {today}."),
+        },
+        Message {
+            role: Role::User,
+            content: context,
+        },
+    ]
+}
+
+/// The model's first non-empty line, without quotes or a "Query:" label, at most 200 characters.
+pub fn clean_query(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let line = line
+        .strip_prefix("Query:")
+        .or_else(|| line.strip_prefix("query:"))
+        .unwrap_or(line)
+        .trim()
+        .trim_matches(['"', '\'', '`', '“', '”'])
+        .trim();
+    (!line.is_empty()).then(|| line.chars().take(200).collect())
+}
+
+/// Fallback when the rewrite fails: the previous question joined with this one,
+/// so "and on Everest?" still finds pages.
 pub fn search_query(previous: Option<&str>, question: &str) -> String {
     match previous {
         Some(prev) if !prev.trim().is_empty() => format!("{} {}", prev.trim(), question.trim()),
@@ -305,7 +424,12 @@ pub fn search_query(previous: Option<&str>, question: &str) -> String {
 
 /// Keeps found sources that have text (up to `results`), then adds carried-over
 /// sources whose URL isn't already present, up to `MAX_SOURCES`. Excerpts are trimmed.
-pub fn pick_sources(found: Vec<Source>, carried: Vec<Source>, results: usize) -> Vec<Source> {
+pub fn pick_sources(
+    found: Vec<Source>,
+    carried: Vec<Source>,
+    results: usize,
+    excerpt_chars: usize,
+) -> Vec<Source> {
     let mut out: Vec<Source> = found
         .into_iter()
         .filter(|s| !s.excerpt.trim().is_empty())
@@ -320,8 +444,8 @@ pub fn pick_sources(found: Vec<Source>, carried: Vec<Source>, results: usize) ->
         }
     }
     for s in &mut out {
-        if s.excerpt.chars().count() > EXCERPT_CHARS {
-            s.excerpt = s.excerpt.chars().take(EXCERPT_CHARS).collect::<String>() + "…";
+        if s.excerpt.chars().count() > excerpt_chars {
+            s.excerpt = s.excerpt.chars().take(excerpt_chars).collect::<String>() + "…";
         }
     }
     out
@@ -463,7 +587,7 @@ mod tests {
             src("https://www.a.com/", "old a"),
             src("https://d.com", "d"),
         ];
-        let picked = pick_sources(found, carried, 4);
+        let picked = pick_sources(found, carried, 4, 4000);
         let urls: Vec<_> = picked.iter().map(|s| s.url.as_str()).collect();
         assert_eq!(urls, ["https://a.com", "https://c.com", "https://d.com"]);
     }
@@ -473,16 +597,21 @@ mod tests {
         let found = (0..10)
             .map(|i| src(&format!("https://{i}.com"), "x"))
             .collect();
-        assert_eq!(pick_sources(found, vec![], 4).len(), 4);
+        assert_eq!(pick_sources(found, vec![], 4, 4000).len(), 4);
         let carried = (0..10)
             .map(|i| src(&format!("https://old{i}.com"), "x"))
             .collect();
         assert_eq!(
-            pick_sources(vec![src("https://n.com", "x")], carried, 4).len(),
+            pick_sources(vec![src("https://n.com", "x")], carried, 4, 4000).len(),
             MAX_SOURCES
         );
-        let long = pick_sources(vec![src("https://l.com", &"é".repeat(5000))], vec![], 4);
-        assert_eq!(long[0].excerpt.chars().count(), EXCERPT_CHARS + 1);
+        let long = pick_sources(
+            vec![src("https://l.com", &"é".repeat(5000))],
+            vec![],
+            4,
+            4000,
+        );
+        assert_eq!(long[0].excerpt.chars().count(), 4000 + 1);
     }
 
     #[test]
@@ -500,7 +629,9 @@ mod tests {
         );
         assert_eq!(m.len(), 4);
         assert_eq!(m[0].role, Role::System);
-        assert!(m[0].content.ends_with("Today is Saturday, 5 December 2026."));
+        assert!(m[0]
+            .content
+            .ends_with("Today is Saturday, 5 December 2026."));
         assert!(m[0].content.contains("Never invent a source number"));
         assert_eq!((m[1].role, m[1].content.as_str()), (Role::User, "q1"));
         assert_eq!(m[2].role, Role::Assistant);
@@ -538,13 +669,18 @@ mod tests {
         }
     }
 
+    /// Answers with its scripted parts. Asked to rewrite a follow-up, it fails,
+    /// so the plain joined query is used.
     struct FakeAnswer(Vec<&'static str>, Result<(), ProviderError>);
     impl AnswerProvider for FakeAnswer {
         async fn stream(
             &self,
-            _r: &AnswerRequest<'_>,
+            r: &AnswerRequest<'_>,
             on_text: &mut (dyn FnMut(&str) + Send),
         ) -> Result<Option<Usage>, ProviderError> {
+            if is_rewrite(r) {
+                return Err(ProviderError::CutOff);
+            }
             for p in &self.0 {
                 on_text(p);
             }
@@ -558,6 +694,30 @@ mod tests {
         }
     }
 
+    fn is_rewrite(r: &AnswerRequest<'_>) -> bool {
+        r.messages[0].content.starts_with(REWRITE_RULES)
+    }
+
+    /// Like `FakeAnswer`, but rewrites follow-ups into `self.1`, using 7 tokens in and 2 out.
+    struct Rewriting(FakeAnswer, &'static str);
+    impl AnswerProvider for Rewriting {
+        async fn stream(
+            &self,
+            r: &AnswerRequest<'_>,
+            on_text: &mut (dyn FnMut(&str) + Send),
+        ) -> Result<Option<Usage>, ProviderError> {
+            if !is_rewrite(r) {
+                return self.0.stream(r, on_text).await;
+            }
+            on_text(self.1);
+            Ok(Some(Usage {
+                tokens_in: 7,
+                tokens_out: 2,
+                cached_tokens: 0,
+            }))
+        }
+    }
+
     async fn run(
         search: FakeSearch,
         answer: FakeAnswer,
@@ -566,9 +726,9 @@ mod tests {
         run_recorded(search, answer, history).await.0
     }
 
-    async fn run_recorded(
+    async fn run_recorded<A: AnswerProvider>(
         search: FakeSearch,
-        answer: FakeAnswer,
+        answer: A,
         history: &[PastTurn],
     ) -> ((Vec<TurnEvent>, Option<String>), TurnRecord) {
         let config = TurnConfig {
@@ -755,7 +915,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn follow_up_reuses_previous_question_and_sources() {
         let history = vec![PastTurn {
             question: "boiling at 3000m".into(),
@@ -781,6 +941,107 @@ mod tests {
             sources.iter().map(|s| s.url.as_str()).collect::<Vec<_>>(),
             ["https://new.com", "https://old.com"]
         );
+    }
+
+    fn history() -> Vec<PastTurn> {
+        vec![PastTurn {
+            question: "boiling at 3000m".into(),
+            answer: "90 °C [1]".into(),
+            sources: vec![],
+        }]
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn follow_up_searches_with_the_rewritten_query_and_counts_its_tokens() {
+        let ((_, query), r) = run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            Rewriting(
+                FakeAnswer(vec!["ok"], Ok(())),
+                "\"boiling point of water on Everest\"\nmore",
+            ),
+            &history(),
+        )
+        .await;
+        assert_eq!(query.as_deref(), Some("boiling point of water on Everest"));
+        assert_eq!(
+            r.usage,
+            Some(Usage {
+                tokens_in: 17,
+                tokens_out: 5,
+                cached_tokens: 0
+            })
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn follow_up_answer_waits_for_the_model_gap() {
+        let start = tokio::time::Instant::now();
+        run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            Rewriting(FakeAnswer(vec!["ok"], Ok(())), "query"),
+            &history(),
+        )
+        .await;
+        assert!(start.elapsed() >= MODEL_GAP);
+
+        let start = tokio::time::Instant::now();
+        run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            FakeAnswer(vec!["ok"], Ok(())),
+            &[],
+        )
+        .await;
+        assert!(start.elapsed() < MODEL_GAP);
+    }
+
+    #[tokio::test]
+    async fn first_question_is_searched_as_asked() {
+        let ((_, query), r) = run_recorded(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            Rewriting(FakeAnswer(vec!["ok"], Ok(())), "never used"),
+            &[],
+        )
+        .await;
+        assert_eq!(query.as_deref(), Some("q"));
+        assert_eq!(r.usage.unwrap().tokens_in, 10);
+    }
+
+    #[test]
+    fn rewrite_prompt_has_rules_date_recent_turns_and_question() {
+        let mut long = history();
+        long[0].answer = "x".repeat(2000);
+        let m = rewrite_messages(&long, "and on Everest?", "Saturday, 5 December 2026");
+        assert!(m[0].content.starts_with(REWRITE_RULES));
+        assert!(m[0]
+            .content
+            .ends_with("Today is Saturday, 5 December 2026."));
+        let user = &m[1].content;
+        assert!(user.contains("Q: boiling at 3000m"));
+        assert!(user.contains(&format!("A: {}…", "x".repeat(REWRITE_ANSWER_CHARS))));
+        assert!(user.ends_with("Latest question: and on Everest?"));
+    }
+
+    #[test]
+    fn cleans_rewritten_queries() {
+        assert_eq!(
+            clean_query("  \"Everest boiling\"  \nwhy").as_deref(),
+            Some("Everest boiling")
+        );
+        assert_eq!(
+            clean_query("Query: rust 2.0 release").as_deref(),
+            Some("rust 2.0 release")
+        );
+        assert_eq!(clean_query("  \n "), None);
+        assert_eq!(
+            clean_query(&"a".repeat(500)).map(|q| q.chars().count()),
+            Some(200)
+        );
+    }
+
+    #[test]
+    fn excerpt_cap_follows_depth() {
+        assert_eq!(excerpt_chars(Depth::Fast), 8000);
+        assert_eq!(excerpt_chars(Depth::Deep), 16000);
     }
 
     #[test]
