@@ -40,6 +40,7 @@ cat <<EOF
 
 Root steps (run yourself; review first):
   sudo cp system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload
-  sudo cp -r system/sddm/fuji-dusk /usr/share/sddm/themes/   # then see system/sddm/switch-to-sddm.sh
+  pkexec env HOME=$HOME bash ~/.config/quickshell/greeter/install.sh $USER && ~/.config/quickshell/greeter/sync.sh   # login screen (greetd + Quickshell greeter)
+  # old SDDM login: sudo cp -r system/sddm/fuji-dusk /usr/share/sddm/themes/ ; see system/sddm/switch-to-sddm.sh
 Then read README.md step 5 (monitors, API keys).
 EOF

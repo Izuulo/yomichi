@@ -82,3 +82,5 @@ os.symlink(img, link)
 with open(f"{HOME}/.cache/hypr-wallpaper", "w") as f:
     f.write(img + "\n")
 subprocess.run(cmd, stdin=subprocess.DEVNULL)
+# login screen (greetd + Quickshell) can't read ~: copy wallpaper + lock colours to /var/lib/qs-greeter
+subprocess.run([f"{HOME}/.config/quickshell/greeter/sync.sh"], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

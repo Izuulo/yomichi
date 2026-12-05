@@ -88,6 +88,7 @@ git
 github-cli
 glances
 gnome-keyring
+greetd
 grim
 gst-libav
 gst-plugin-pipewire

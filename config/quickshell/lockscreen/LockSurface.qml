@@ -152,7 +152,7 @@ FocusScope {
                     anchors.centerIn: parent
                     visible: surf.lockRoot.buffer.length === 0
                     text: surf.lockRoot.message !== "" ? surf.lockRoot.message
-                        : surf.isMain ? "type to unlock" : "locked"
+                        : surf.isMain ? (surf.lockRoot.hintText ?? "type to unlock") : "locked"
                     color: surf.lockRoot.message !== "" ? surf.c.error : surf.c.on_surface_variant
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: surf.isMain ? 15 : 13
