@@ -1,14 +1,16 @@
 pub mod answer;
 pub mod error;
 pub mod keys;
+pub mod pipeline;
 pub mod search;
 pub mod settings;
 #[cfg(test)]
 mod test_server;
 mod theme;
 
-use std::collections::BTreeMap;
-use tauri::{Emitter, Manager};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
 
 fn provider(id: &str) -> Result<keys::Provider, String> {
     keys::Provider::from_id(id).ok_or_else(|| format!("Unknown provider {id}"))
@@ -65,6 +67,97 @@ fn get_theme() -> BTreeMap<String, String> {
     theme::load(&theme::watch::kitty_conf_path()).css_vars()
 }
 
+/// Turns in flight, so the window can stop one.
+#[derive(Default)]
+struct Turns {
+    running: Mutex<HashMap<u64, tauri::async_runtime::JoinHandle<()>>>,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct TurnMessage {
+    turn_id: u64,
+    #[serde(flatten)]
+    event: pipeline::TurnEvent,
+}
+
+fn key_for(p: keys::Provider) -> Result<keys::ApiKey, error::ProviderError> {
+    keys::resolve(&keys::SystemKeyring, p)
+        .0
+        .ok_or(error::ProviderError::MissingKey(p.name()))
+}
+
+/// Runs one turn with the providers chosen in settings, emitting `turn` events.
+async fn run_turn(
+    app: AppHandle,
+    turn_id: u64,
+    question: String,
+    history: Vec<pipeline::PastTurn>,
+) {
+    let mut emit = |event: pipeline::TurnEvent| {
+        let _ = app.emit("turn", TurnMessage { turn_id, event });
+    };
+    let s = settings::load(&settings::path());
+    let unbuilt = |what: &str| pipeline::TurnEvent::Error {
+        kind: "not_built".into(),
+        message: format!("{what} isn't built yet — pick Perplexity in settings"),
+        action: Some("settings".into()),
+    };
+    if s.search_provider != "perplexity" {
+        return emit(unbuilt("Exa search"));
+    }
+    if s.answer_provider != "perplexity" {
+        return emit(unbuilt("Gemini answers"));
+    }
+    let key = match key_for(keys::Provider::Perplexity) {
+        Ok(key) => key,
+        Err(err) => return emit(pipeline::TurnEvent::from_error(&err)),
+    };
+    let client = reqwest::Client::new();
+    let search = search::perplexity::PerplexitySearch::new(client.clone(), key.clone());
+    let answer = answer::orchestrator::Orchestrator::new(client, key);
+    let config = pipeline::TurnConfig {
+        model: &s.perplexity_model,
+        results: s.results,
+        depth: if s.depth == "deep" {
+            search::Depth::Deep
+        } else {
+            search::Depth::Fast
+        },
+    };
+    pipeline::run_turn(&search, &answer, &config, &history, &question, &mut emit).await;
+}
+
+/// Starts a turn under the window-chosen `turn_id`; progress arrives as `turn` events.
+#[tauri::command]
+fn ask(
+    app: AppHandle,
+    turns: tauri::State<'_, Turns>,
+    turn_id: u64,
+    question: String,
+    history: Vec<pipeline::PastTurn>,
+) {
+    let mut running = turns.running.lock().unwrap();
+    let task_app = app.clone();
+    let handle = tauri::async_runtime::spawn(async move {
+        run_turn(task_app.clone(), turn_id, question, history).await;
+        task_app
+            .state::<Turns>()
+            .running
+            .lock()
+            .unwrap()
+            .remove(&turn_id);
+    });
+    running.insert(turn_id, handle);
+}
+
+/// Stops a turn. Text already streamed stays in the window.
+#[tauri::command]
+fn cancel(turns: tauri::State<'_, Turns>, turn_id: u64) {
+    if let Some(handle) = turns.running.lock().unwrap().remove(&turn_id) {
+        handle.abort();
+    }
+}
+
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -74,8 +167,12 @@ pub fn run() {
             clear_key,
             get_settings,
             set_settings,
-            list_models
+            list_models,
+            ask,
+            cancel
         ])
+        .plugin(tauri_plugin_opener::init())
+        .manage(Turns::default())
         .setup(|app| {
             let handle = app.handle().clone();
             match theme::watch::watch(theme::watch::kitty_conf_path(), move |vars| {
