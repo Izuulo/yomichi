@@ -175,6 +175,7 @@ ShellRoot {
         if (!faceUrl(id)) { console.warn("spotlight: no face", id); return }
         if (!open) show()
         face = id
+        text = ""     // the bar shows the face title, and Esc lands on an empty search
     }
     function closeFace() { face = "" }
 

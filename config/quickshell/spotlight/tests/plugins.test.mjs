@@ -32,3 +32,9 @@ test("faceResults matches keywords, needs 2+ chars, skips non-faces", () => {
   assert.equal(P.faceResults(ms, "").length, 0)
   assert.equal(P.faceResults(ms, "zzz").length, 0)
 })
+test("faceResults only offers a face for a real match, not a weak subsequence", () => {
+  const ms = [P.normalize("/p/power", { id: "power", name: "Power", face: true, provider: false,
+    keywords: ["power", "shutdown", "shut down", "reboot", "restart", "logout", "log out", "poweroff"] }).manifest]
+  for (const t of ["pr", "xyz", "pwr"]) assert.equal(P.faceResults(ms, t).length, 0, t)
+  for (const t of ["pow", "shut", "reboot", "power", "shutdown", "log o"]) assert.equal(P.faceResults(ms, t).length, 1, t)
+})

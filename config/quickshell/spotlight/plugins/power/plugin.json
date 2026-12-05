@@ -1,0 +1,2 @@
+{ "id": "power", "name": "Power", "faceTitle": "Power", "provider": false, "face": true,
+  "icon": "system-shutdown", "keywords": ["power", "shutdown", "shut down", "reboot", "restart", "logout", "log out", "poweroff"] }

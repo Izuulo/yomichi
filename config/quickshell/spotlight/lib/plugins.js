@@ -33,6 +33,8 @@ function prefixMap(manifests) {
     return map
 }
 
+const FACE_MIN = 0.5
+
 // "Open <face>" results for faces whose title or keywords match what was typed.
 function faceResults(manifests, term) {
     const out = []
@@ -41,7 +43,7 @@ function faceResults(manifests, term) {
         if (!m.face) continue
         let s = 0
         for (const k of [m.faceTitle].concat(m.keywords)) s = Math.max(s, Match.score(term, k))
-        if (s <= 0) continue
+        if (s < FACE_MIN) continue   // substring or better; weak subsequence hits ("pr" -> power) don't count
         out.push({ id: "face:" + m.id, title: m.faceTitle, subtitle: "Open", icon: m.icon, glyph: m.glyph, face: m.id, score: s })
     }
     return out

@@ -35,7 +35,7 @@ Item {
         Text {
             anchors.fill: parent
             verticalAlignment: Text.AlignVCenter
-            visible: !input.text
+            visible: !input.text || !!bar.faceManifest
             text: bar.faceManifest ? bar.faceManifest.faceTitle : "Spotlight Search"
             font: input.font
             color: Qt.alpha(bar.c.on_surface_variant, 0.6)
