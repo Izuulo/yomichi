@@ -23,6 +23,7 @@ function normalize(dir, obj) {
         icon: obj.icon ? String(obj.icon) : "",
         glyph: obj.glyph ? String(obj.glyph) : "",
         faceTitle: obj.faceTitle ? String(obj.faceTitle) : name,
+        hint: obj.hint ? String(obj.hint) : "",
     }
     return { ok: errors.length === 0, errors: errors, manifest: manifest }
 }

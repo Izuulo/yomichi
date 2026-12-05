@@ -12,7 +12,7 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `@` | open windows | focuses the window |
 | `>` | desktop actions (`>` alone lists them all) | runs it |
 | `/` | files in `$HOME` | opens the file |
-| `!` | the web (Brave Search) | opens the search in Brave |
+| `!` | the web (Brave Search), or a URL (`! github.com`) | opens the search or site in Brave |
 | `?` | Lumen (if the plugin is installed) | |
 
 ## Requirements
@@ -51,6 +51,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `preview` | false | has `Preview.qml` |
 | `face` | false | has `Face.qml` |
 | `icon` / `glyph` / `faceTitle` | | for the face's result row and bar placeholder |
+| `hint` | none | grey text shown after the bare prefix (`! Search or enter a URL`) |
 
 `Provider.qml`:
 ```qml

@@ -45,6 +45,15 @@ Item {
             font: input.font
             color: Qt.alpha(bar.c.on_surface_variant, 0.6)
         }
+        // After a bare prefix: its hint, one space after what was typed ("! Search or enter a URL").
+        Text {
+            x: input.contentWidth
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !bar.faceManifest && !!bar.sp.prefixHint
+            text: (/\s$/.test(input.text) ? "" : " ") + bar.sp.prefixHint
+            font: input.font
+            color: Qt.alpha(bar.c.on_surface_variant, 0.6)
+        }
 
         Keys.onPressed: event => {
             const ctrl = event.modifiers & Qt.ControlModifier

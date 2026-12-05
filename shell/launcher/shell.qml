@@ -117,6 +117,12 @@ ShellRoot {
 
     // ---- searching ----
     property var parsed: ({ plugin: "", prefix: "", term: "" })
+    // Grey text after a bare prefix ("! Search or enter a URL"), from the plugin's "hint".
+    readonly property string prefixHint: {
+        if (!parsed.prefix || parsed.term !== "") return ""
+        const m = manifestOf(parsed.plugin)
+        return m ? m.hint : ""
+    }
     onTextChanged: search()
     function search() {
         parsed = Query.parse(text, prefixes)
@@ -234,7 +240,7 @@ ShellRoot {
         function dump(): string {
             const v = root.view
             return JSON.stringify({
-                open: root.open, screen: root.screenName, face: root.face, selected: root.selected,
+                open: root.open, screen: root.screenName, face: root.face, selected: root.selected, hint: root.prefixHint,
                 rows: v.rows.map(r => r.kind === "header" ? "# " + r.title : v.items[r.index].title)
             })
         }

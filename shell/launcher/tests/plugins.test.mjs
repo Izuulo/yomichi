@@ -7,7 +7,7 @@ test("normalize fills defaults", () => {
   const r = P.normalize("/p/apps", { id: "apps", name: "Applications" })
   assert.equal(r.ok, true)
   assert.deepStrictEqual(plain(r.manifest), { id: "apps", dir: "/p/apps", name: "Applications", section: "Applications",
-    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, icon: "", glyph: "", faceTitle: "Applications" })
+    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, icon: "", glyph: "", faceTitle: "Applications", hint: "" })
 })
 test("normalize rejects bad ids and long prefixes", () => {
   assert.equal(P.normalize("/p", { id: "Bad Id" }).ok, false)
@@ -38,3 +38,5 @@ test("faceResults only offers a face for a real match, not a weak subsequence", 
   for (const t of ["pr", "xyz", "pwr"]) assert.equal(P.faceResults(ms, t).length, 0, t)
   for (const t of ["pow", "shut", "reboot", "power", "shutdown", "log o"]) assert.equal(P.faceResults(ms, t).length, 1, t)
 })
+test("normalize keeps a prefix hint", () =>
+  assert.equal(P.normalize("/p/web", { id: "web", prefix: "!", hint: "Search or enter a URL" }).manifest.hint, "Search or enter a URL"))
