@@ -6,6 +6,7 @@
   import Sidebar from './lib/Sidebar.svelte';
   import { conversations } from './lib/conversations.svelte';
   import { loadConversation, newConversationId, toTurns } from './lib/history';
+  import { onLaunch, type Launch } from './lib/launch';
   import { apply, ask as startTurn, cancel, onTurn, type Turn } from './lib/turns';
 
   const SIDEBAR_KEY = 'lumen.sidebar';
@@ -42,7 +43,11 @@
       if (event.type !== 'chunk' && event.type !== 'sources') conversations.refresh();
       follow();
     });
-    return () => { unlisten.then((off) => off()); };
+    const unlaunch = onLaunch(launch);
+    return () => {
+      unlisten.then((off) => off());
+      unlaunch.then((off) => off());
+    };
   });
 
   async function follow() {
@@ -113,6 +118,21 @@
     await conversations.remove(id);
   }
 
+  /** Shows what `lumen open …` asked for: a saved chat, a new question, or settings. */
+  function launch(l: Launch) {
+    // A chat shouldn't open behind the Settings sheet.
+    if (l.kind !== 'settings') settingsOpen = false;
+    if (l.kind === 'open') {
+      conversations.refresh();
+      open(l.id);
+    } else if (l.kind === 'ask') {
+      fresh();
+      ask(l.question);
+    } else {
+      settingsOpen = true;
+    }
+  }
+
   function toggleSidebar() {
     sidebarOpen = !sidebarOpen;
     clearTimeout(peekTimer);
@@ -137,7 +157,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onfocus={() => conversations.refresh()} />
 
 <div class="window">
   <!-- The chat side's extra tint; the sidebar strip shows only the thinner window tint. -->

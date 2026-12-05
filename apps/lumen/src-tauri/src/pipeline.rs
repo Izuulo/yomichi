@@ -203,6 +203,18 @@ impl Transcript {
             "stopped"
         }
     }
+
+    /// How this turn is saved to history.
+    pub fn turn_end(&self) -> crate::store::TurnEnd {
+        let (error_kind, error_message) = self.error.clone().unzip();
+        crate::store::TurnEnd {
+            answer: self.text.clone(),
+            sources_json: serde_json::to_string(&self.sources).unwrap_or_else(|_| "[]".into()),
+            status: self.status(),
+            error_kind,
+            error_message,
+        }
+    }
 }
 
 /// Runs one turn, reporting progress through `emit` and spend into `record`.
@@ -768,5 +780,20 @@ mod tests {
         assert!(
             matches!(e, TurnEvent::Error { message, .. } if message == "Perplexity is rate-limiting — try again in 5s")
         );
+    }
+
+    #[test]
+    fn transcript_turn_end_keeps_partial_text_when_stopped() {
+        let mut t = Transcript::default();
+        t.observe(&TurnEvent::Sources {
+            sources: vec![src("https://a.com", "a")],
+        });
+        t.observe(&TurnEvent::Chunk {
+            text: "Half".into(),
+        });
+        let end = t.turn_end();
+        assert_eq!((end.status, end.answer.as_str()), ("stopped", "Half"));
+        assert!(end.sources_json.contains("https://a.com"));
+        assert_eq!(end.error_kind, None);
     }
 }

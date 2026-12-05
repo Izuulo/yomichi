@@ -3,6 +3,7 @@
 #   ~/.local/bin/lumen                          the app
 #   ~/.local/share/icons/hicolor/*/apps/lumen.png  its icon
 #   ~/.local/share/applications/lumen.desktop   launcher entry (rofi, walker, wofi...)
+#   ~/.config/quickshell/spotlight/plugins/lumen  Spotlight plugin (a symlink), if Spotlight is installed
 # Run again any time to update. `scripts/lumen-install --uninstall` removes it all.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,6 +11,7 @@ cd "$(dirname "$0")/.."
 BIN="$HOME/.local/bin/lumen"
 ICONS="$HOME/.local/share/icons/hicolor"
 DESKTOP="$HOME/.local/share/applications/lumen.desktop"
+PLUGIN="$HOME/.config/quickshell/spotlight/plugins/lumen"
 SIZES=(32 48 64 128 256 512)
 
 if [[ "${1:-}" == "--uninstall" ]]; then
@@ -17,6 +19,9 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   for s in "${SIZES[@]}"; do rm -f "$ICONS/${s}x${s}/apps/lumen.png"; done
   gtk-update-icon-cache -q "$ICONS" 2>/dev/null || true
   update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
+  if [ -L "$PLUGIN" ]; then
+    rm -f "$PLUGIN"
+  fi
   echo "Lumen uninstalled."
   exit 0
 fi
@@ -48,4 +53,12 @@ DESK
 
 gtk-update-icon-cache -q "$ICONS" 2>/dev/null || true
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
+if [ -d "$(dirname "$PLUGIN")" ]; then
+  if [ -e "$PLUGIN" ] && [ ! -L "$PLUGIN" ]; then
+    echo "Warning: $PLUGIN is a real directory, not a link. Left it alone; remove it to use the repo's plugin."
+  else
+    ln -sfn "$PWD/integrations/spotlight/lumen" "$PLUGIN"
+    echo "Spotlight plugin linked. Restart Spotlight to load it: qs kill -c spotlight; qs -c spotlight -d -n"
+  fi
+fi
 echo "Lumen installed: $BIN (launch it from your app launcher or run 'lumen')."

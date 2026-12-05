@@ -24,6 +24,24 @@ scripts/lumen-install
 
 `scripts/lumen-install --uninstall` removes it. To change the icon, see `docs/icon/nanobanana-prompt.md`, then run `scripts/lumen-icon path/to/icon.png` and install again.
 
+## Spotlight
+
+If you use the Quickshell Spotlight launcher, `scripts/lumen-install` links the plugin into
+`~/.config/quickshell/spotlight/plugins/lumen`. Restart Spotlight once
+(`qs kill -c spotlight; qs -c spotlight -d -n`), then:
+
+- `?` and a question answers it right in Spotlight. Without the `?`, an "Ask Lumen" row sits near the bottom.
+- Enter answers in Spotlight. Ctrl+Enter (on the row or the answer) opens it in the Lumen window.
+- Every question is a normal Lumen chat, in the sidebar, the Ctrl+K palette and Stats.
+
+Other launchers can use the same commands:
+
+- `lumen ask <question>` prints the answer as JSON lines (`searching`, `sources`, `chunk`, `done` or `error`, then `saved`) and saves the chat.
+- `lumen open <id>`, `lumen open --ask <question>` and `lumen open --settings` show things in the running window.
+
+Spotlight needs two small hooks in its `shell.qml` (`openFace(id, arg)` and Ctrl on activate);
+see `docs/superpowers/specs/2026-12-05-spotlight-integration-design.md` §3.3.
+
 ## Glass check
 
 Hyprland blurs anything behind see-through windows, so Lumen only has to be transparent.

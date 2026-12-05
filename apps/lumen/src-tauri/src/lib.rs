@@ -1,4 +1,5 @@
 pub mod answer;
+pub mod cli;
 pub mod error;
 pub mod keys;
 pub mod pipeline;
@@ -8,8 +9,9 @@ pub mod store;
 #[cfg(test)]
 mod test_server;
 mod theme;
+pub mod turn;
 
-use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
+use futures_util::future::{AbortHandle, AbortRegistration};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -78,28 +80,11 @@ struct Turns {
 /// The usage and history database, if it could be opened.
 struct Db(Mutex<Option<rusqlite::Connection>>);
 
-/// Orchestrator prices, fetched once per run for working out turn costs.
-#[derive(Default)]
-struct Prices(Mutex<Option<Vec<answer::orchestrator::ModelInfo>>>);
-
 #[derive(Clone, serde::Serialize)]
 struct TurnMessage {
     turn_id: u64,
     #[serde(flatten)]
     event: pipeline::TurnEvent,
-}
-
-fn key_for(p: keys::Provider) -> Result<keys::ApiKey, error::ProviderError> {
-    keys::resolve(&keys::SystemKeyring, p)
-        .0
-        .ok_or(error::ProviderError::MissingKey(p.name()))
-}
-
-fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 /// Runs `f` on the database, if it's open, logging failures as `what`.
@@ -130,109 +115,29 @@ async fn run_turn(
     stop: AbortRegistration,
 ) {
     let row = with_db(&app, "save the turn", |c| {
-        store::begin_turn(c, chat.conversation_id, chat.position, &question, now())
+        store::begin_turn(
+            c,
+            chat.conversation_id,
+            chat.position,
+            &question,
+            turn::now(),
+        )
     });
     let mut transcript = pipeline::Transcript::default();
     let mut emit = |event: pipeline::TurnEvent| {
         transcript.observe(&event);
         let _ = app.emit("turn", TurnMessage { turn_id, event });
     };
-    answer_turn(&app, &question, &history, stop, &mut emit).await;
+    let prices = app.state::<turn::PriceCache>();
+    let usage = turn::answer(&question, &history, stop, prices.inner(), &mut emit).await;
+    if let Some(usage) = usage {
+        with_db(&app, "log usage", |c| store::record(c, &usage));
+    }
     let Some(row) = row else { return };
-    let (error_kind, error_message) = transcript.error.clone().unzip();
-    let end = store::TurnEnd {
-        answer: transcript.text.clone(),
-        sources_json: serde_json::to_string(&transcript.sources).unwrap_or_else(|_| "[]".into()),
-        status: transcript.status(),
-        error_kind,
-        error_message,
-    };
+    let end = transcript.turn_end();
     with_db(&app, "save the answer", |c| {
         store::finish_turn(c, row, &end)
     });
-}
-
-/// Searches and answers with Perplexity, then logs what it used,
-/// whether it finished, failed or was stopped.
-async fn answer_turn(
-    app: &AppHandle,
-    question: &str,
-    history: &[pipeline::PastTurn],
-    stop: AbortRegistration,
-    emit: &mut (dyn FnMut(pipeline::TurnEvent) + Send),
-) {
-    let s = settings::load(&settings::path());
-    let key = match key_for(keys::Provider::Perplexity) {
-        Ok(key) => key,
-        Err(err) => return emit(pipeline::TurnEvent::from_error(&err)),
-    };
-    let client = reqwest::Client::new();
-    let search = search::perplexity::PerplexitySearch::new(client.clone(), key.clone());
-    let answer = answer::orchestrator::Orchestrator::new(client, key);
-    let config = pipeline::TurnConfig {
-        model: &s.perplexity_model,
-        results: s.results,
-        depth: if s.depth == "deep" {
-            search::Depth::Deep
-        } else {
-            search::Depth::Fast
-        },
-    };
-    let mut record = pipeline::TurnRecord::default();
-    let turn = pipeline::run_turn(
-        &search,
-        &answer,
-        &config,
-        history,
-        question,
-        &mut record,
-        emit,
-    );
-    let _ = Abortable::new(turn, stop).await;
-
-    if !record.searched {
-        return;
-    }
-    let usage = record.usage_or_estimate();
-    let answer_cost = match &usage {
-        None => Some(0.0),
-        Some((u, _)) => price_of(app, &answer, &s.perplexity_model)
-            .await
-            .and_then(|m| answer::orchestrator::cost(u, &m)),
-    };
-    let (u, estimated) = usage.unwrap_or_default();
-    let row = store::UsageRow {
-        at: now(),
-        is_follow_up: !history.is_empty(),
-        search_provider: "perplexity".into(),
-        answer_provider: "perplexity".into(),
-        model: s.perplexity_model.clone(),
-        searches: 1,
-        pages: record.pages,
-        tokens_in: u.tokens_in,
-        tokens_out: u.tokens_out,
-        cached_tokens: u.cached_tokens,
-        estimated,
-        cost_usd: record.search_cost.zip(answer_cost).map(|(a, b)| a + b),
-    };
-    with_db(app, "log usage", |c| store::record(c, &row));
-}
-
-/// The model's prices, fetching the catalogue once if it isn't cached yet.
-async fn price_of(
-    app: &AppHandle,
-    answer: &answer::orchestrator::Orchestrator,
-    model: &str,
-) -> Option<answer::orchestrator::ModelInfo> {
-    let find =
-        |list: &Vec<answer::orchestrator::ModelInfo>| list.iter().find(|m| m.id == model).cloned();
-    if let Some(list) = app.state::<Prices>().0.lock().unwrap().as_ref() {
-        return find(list);
-    }
-    let list = answer.list_models().await.ok()?;
-    let found = find(&list);
-    *app.state::<Prices>().0.lock().unwrap() = Some(list);
-    found
 }
 
 /// Where a turn goes in history: its conversation (chosen by the window,
@@ -291,7 +196,7 @@ fn db_call<T>(
 
 #[tauri::command]
 fn get_stats(db: tauri::State<'_, Db>) -> Result<store::Stats, String> {
-    db_call(&db, "read usage", |c| store::stats(c, now()))
+    db_call(&db, "read usage", |c| store::stats(c, turn::now()))
 }
 
 /// Saved conversations, most recently active first.
@@ -320,8 +225,38 @@ fn rename_conversation(db: tauri::State<'_, Db>, id: i64, title: String) -> Resu
     })
 }
 
-pub fn run() {
+/// A launch (`lumen open …`) waiting for the window to take it.
+#[derive(Default)]
+struct PendingLaunch(Mutex<Option<cli::Launch>>);
+
+/// The launch waiting for the window, if any. Taking it clears it.
+#[tauri::command]
+fn take_launch(pending: tauri::State<'_, PendingLaunch>) -> Option<cli::Launch> {
+    pending.0.lock().unwrap().take()
+}
+
+/// Brings the window forward and, if there's a launch, parks it and tells the window.
+fn deliver(app: &AppHandle, launch: Option<cli::Launch>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    if let Some(launch) = launch {
+        *app.state::<PendingLaunch>().0.lock().unwrap() = Some(launch);
+        let _ = app.emit("launch", ());
+    }
+}
+
+pub fn run(launch: Option<cli::Launch>) {
     tauri::Builder::default()
+        // A second `lumen` or `lumen open …` hands its arguments to this one and exits.
+        .plugin(tauri_plugin_single_instance::init(
+            |app, argv, _cwd| match cli::parse(argv.get(1..).unwrap_or_default()) {
+                Ok(cli::Command::Window(launch)) => deliver(app, launch),
+                _ => deliver(app, None),
+            },
+        ))
         .invoke_handler(tauri::generate_handler![
             get_theme,
             key_status,
@@ -336,19 +271,32 @@ pub fn run() {
             list_conversations,
             load_conversation,
             delete_conversation,
-            rename_conversation
+            rename_conversation,
+            take_launch
         ])
         .plugin(tauri_plugin_opener::init())
         .manage(Turns::default())
-        .manage(Prices::default())
-        .manage(Db(Mutex::new(match store::open(&store::path()) {
-            Ok(conn) => Some(conn),
-            Err(err) => {
-                eprintln!("lumen: no history or usage stats, couldn't open the database: {err}");
-                None
-            }
-        })))
+        .manage(turn::PriceCache::default())
+        .manage(PendingLaunch(Mutex::new(launch)))
         .setup(|app| {
+            // The database is opened here, not while the builder is built: that runs in
+            // every process, including a second `lumen` that single-instance exits. Its
+            // recovery would flip a turn the real window is still streaming to stopped.
+            let db = match store::open(&store::path()) {
+                Ok(conn) => {
+                    if let Err(err) = store::recover_streaming(&conn) {
+                        eprintln!("lumen: couldn't tidy up unfinished turns: {err}");
+                    }
+                    Some(conn)
+                }
+                Err(err) => {
+                    eprintln!(
+                        "lumen: no history or usage stats, couldn't open the database: {err}"
+                    );
+                    None
+                }
+            };
+            app.manage(Db(Mutex::new(db)));
             let handle = app.handle().clone();
             match theme::watch::watch(theme::watch::kitty_conf_path(), move |vars| {
                 let _ = handle.emit("theme", vars);

@@ -60,14 +60,19 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
         let _ = std::fs::create_dir_all(dir);
     }
     let conn = Connection::open(path)?;
+    // WAL plus a busy timeout: the window and a `lumen ask` may write at the same time.
+    conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+    conn.busy_timeout(std::time::Duration::from_millis(5000))?;
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     migrate(&conn)?;
-    // A turn still `streaming` at startup was cut short by a crash or quit.
-    conn.execute(
-        "UPDATE turns SET status = 'stopped' WHERE status = 'streaming'",
-        [],
-    )?;
     Ok(conn)
+}
+
+/// Marks turns left `streaming` by a crash or quit as `stopped`. Only the window
+/// calls this, at startup: a `lumen ask` never leaves a `streaming` row, but the
+/// window may be streaming one while a `lumen ask` opens the database.
+pub fn recover_streaming(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute("UPDATE turns SET status = 'stopped' WHERE status = 'streaming'", [])
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
@@ -186,6 +191,18 @@ pub fn begin_turn(
     at: i64,
 ) -> rusqlite::Result<i64> {
     let tx = conn.transaction()?;
+    let id = insert_turn(&tx, conversation_id, position, question, at)?;
+    tx.commit()?;
+    Ok(id)
+}
+
+fn insert_turn(
+    tx: &Connection,
+    conversation_id: i64,
+    position: u32,
+    question: &str,
+    at: i64,
+) -> rusqlite::Result<i64> {
     tx.execute(
         "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)
          ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at",
@@ -200,9 +217,26 @@ pub fn begin_turn(
          VALUES (?1, ?2, ?3, 'streaming', ?4)",
         params![conversation_id, position, question, at],
     )?;
-    let id = tx.last_insert_rowid();
-    tx.commit()?;
-    Ok(id)
+    Ok(tx.last_insert_rowid())
+}
+
+/// Saves a one-turn conversation that has already ended, plus its usage row,
+/// in one transaction. `lumen ask` uses this, so it never leaves a `streaming` row.
+pub fn save_finished_turn(
+    conn: &mut Connection,
+    conversation_id: i64,
+    question: &str,
+    at: i64,
+    end: &TurnEnd,
+    usage: Option<&UsageRow>,
+) -> rusqlite::Result<()> {
+    let tx = conn.transaction()?;
+    let turn = insert_turn(&tx, conversation_id, 0, question, at)?;
+    finish_turn(&tx, turn, end)?;
+    if let Some(row) = usage {
+        record(&tx, row)?;
+    }
+    tx.commit()
 }
 
 /// Saves how a turn ended. Does nothing if its conversation was deleted meanwhile.
@@ -577,12 +611,47 @@ mod tests {
     }
 
     #[test]
-    fn startup_marks_streaming_turns_stopped() {
+    fn only_recovery_marks_streaming_turns_stopped() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("db");
         begin_turn(&mut open(&p).unwrap(), 1, 0, "q", 10).unwrap();
+        // A second open (as `lumen ask` does) must not touch a turn the window is streaming.
         let conn = open(&p).unwrap();
+        assert_eq!(load_conversation(&conn, 1).unwrap()[0].status, "streaming");
+        assert_eq!(recover_streaming(&conn).unwrap(), 1);
         assert_eq!(load_conversation(&conn, 1).unwrap()[0].status, "stopped");
+    }
+
+    #[test]
+    fn uses_wal_so_the_window_and_the_cli_can_share_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = open(&dir.path().join("db")).unwrap();
+        let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+        assert_eq!(mode, "wal");
+        let timeout: i64 = conn.query_row("PRAGMA busy_timeout", [], |r| r.get(0)).unwrap();
+        assert_eq!(timeout, 5000);
+    }
+
+    #[test]
+    fn saves_a_finished_turn_with_its_usage_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        save_finished_turn(&mut conn, 5, "how tall is everest", 10, &done("8849 m"), Some(&row(10, Some(0.01))))
+            .unwrap();
+        let turns = load_conversation(&conn, 5).unwrap();
+        assert_eq!(turns.len(), 1);
+        assert_eq!((turns[0].status.as_str(), turns[0].answer.as_str()), ("done", "8849 m"));
+        assert_eq!(list_conversations(&conn).unwrap()[0].title, "how tall is everest");
+        assert_eq!(stats(&conn, 10).unwrap().all_time.searches, 1);
+    }
+
+    #[test]
+    fn saves_a_finished_turn_without_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        save_finished_turn(&mut conn, 6, "q", 10, &done(""), None).unwrap();
+        assert_eq!(load_conversation(&conn, 6).unwrap().len(), 1);
+        assert_eq!(stats(&conn, 10).unwrap().all_time.searches, 0);
     }
 
     #[test]
