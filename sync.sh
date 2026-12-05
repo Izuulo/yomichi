@@ -2,7 +2,7 @@
 # Copy the live setup INTO this repo (run before committing). install.sh does the reverse on a new machine.
 set -euo pipefail
 cd "$(dirname "$0")"
-R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=.claude"
+R="rsync -a --delete --exclude=.git --exclude=backups --exclude=*.pre-* --exclude=*.bak* --exclude=.claude"
 
 # ~/.config apps (the Hyprland desktop + its tools)
 CONFIGS=(hypr quickshell waybar kitty nvim matugen mako rofi fuzzel cava fastfetch ghostty fish luciole
@@ -18,6 +18,11 @@ cp ~/.local/share/color-schemes/KittyGlass.colors ~/.config/systemsettingsrc con
 cp ~/.config/mimeapps.list config/
 mkdir -p local/share/dbus-1/services
 cp ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service local/share/dbus-1/services/
+
+# skwd-daemon drop-in: run the skwd-wall UI from the fork in ~/Documents/projects/skwd-wall
+# (kept out of config/ so install.sh doesn't replace all of ~/.config/systemd)
+mkdir -p systemd/skwd-daemon.service.d
+cp ~/.config/systemd/user/skwd-daemon.service.d/override.conf systemd/skwd-daemon.service.d/
 
 # strip secrets from copied configs (fill them back in by hand on the new machine)
 if [ -f config/skwd-wall/config.json ]; then
@@ -55,4 +60,6 @@ mkdir -p packages
 pacman -Qqen > packages/pacman.txt
 pacman -Qqem > packages/aur.txt
 flatpak list --app --columns=application > packages/flatpak.txt 2>/dev/null || true
-# refuse to finish if anything secret-looking is left\n~/.local/bin/gitleaks dir . --no-banner --redact >/dev/null 2>&1 || { echo "gitleaks found a possible secret: run  gitleaks dir . -v  and fix before committing"; exit 1; }\necho "synced. review with: git status && git diff --stat"
+# refuse to finish if anything secret-looking is left
+~/.local/bin/gitleaks dir . --no-banner --redact >/dev/null 2>&1 || { echo "gitleaks found a possible secret: run  gitleaks dir . -v  and fix before committing"; exit 1; }
+echo "synced. review with: git status && git diff --stat"

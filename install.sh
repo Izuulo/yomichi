@@ -15,6 +15,9 @@ put() {  # put <src in repo> <dest>
 
 echo "config -> ~/.config"
 for d in config/*; do put "$d" ~/.config/"$(basename "$d")"; done
+echo "skwd-daemon drop-in (UI from the fork; clone it first:"
+echo "  git clone -b custom https://github.com/Izuulo/skwd-wall ~/Documents/projects/skwd-wall)"
+put systemd/skwd-daemon.service.d ~/.config/systemd/user/skwd-daemon.service.d
 echo "home"
 put home/.Xresources ~/.Xresources
 put home/.icons/default ~/.icons/default
