@@ -3,13 +3,30 @@
 set -euo pipefail
 X=$(cd "$(dirname "$0")" && pwd)
 get() {  # get <dir> <url> <branch>
-  if [ -d "$X/$1/.git" ]; then git -C "$X/$1" fetch -q origin && echo "  $1: fetched (on $(git -C "$X/$1" branch --show-current))"
+  if [ -d "$X/$1/.git" ]; then
+    local cur remote
+    cur=$(git -C "$X/$1" branch --show-current)
+    remote=$(git -C "$X/$1" config --get "branch.$cur.remote" 2>/dev/null || true)  # the branch's own remote (skwd-wall's tracks "fork")
+    git -C "$X/$1" fetch -q --tags "${remote:-origin}" && echo "  $1: fetched ${remote:-origin} (on ${cur:-detached HEAD})"
   else git clone -q -b "$3" "$2" "$X/$1" && echo "  $1: cloned $3"; fi
 }
 get skwd-wall https://github.com/Izuulo/skwd-wall-minimal.git custom
 get luciole   https://github.com/noctalia-dev/luciole.git     main
+# The kitty-glass patch only applies on the v1.0.0 tag, so the branch is cut from there, not from main's tip.
 if ! git -C "$X/luciole" rev-parse -q --verify kitty-glass >/dev/null; then
-  git -C "$X/luciole" switch -q -c kitty-glass
-  git -C "$X/luciole" apply "$X/../patches/luciole-kitty-glass.patch" && git -C "$X/luciole" commit -qam "kitty-glass patch"
+  prev=$(git -C "$X/luciole" branch --show-current)
+  git -C "$X/luciole" fetch -q --tags origin
+  if git -C "$X/luciole" switch -q -c kitty-glass v1.0.0 \
+     && git -C "$X/luciole" apply "$X/../patches/luciole-kitty-glass.patch" \
+     && git -C "$X/luciole" commit -qam "kitty-glass patch"; then
+    echo "  luciole: created kitty-glass from v1.0.0 with the patch applied"
+  else
+    # don't leave an unpatched kitty-glass behind (later runs would skip it)
+    git -C "$X/luciole" reset -q --hard 2>/dev/null || true
+    git -C "$X/luciole" switch -q "${prev:-main}" 2>/dev/null || true
+    git -C "$X/luciole" branch -q -D kitty-glass 2>/dev/null || true
+    echo "  luciole: creating kitty-glass from v1.0.0 with patches/luciole-kitty-glass.patch FAILED (patch no longer applies?)" >&2
+    exit 1
+  fi
 fi
 echo "  luciole: build with its README (meson), then copy the binary to ~/.local/bin/luciole"
