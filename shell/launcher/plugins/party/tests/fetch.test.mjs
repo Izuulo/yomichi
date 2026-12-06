@@ -1,7 +1,7 @@
 // node --test plugins/party/tests
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { idFromUrl, walkChain, speciesEntry, spriteUrls, needsTopUp, pokemonStats } from "../scripts/fetchlib.mjs"
+import { idFromUrl, walkChain, speciesEntry, spriteUrls, needsTopUp, pokemonStats, learnset, moveEntry } from "../scripts/fetchlib.mjs"
 
 const sp = (id, name) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${id}/` })
 
@@ -74,12 +74,12 @@ test("needsTopUp: a dex without catch rates gets the species step again", () => 
   assert.equal(needsTopUp({ 1: { name: "Bulbasaur" } }), true)
   assert.equal(needsTopUp({ 1: { captureRate: 45 }, 2: { captureRate: null } }), true)
   const st = [1, 2, 3, 4, 5, 6]
-  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: st }, 2: { captureRate: 0, stats: st } }), false)
+  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: st, learn: [] }, 2: { captureRate: 0, stats: st, learn: [] } }), false)
 })
 
 test("needsTopUp: a dex without base stats gets the species step again", () => {
   assert.equal(needsTopUp({ 1: { captureRate: 45 } }), true)
-  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: [1, 2, 3, 4, 5, 6] } }), false)
+  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: [1, 2, 3, 4, 5, 6], learn: [] } }), false)
 })
 
 const bulbasaurStats = [
@@ -117,4 +117,66 @@ test("spriteUrls: gen-5 animated, then Showdown, then the plain sprite", () => {
   assert.deepEqual(spriteUrls(25, true), [
     `${base}/versions/generation-v/black-white/animated/shiny/25.gif`, `${base}/other/showdown/shiny/25.gif`,
     `${base}/shiny/25.png`])
+})
+
+test("needsTopUp: a dex without learnsets, or no moves.json, gets topped up", () => {
+  const e = { captureRate: 45, stats: [1, 2, 3, 4, 5, 6] }
+  assert.equal(needsTopUp({ 1: e }), true)
+  assert.equal(needsTopUp({ 1: { ...e, learn: [] } }), false)
+  assert.equal(needsTopUp({ 1: { ...e, learn: [] } }, {}), true)
+  assert.equal(needsTopUp({ 1: { ...e, learn: [] } }, null), true)
+  assert.equal(needsTopUp({ 1: { ...e, learn: [] } }, { 33: {} }), false)
+  assert.equal(needsTopUp({}, {}), false)
+})
+
+const vg = id => ({ url: `https://pokeapi.co/api/v2/version-group/${id}/` })
+const how = name => ({ name })
+const lm = (id, details) => ({ move: { url: `https://pokeapi.co/api/v2/move/${id}/` }, version_group_details: details })
+const at = (level, method, group) => ({ level_learned_at: level, move_learn_method: how(method), version_group: vg(group) })
+
+test("learnset: level-up moves of the newest version group, evolution moves at 0, sorted, no duplicates", () => {
+  const json = { moves: [
+    lm(33, [at(1, "level-up", 20), at(1, "level-up", 25)]),
+    lm(85, [at(26, "level-up", 25)]),
+    lm(44, [at(0, "level-up", 25)]),
+    lm(55, [at(0, "evolution", 25)]),
+    lm(14, [at(0, "machine", 25)]),
+    lm(98, [at(9, "level-up", 20)]),
+    lm(45, [at(20, "level-up", 25), at(1, "level-up", 25)]),
+  ] }
+  assert.deepEqual(learnset(json), [[0, 44], [0, 55], [1, 33], [1, 45], [26, 85]])
+  assert.deepEqual(learnset({ moves: [lm(98, [at(9, "level-up", 20)])] }), [[9, 98]])
+  assert.deepEqual(learnset({ moves: [] }), [])
+  assert.deepEqual(learnset(null), [])
+})
+
+const en = (name) => [{ name, language: { name: "en" } }, { name: "x", language: { name: "de" } }]
+const META0 = { category: { name: "damage" }, ailment: { name: "none" }, ailment_chance: 0, stat_chance: 0, drain: 0,
+                healing: 0, crit_rate: 0, flinch_chance: 0, min_hits: null, max_hits: null, min_turns: null, max_turns: null }
+
+test("moveEntry: the fields the engine reads", () => {
+  const thunderbolt = { id: 85, name: "thunderbolt", names: en("Thunderbolt"), type: { name: "electric" },
+    damage_class: { name: "special" }, power: 90, accuracy: 100, pp: 15, priority: 0, target: { name: "selected-pokemon" },
+    stat_changes: [], flavor_text_entries: [{ flavor_text: "Old.", language: { name: "en" } },
+                                            { flavor_text: "A strong electric\nblast.", language: { name: "en" } }],
+    meta: { ...META0, category: { name: "damage+ailment" }, ailment: { name: "paralysis" }, ailment_chance: 10 } }
+  assert.deepEqual(moveEntry(thunderbolt), { name: "Thunderbolt", type: "electric", cat: "special", power: 90, acc: 100,
+    pp: 15, prio: 0, target: "selected-pokemon", text: "A strong electric blast.",
+    meta: { category: "damage+ailment", ailment: "paralysis", ailmentChance: 10, statChanges: [], statChance: 0, drain: 0,
+            healing: 0, critRate: 0, flinch: 0, minHits: 0, maxHits: 0, minTurns: 0, maxTurns: 0 } })
+
+  const toxic = { ...thunderbolt, id: 92, names: en("Toxic"), type: { name: "poison" }, damage_class: { name: "status" },
+    power: null, accuracy: 90, pp: 10, meta: { ...META0, category: { name: "ailment" }, ailment: { name: "poison" } } }
+  const t = moveEntry(toxic)
+  assert.deepEqual([t.cat, t.power, t.acc, t.meta.ailment], ["status", 0, 90, "bad-poison"])
+
+  const sd = { ...thunderbolt, id: 14, names: en("Swords Dance"), type: { name: "normal" }, damage_class: { name: "status" },
+    power: null, accuracy: null, pp: 20, target: { name: "user" }, stat_changes: [{ change: 2, stat: { name: "attack" } }],
+    meta: { ...META0, category: { name: "net-good-stats" } } }
+  const s = moveEntry(sd)
+  assert.deepEqual([s.acc, s.target, s.meta.ailment, s.meta.statChanges], [0, "user", "", [["atk", 2]]])
+
+  const fury = { ...thunderbolt, id: 31, meta: { ...META0, min_hits: 2, max_hits: 5 } }
+  assert.deepEqual([moveEntry(fury).meta.minHits, moveEntry(fury).meta.maxHits], [2, 5])
+  assert.equal(moveEntry(null), null)
 })
