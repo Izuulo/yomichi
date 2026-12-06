@@ -1,0 +1,14 @@
+{"v":1,
+ "items":[
+  {"kind":"anime","id":-42,"title":"Frieren: Beyond Journey's End","subtitle":"Sousou no Frieren",
+   "cover":"/home/u/.local/share/dev.tankobon.app/thumbs/ab.webp","progress":{"done":12,"total":28},"onServer":true,
+   "next":{"route":"tankobon://resume/anime/-42","label":"S2 E3 · 12:40 left"},"malId":52991,"lastActivity":1733480000},
+  {"kind":"manga","id":7,"title":"Frieren","subtitle":null,"cover":null,"progress":{"done":3,"total":10},"onServer":false,
+   "next":null,"malId":126287,"lastActivity":null},
+  {"kind":"anime","id":3,"title":"Frieren Specials","subtitle":null,"cover":null,"progress":{"done":0,"total":4},"onServer":false,
+   "next":null,"malId":null,"lastActivity":null},
+  {"kind":"anime","id":4,"title":"Frieren Recap","subtitle":null,"cover":null,"progress":{"done":0,"total":1},"onServer":false,
+   "next":null,"malId":null,"lastActivity":null},
+  {"kind":"anime","id":5,"title":"Nothing Alike","subtitle":null,"cover":null,"progress":{"done":0,"total":1},"onServer":false,
+   "next":null,"malId":null,"lastActivity":null}],
+ "target":{"route":"tankobon://watch/1234","label":"Play S2 E3 · The Land Where Souls Rest","kind":"episode","seriesKind":"anime","seriesId":-42}}

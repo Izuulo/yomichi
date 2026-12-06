@@ -15,6 +15,7 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `!` | the web (Brave Search), or a URL (`! github.com`) | opens the search or site in Brave |
 | `?` | Lumen (if the plugin is installed) | |
 | `:` | the Pokémon party (`plugins/party/README.md`) | opens the face on it; Ctrl+Enter adds a Pokémon |
+| `~` | Tankobon (`plugins/tankobon/README.md`): your library, `~mal …` MyAnimeList, `~>` commands; `~` alone = Continue | opens it in Tankobon; Ctrl+Enter resumes |
 
 ## Guide
 **Ctrl+/** (rebindable in Settings → Keybinds) opens a card under the bar: the prefixes, Spotlight's own keys, the faces
@@ -94,7 +95,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `id` | required | `[a-z][a-z0-9-]*`, the folder's name |
 | `name` | id | shown name |
 | `section` | name | header above this plugin's results |
-| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ? :`) |
+| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ? : ~`) |
 | `keywords` | [] | for faces: typing one offers "Open <faceTitle>" |
 | `order` | 50 | section order (apps 10, shortcuts 12, panels 15, calc 20, windows 25, actions 30, files 40, web 99) |
 | `weight` | 1 | multiplies scores (Top Hit competition) |

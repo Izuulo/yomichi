@@ -1,0 +1,6 @@
+{"v":1,
+ "watching":[{"kind":"anime","id":-42,"title":"Frieren: Beyond Journey's End","subtitle":null,"cover":null,
+   "progress":{"done":12,"total":28},"onServer":true,"next":{"route":"tankobon://resume/anime/-42","label":"S2 E3 · 12:40 left"},
+   "malId":52991,"lastActivity":1733480000}],
+ "reading":[{"kind":"manga","id":7,"title":"Berserk","subtitle":null,"cover":null,"progress":{"done":26,"total":40},
+   "onServer":false,"next":{"route":"tankobon://resume/series/7","label":"Ch. 27 · p. 14"},"malId":2,"lastActivity":1733400000}]}
