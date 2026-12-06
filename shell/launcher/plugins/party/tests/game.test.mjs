@@ -4,6 +4,8 @@ import assert from "node:assert/strict"
 import { load, plain } from "../../../tests/load.mjs"
 
 const P = load(new URL("../party.js", import.meta.url).pathname)
+const St = load(new URL("../stats.js", import.meta.url).pathname)
+const ZERO = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
 
 // A tiny dex: Pichu -> Pikachu (lv 20, friendship stand-in) -> Raichu (lv 30), Bulbasaur 16 -> Ivysaur 32 -> Venusaur,
 // Eevee branches (water / thunder stone, friendship at 30), Ditto doesn't evolve.
@@ -36,13 +38,18 @@ test("roll uses the dice for shiny (1 in 64) and nature", () => {
 
 test("newGame forms a team of one at level 5 with today's count as the baseline", () => {
   const s = game()
-  assert.equal(s.version, 2)
+  assert.equal(s.version, 3)
+  assert.equal(s.box, undefined)
+  assert.equal(s.boxes.length, 32)
+  assert.ok(s.boxes.every(b => b.length === 30 && b.every(x => x === null)))
   assert.equal(s.start, "2026-12-05")
   assert.equal(s.baseline, 100)
   assert.equal(s.xpHanded, 0)
   assert.equal(s.team.length, 1)
   assert.deepEqual(s.team[0], { uid: 1, species: 1, nickname: "", level: 5, xp: 0, shiny: false, nature: "Hardy",
-                                joined: "2026-12-05", waiting: false })
+                                joined: "2026-12-05", waiting: false, ivs: plain(St.ivs(0, 1)), evs: ZERO,
+                                met: { how: "starter", route: "", level: 5, date: "2026-12-05" } })
+  assert.deepEqual(plain(P.newGame("2026-12-05", 0, 1, HARDY, DEX, 0, 77).state).team[0].ivs, plain(St.ivs(77, 1)))
   assert.deepEqual(s.caught, [1])
   assert.deepEqual(s.seen, [1])
   assert.equal(s.nextUid, 2)
@@ -56,9 +63,69 @@ test("only the first of a chain may join; the seventh goes to the box", () => {
   assert.equal(s.team.length, 6)
   const r = P.join(s, 172, DEX, { shiny: true, nature: "Jolly" }, "2026-12-06")
   assert.equal(r.state.team.length, 6)
-  assert.equal(r.state.box.length, 1)
-  assert.deepEqual(plain(r.events), [{ type: "joined", uid: 7, species: 172, shiny: true, where: "box" }])
+  assert.equal(r.state.boxes[0][0].uid, 7)
+  assert.deepEqual(plain(r.state.boxes[0][0].met), { how: "joined", route: "", level: 5, date: "2026-12-06" })
+  assert.deepEqual(plain(r.events), [{ type: "joined", uid: 7, species: 172, shiny: true, where: "box", box: 0 }])
   assert.deepEqual(plain(r.state.caught), [1, 132, 172])
+})
+
+test("join: the boxes are full", () => {
+  let s = game()
+  for (let i = 0; i < 5; i++) s = plain(P.join(s, 132, DEX, HARDY, "2026-12-05").state)
+  let uid = 100
+  s.boxes = s.boxes.map(b => b.map(() => ({ ...s.team[1], uid: uid++ })))
+  s.nextUid = uid
+  assert.equal(P.join(s, 132, DEX, HARDY, "2026-12-05").error, "The boxes are full")
+})
+
+test("member: IVs from the seed and uid, zero EVs, met when given", () => {
+  const met = { how: "caught", route: "meadow", level: 4, date: "2026-12-06" }
+  const m = plain(P.member(4, 25, HARDY, "2026-12-06", met, 9))
+  assert.deepEqual(m.ivs, plain(St.ivs(9, 4)))
+  assert.deepEqual(m.evs, ZERO)
+  assert.deepEqual(m.met, met)
+  assert.equal(plain(P.member(4, 25, HARDY, "2026-12-06")).met, undefined)
+})
+
+test("fillMember keeps good IVs, EVs and met, and repairs bad ones", () => {
+  const base = { uid: 3, species: 25, level: 9, xp: 1 }
+  const ivs = { hp: 31, atk: 0, def: 7, spa: 8, spd: 9, spe: 10 }
+  const evs = { hp: 252, atk: 252, def: 6, spa: 0, spd: 0, spe: 0 }
+  const met = { how: "hatched", route: "cave", level: 5, date: "2026-12-06" }
+  const good = plain(P.fillMember({ ...base, ivs, evs, met }, 5))
+  assert.deepEqual([good.ivs, good.evs, good.met], [ivs, evs, met])
+  const fresh = plain(P.fillMember(base, 5))
+  assert.deepEqual(fresh.ivs, plain(St.ivs(5, 3)))
+  assert.deepEqual(fresh.evs, ZERO)
+  assert.equal(fresh.met, undefined)
+  for (const bad of [{ ...ivs, hp: 32 }, { ...ivs, atk: 1.5 }, { hp: 1 }, "x", null])
+    assert.deepEqual(plain(P.fillMember({ ...base, ivs: bad }, 5)).ivs, plain(St.ivs(5, 3)))
+  for (const bad of [{ ...evs, def: 7 }, { ...evs, hp: 253 }, { ...evs, spa: -1 }, { hp: 1 }, 4])
+    assert.deepEqual(plain(P.fillMember({ ...base, evs: bad }, 5)).evs, ZERO)
+  for (const bad of [{ ...met, how: "stolen" }, { ...met, route: 3 }, { ...met, level: "5" }, { ...met, date: null }, "x"])
+    assert.equal(plain(P.fillMember({ ...base, met: bad }, 5)).met, undefined)
+  assert.deepEqual(plain(P.fillMember({ ...base, met: { ...met, extra: 1 } }, 5)).met, met)
+})
+
+test("find, at, members, move and setWall go through the boxes", () => {
+  let s = game()
+  for (const sp of [132, 172]) s = plain(P.join(s, sp, DEX, HARDY, "2026-12-05").state)
+  s = plain(P.move(s, 2, { where: "box", box: 3, slot: 7 }).state)
+  assert.deepEqual(plain(P.find(s, 2)), { where: "box", box: 3, slot: 7 })
+  assert.equal(P.at(s, P.find(s, 2)).uid, 2)
+  assert.deepEqual(plain(P.members(s)).map(m => m.uid), [1, 3, 2])
+  assert.equal(P.move(s, 1, { where: "box", box: 0, slot: 0 }).error, undefined)
+  s = plain(P.move(s, 2, { where: "team", index: 9 }).state)
+  assert.deepEqual(s.team.map(m => m.uid), [1, 3, 2])
+  for (let i = 0; i < 3; i++) s = plain(P.join(s, 132, DEX, HARDY, "2026-12-05").state)
+  s = plain(P.join(s, 132, DEX, HARDY, "2026-12-05").state)
+  assert.equal(P.move(s, P.members(s)[6].uid, { where: "team", index: 6 }).error, "The team is full")
+  assert.equal(plain(P.setWall(s, 2, 9).state).boxWalls[2], 9)
+  assert.equal(P.setWall(s, 32, 9).error, "No such slot")
+  // evolve, rename and candy reach a boxed member
+  s = plain(P.move(s, 1, { where: "box", box: 5, slot: 5 }).state)
+  s = plain(P.rename(s, 1, "Bulby").state)
+  assert.equal(s.boxes[5][5].nickname, "Bulby")
 })
 
 test("addXp levels up across several levels and stops at 100", () => {
@@ -71,10 +138,10 @@ test("addXp levels up across several levels and stops at 100", () => {
   assert.equal(top.member.xp, 0)
 })
 
-test("share: leader 60 % and the rest equally; Exp. Share splits equally; natures multiply", () => {
+test("share: leader 60 % and the rest equally; Exp. Share splits equally; natures don't change XP", () => {
   assert.deepEqual(plain(P.share(1000, [{ nature: "Hardy" }], false)), [1000])
   assert.deepEqual(plain(P.share(1000, [{ nature: "Hardy" }, { nature: "Hardy" }, { nature: "Hardy" }], false)), [600, 200, 200])
-  assert.deepEqual(plain(P.share(900, [{ nature: "Hardy" }, { nature: "Jolly" }, { nature: "Bold" }], true)), [300, 330, 285])
+  assert.deepEqual(plain(P.share(900, [{ nature: "Hardy" }, { nature: "Jolly" }, { nature: "Bold" }], true)), [300, 300, 300])
 })
 
 test("sync hands out the difference and is idempotent", () => {
@@ -201,8 +268,14 @@ test("management: leader, move, box and back, nicknames, Exp. Share", () => {
   assert.deepEqual(s.team.map(m => m.uid), [1, 3, 2])
   s = plain(P.toBox(s, 3).state)
   assert.deepEqual(s.team.map(m => m.uid), [1, 2])
-  assert.deepEqual(s.box.map(m => m.uid), [3])
+  assert.equal(s.boxes[0][0].uid, 3)
   s = plain(P.fromBox(s, 3).state)
+  assert.deepEqual(s.team.map(m => m.uid), [1, 2, 3])
+  assert.equal(s.boxes[0][0], null)
+  s = plain(P.toBox(s, 2, 4).state)
+  assert.equal(s.boxes[4][0].uid, 2)
+  s = plain(P.fromBox(s, 2).state)
+  s = plain(P.moveSlot(s, 2, -1).state)
   assert.deepEqual(s.team.map(m => m.uid), [1, 2, 3])
   assert.equal(P.toBox(plain(P.newGame("2026-12-05", 0, 1, HARDY, DEX).state), 1).error, "The team needs one Pokémon")
   s = plain(P.rename(s, 2, "  Sparky the Great Mouse  ").state)
@@ -216,8 +289,8 @@ test("management: leader, move, box and back, nicknames, Exp. Share", () => {
 test("fromBox refuses a full team", () => {
   let s = game()
   for (let i = 0; i < 6; i++) s = plain(P.join(s, 132, DEX, HARDY, "2026-12-05").state)
-  assert.equal(s.box.length, 1)
-  assert.equal(P.fromBox(s, s.box[0].uid).error, "The team is full")
+  assert.equal(s.boxes[0][0].uid, 7)
+  assert.equal(P.fromBox(s, 7).error, "The team is full")
 })
 
 test("teamLevel sums the team only", () => {

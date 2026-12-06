@@ -63,13 +63,10 @@ test("level n -> n+1 costs 300 + 5n, 54 450 XP to level 100", () => {
   assert.equal(total, 54450)
 })
 
-test("natures: 25, speed ones learn fastest", () => {
+test("natures: the 25 of the games, raising one stat and lowering another", () => {
   assert.equal(Object.keys(P.NATURES).length, 25)
-  assert.equal(P.natureMultiplier("Jolly"), 1.1)
-  assert.equal(P.natureMultiplier("Adamant"), 1.05)
-  assert.equal(P.natureMultiplier("Bold"), 0.95)
-  assert.equal(P.natureMultiplier("Hardy"), 1)
-  assert.equal(P.natureMultiplier("nonsense"), 1)
+  assert.deepEqual(plain(P.NATURES.Jolly), { up: "spe", down: "spa" })
+  assert.equal(P.natureMultiplier, undefined)
 })
 
 test("rank by total level", () => {

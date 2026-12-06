@@ -76,6 +76,7 @@ test("an egg hatches at its need into a Lv 5 member, in the team or the box", ()
   assert.equal(h[0].where, "team")
   const m = r.state.team.find(x => x.uid === h[0].uid)
   assert.equal(m.species, 163)
+  assert.deepEqual(m.met, { how: "hatched", route: "meadow", level: 5, date: "2026-12-06" })
   assert.equal(m.level, 5)
   assert.equal(m.shiny, h[0].shiny)
   assert.deepEqual(r.state.eggs, [])
@@ -83,13 +84,25 @@ test("an egg hatches at its need into a Lv 5 member, in the team or the box", ()
 
   const full = game(1, { eggs: [{ id: 1, species: 161, steps: 7199, need: 7200 }], nextEgg: 2 })
   for (let i = 0; i < 5; i++) full.team.push(Object.assign({}, full.team[0], { uid: 50 + i }))
-  assert.equal(of(run(full, T0 + MIN).events, "hatched")[0].where, "box")
+  const boxed = of(run(full, T0 + MIN).events, "hatched")[0]
+  assert.equal(boxed.where, "box")
+  assert.equal(boxed.box, 0)
+})
+
+test("with every box full an egg waits at its need", () => {
+  const s = game(1, { eggs: [{ id: 1, species: 161, steps: 7199, need: 7200 }], nextEgg: 2 })
+  for (let i = 0; i < 5; i++) s.team.push(Object.assign({}, s.team[0], { uid: 50 + i }))
+  s.boxes = s.boxes.map((b, k) => b.map((_, i) => Object.assign({}, s.team[0], { uid: 100 + k * 30 + i })))
+  const r = run(s, T0 + MIN)
+  assert.equal(of(r.events, "hatched").length, 0)
+  assert.deepEqual(r.state.eggs, [{ id: 1, species: 161, steps: 7200, need: 7200 }])
+  assert.equal(r.state.nextUid, s.nextUid)
 })
 
 test("hatchlings are shiny about 1 in 128", () => {
-  const eggs = Array.from({ length: 4000 }, (_, i) => ({ id: i + 1, species: 161, steps: 7199, need: 7200 }))
-  const r = run(game(2, { eggs, nextEgg: 4001 }), T0 + MIN)
-  const h = of(r.events, "hatched")
+  // 5 saves of 800 eggs: 4000 hatchlings, each save's 965 places (team and boxes) hold its 800
+  const eggs = Array.from({ length: 800 }, (_, i) => ({ id: i + 1, species: 161, steps: 7199, need: 7200 }))
+  const h = [2, 3, 4, 5, 6].flatMap(seed => of(run(game(seed, { eggs, nextEgg: 801 }), T0 + MIN).events, "hatched"))
   assert.equal(h.length, 4000)
   const shiny = h.filter(e => e.shiny).length
   assert.ok(shiny >= 10 && shiny <= 70, "shiny " + shiny)

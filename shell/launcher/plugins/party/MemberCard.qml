@@ -1,8 +1,10 @@
 // One team or box member: sprite, name, level with an XP bar, types and nature. The leader has a ring in the
-// accent colour, a member waiting to evolve says so, shinies get a ✨. Click selects, double click activates.
+// accent colour, a member waiting to evolve says so, shinies get a ✨. Click selects, double click activates, a press
+// that moves a few pixels becomes a drag (dragStarted / dragMoved / dragEnded, points in the card's coordinates).
 import QtQuick
 import "../../core"
 import "party.js" as Party
+import "stats.js" as Stats
 
 Rectangle {
     id: card
@@ -15,9 +17,15 @@ Rectangle {
     property bool compact: false             // the box: smaller, no nature line
     signal clicked()
     signal activated()
+    signal dragStarted(real x, real y)
+    signal dragMoved(real x, real y)
+    signal dragEnded(real x, real y)
+    signal dragCanceled()
     readonly property var c: api ? api.colors : ({})
     readonly property string font: api ? api.font : ""
     readonly property var info: member && dex[member.species] ? dex[member.species] : null
+    readonly property var fx: member ? Stats.natureEffect(member.nature) : null
+    readonly property string upText: fx && fx.up ? " · +" + Stats.SHORT[fx.up] : ""
     readonly property real progress: !member || member.level >= 100 ? 1 : member.xp / Party.levelCost(member.level)
 
     radius: 14
@@ -81,7 +89,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             visible: !card.compact || card.member && card.member.waiting
-            text: !card.member ? "" : card.member.waiting ? "Ready to evolve" : card.member.nature + (card.leader ? " · leader" : "")
+            text: !card.member ? "" : card.member.waiting ? "Ready to evolve" : card.member.nature + card.upText + (card.leader ? " · leader" : "")
             font.family: card.font
             font.pixelSize: 11
             font.weight: card.member && card.member.waiting ? Font.DemiBold : Font.Normal
@@ -90,7 +98,23 @@ Rectangle {
     }
     Press {
         id: press
-        onClicked: card.clicked()
+        preventStealing: true
+        property point start
+        property bool dragging: false
+        property bool dropped: false             // this press became a drag: its release is not a click
+        onPressed: mouse => { start = Qt.point(mouse.x, mouse.y); dragging = false; dropped = false }
+        onPositionChanged: mouse => {
+            if (!pressed || !card.member) return
+            if (!dragging && Math.abs(mouse.x - start.x) + Math.abs(mouse.y - start.y) > 6) {
+                dragging = true
+                dropped = true
+                card.dragStarted(start.x, start.y)
+            }
+            if (dragging) card.dragMoved(mouse.x, mouse.y)
+        }
+        onReleased: mouse => { if (dragging) { dragging = false; card.dragEnded(mouse.x, mouse.y) } }
+        onCanceled: if (dragging) { dragging = false; card.dragCanceled() }
+        onClicked: if (!dropped) card.clicked()
         onDoubleClicked: card.activated()
     }
 }

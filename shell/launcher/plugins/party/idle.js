@@ -5,12 +5,14 @@
 // See docs/specs/2026-12-05-party-idle-design.md.
 .import "party.js" as Party
 .import "routes.js" as Routes
+.import "dice.js" as Dice
+.import "stats.js" as Stats
+.import "box.js" as Box
 
 var IDLE = {
     maxMs: 86400000,        // at most 24 h are simulated; older time is skipped
     tickMs: 60000,          // one tick = one minute
     encounterPer: 30,       // encounter chance per tick = pace / 30
-    boxMax: 120,
     wildShiny: 256,         // a caught wild Pokémon is shiny 1 in 256
     eggOdds: 40,            // a win finds an egg 1 in 40
     eggMax: 3,              // eggs carried at most; an extra find pays eggExtra
@@ -27,27 +29,9 @@ var IDLE = {
 }
 
 // ---- dice ----
-function hash(a, b) {
-    let h = (a >>> 0) ^ 0x9e3779b9
-    h = Math.imul(h ^ (b >>> 0), 0x85ebca6b)
-    h ^= h >>> 13
-    h = Math.imul(h, 0xc2b2ae35)
-    h ^= h >>> 16
-    h = Math.imul(h ^ 0x27d4eb2f, 0x165667b1)
-    h ^= h >>> 15
-    return h >>> 0
-}
+function hash(a, b) { return Dice.hash(a, b) }
 // mulberry32 seeded with hash(seed, tick): a function giving numbers in [0, 1).
-function rng(seed, tick) {
-    let a = hash(seed, tick)
-    return function () {
-        a = (a + 0x6d2b79f5) >>> 0
-        let t = a
-        t = Math.imul(t ^ (t >>> 15), t | 1)
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-    }
-}
+function rng(seed, tick) { return Dice.rng(seed, tick) }
 function pickWeighted(list, rand) {
     let total = 0
     for (const p of list) total += p.weight
@@ -124,10 +108,17 @@ function toldWithin(s, type, why, ms) {
     }
     return false
 }
-function place(s, m) {
-    const where = s.team.length < Party.PACE.teamSize ? "team" : "box"
-    s[where].push(m)
-    return where
+// Room for one more: the team, or a free box slot.
+function hasRoom(s) { return s.team.length < Party.PACE.teamSize || !!Box.firstFree(s) }
+// Puts a new member in the team or the first free box slot; the event fields { where } or { where: "box", box }.
+function place(s, m) { return Party.place(s, m) }
+
+// A won encounter's EVs: the wild species' yield to the one that fought, or to the whole team with Exp. Share.
+function giveEvs(s, species, by, dex) {
+    const y = dex && dex[species] && dex[species].evYield
+    if (!y) return
+    for (const m of s.team)
+        if (s.expShare || m.uid === by) m.evs = Stats.addEvs(m.evs, y)
 }
 
 function giveXp(s, xp, dex, ms, events) {
@@ -155,7 +146,7 @@ function tryCatch(s, species, level, dex, ms, day, rand, events) {
     const isNew = s.caught.indexOf(species) < 0
     if (s.catchRule === "off" || (s.catchRule !== "always" && !isNew)) return
     const ball = pickBall(s, isNew)
-    const why = !ball ? "balls" : (s.team.length >= Party.PACE.teamSize && s.box.length >= IDLE.boxMax ? "box" : "")
+    const why = !ball ? "balls" : (hasRoom(s) ? "" : "box")
     if (why) {
         if (!toldWithin(s, "noThrow", why, ms)) note(s, events, { t: ms, type: "noThrow", why: why, species: species })
         return
@@ -166,11 +157,13 @@ function tryCatch(s, species, level, dex, ms, day, rand, events) {
         note(s, events, { t: ms, type: "fled", species: species, ball: ball })
         return
     }
-    const m = Party.member(s.nextUid++, species, { shiny: rand() < 1 / IDLE.wildShiny, nature: pickNature(rand) }, day)
+    const m = Party.member(s.nextUid++, species, { shiny: rand() < 1 / IDLE.wildShiny, nature: pickNature(rand) }, day,
+                           { how: "caught", route: s.route, level: level, date: day }, s.seed)
     m.level = level
-    const where = place(s, m)
+    const p = place(s, m)
     Party.addCaught(s, species)
-    note(s, events, { t: ms, type: "caught", uid: m.uid, species: species, level: level, shiny: m.shiny, ball: ball, where: where })
+    note(s, events, Object.assign({ t: ms, type: "caught", uid: m.uid, species: species, level: level, shiny: m.shiny,
+                                    ball: ball }, p))
 }
 
 function encounter(s, r, dex, ms, day, rand, events) {
@@ -185,6 +178,7 @@ function encounter(s, r, dex, ms, day, rand, events) {
     if (!won) return
     s.wallet += money
     giveXp(s, level * IDLE.winXp, dex, ms, events)
+    giveEvs(s, species, f.by, dex)
     findEgg(s, r, dex, ms, rand, events)
     tryCatch(s, species, level, dex, ms, day, rand, events)
 }
@@ -219,17 +213,20 @@ function findEgg(s, r, dex, ms, rand, events) {
     s.eggs.push(egg)
     note(s, events, { t: ms, type: "egg", kept: true, id: egg.id, species: egg.species })
 }
-// Every egg walks `steps`; one that reaches its need hatches at Lv 5 (shiny 1 in 128) into the team or the box.
+// Every egg walks `steps`; one that reaches its need hatches at Lv 5 (shiny 1 in 128) into the team or a box. With
+// every box full it waits at its need (no dice used) until there is room.
 function walkEggs(s, steps, dex, ms, day, rand, events) {
     if (!s.eggs.length) return
     const left = []
     for (const egg of s.eggs) {
         egg.steps = Math.min(egg.need, egg.steps + steps)
-        if (egg.steps < egg.need) { left.push(egg); continue }
-        const m = Party.member(s.nextUid++, egg.species, { shiny: rand() < 1 / IDLE.eggShiny, nature: pickNature(rand) }, day)
-        const where = place(s, m)
+        if (egg.steps < egg.need || !hasRoom(s)) { left.push(egg); continue }
+        const m = Party.member(s.nextUid++, egg.species, { shiny: rand() < 1 / IDLE.eggShiny, nature: pickNature(rand) }, day,
+                               { how: "hatched", route: s.route, level: Party.PACE.joinLevel, date: day }, s.seed)
+        const p = place(s, m)
         Party.addCaught(s, egg.species)
-        note(s, events, { t: ms, type: "hatched", egg: egg.id, uid: m.uid, species: egg.species, shiny: m.shiny, where: where })
+        note(s, events, Object.assign({ t: ms, type: "hatched", egg: egg.id, uid: m.uid, species: egg.species,
+                                        shiny: m.shiny }, p))
     }
     s.eggs = left
 }

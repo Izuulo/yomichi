@@ -53,8 +53,36 @@ Rules: `idle.js` (walking, encounters, catching, eggs), `routes.js` (8 routes, t
   Dex (₽ 500–10,600 by catch rate; not legendaries). Unseen species are silhouettes.
 - **While you were away:** after time away, `:` starts with a summary row; Enter (or the Log tab) marks it read.
 
-The idle game needs catch rates in `dex.json`: an older download gets a red notice in the face, and a click tops it up
-(~1,025 small requests).
+The idle game needs catch rates and base stats in `dex.json`: an older download gets a red bar at the bottom of the
+face, and a click tops it up (~1,025 small requests).
+
+## Boxes and the summary
+Spec `docs/specs/2026-12-06-party-box-design.md`.
+- **Boxes:** 32 boxes of 30 (6 × 5), like the games. New Pokémon join the team, or the first free box slot. With every
+  box full, catching stops and eggs wait. Each box has one of 16 wallpapers (W cycles it; our own art).
+- **The Box tab:** the selected Pokémon's details on the left, the box on the right with ◀ Box N ▶ above it, the team
+  strip below. Enter picks a Pokémon up (a hand carries it), Enter again puts it down; dropping on a full slot swaps
+  the two. The mouse does the same by dragging; holding a Pokémon over ◀ or ▶ flips the box. The team keeps at least
+  one Pokémon.
+- **Team tab:** drag a card to reorder (slot 1 is the leader); double-click opens the summary.
+- **Summary** (S, or double-click): opens over the face, which grows to 860 × 580 meanwhile. Laid out like the games:
+  info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on a platform with its name plate in
+  the middle, a stat hexagon on the right (nature ▲ red, ▼ blue), the evolution line at the bottom. Tab flips the
+  hexagon between the stats, IVs · EVs and the species' base stats; ← → the previous / next Pokémon. Moves come with
+  milestone B.
+- **Pokédex details** (Shift+Enter on a Dex row): the same page for any species, in the Dex list's order: base stats on
+  the hexagon, category, catch rate (legendary / mythical), EV yield, caught / seen, its Pokédex entry, evolutions. Tab / Shift+Tab switch
+  pages, ← → the previous / next Pokémon, Esc closes.
+
+## Stats
+Stats follow the games' formula: base stats (from the Pokédex), IVs, EVs, level and nature. They are shown now; the
+battles use them from the next milestone (moves and battles).
+- **IVs** (0–31 each) are fixed per Pokémon, rolled from the save's seed and its uid.
+- **EVs** come from wins, like the games: the Pokémon that fought gets the beaten species' EV yield (the whole team with
+  Exp. Share). At most 252 per stat, 510 in all.
+- **Natures** raise one stat by 10 % and lower another by 10 % (five are neutral). They no longer change XP speed.
+- **Met:** where, at what level and when each Pokémon joined (starter, caught, hatched, bought, joined, cheat). Pokémon
+  from before save v3 have no met record.
 
 Ideas from pocket-dots' `poke-team` (github.com/diegoMalagrida/pocket-dots, GPL-3.0). No code was copied; this is
 our own code and style.
@@ -71,19 +99,23 @@ difference, so offline days aren't lost and repeated syncs don't count twice. Sy
 every 15 min, and when the face opens (R syncs now).
 
 ## Keys (in the face)
-Ctrl+Tab / Ctrl+Shift+Tab or Ctrl+1…7 switch tabs (Team, Box, Bag, Dex, Map, Battle, Log). Esc closes the chooser or
+Ctrl+Tab / Ctrl+Shift+Tab or Ctrl+1…8 switch tabs (Team, Box, Bag, Dex, Map, Battle, Log, Saves). Esc closes the chooser or
 nickname first, then goes back to the search. The face opens on a tab with `faceWith party <tab>`.
 
 | key | Team | Box | Dex |
 |---|---|---|---|
-| ← → ↑ ↓ | move between cards | move between cards | ↑ ↓ the list |
-| Enter | evolve (choices by level, or a stone in the bag) | bring back to the team | buy a seen species (the first Pokémon is free) |
+| ← → ↑ ↓ | move between cards | move the cursor (box and team strip; past an edge flips the box) | ↑ ↓ the list |
+| Ctrl+← / → | | previous / next box | |
+| Enter | evolve (choices by level, or a stone in the bag) | pick up / put down (Esc drops it back) | buy a seen species (the first Pokémon is free) |
+| Shift+Enter | | | details: base stats, catch rate, entry |
+| S | summary | summary | |
+| W | | next wallpaper for this box | |
 | Shift+← / → | move the card (slot 1 is the leader) | | |
 | L | make leader | | |
 | N | nickname (empty clears it) | same | |
 | C | Rare Candy: +1 level | same | |
 | D, D again | let it go for ₽ level × 10 (the team keeps one) | same | |
-| B | send to the box (not the last one) | | |
+| B | send to the box shown in the Box tab (not the last one) | bring back to the team | |
 | X | Exp. Share on/off | | |
 | R | sync now | sync now | |
 
@@ -109,8 +141,7 @@ All rules are pure functions in `party.js`, tuned with `PACE`:
 | `shinyOdds` | 64 | 1 in 64, kept through evolution |
 | `teamSize` / `nickMax` | 6 / 12 | |
 
-Natures change learning speed (Speed natures 1.1, Attack / Sp. Atk 1.05, Defense / Sp. Def 0.95). Branching
-evolutions wait for your choice; levels still go up meanwhile. Badges come from total contributions, the rank from
+Branching evolutions wait for your choice; levels still go up meanwhile. Badges come from total contributions, the rank from
 the team's total level.
 
 ## Files
@@ -118,20 +149,24 @@ the team's total level.
   (a broken one is kept as `.broken-<time>` and starts empty, never from a real backup). Real-save archives:
   `party-archive/party-<date-time>.json`.
 - Save: `~/.local/state/yoru/party.json` (`$PARTY_STATE`), written atomically. A daily copy goes to
-  `party-backups/` next to it (last 7). A broken save is kept as `party.json.broken-<time>` and the newest backup is
+  `party-backups/` next to it (last 7). An older save is migrated on load and the old file kept as `party.json.old-<time>`. A broken save is kept as `party.json.broken-<time>` and the newest backup is
   restored, with a notification. A save from a newer version opens read-only.
 - Data: `~/.cache/yoru/pokemon/` (`$PARTY_CACHE`): `dex.json`, `sprites/<id>.gif` (or `.png`), `shiny/<id>.gif`
   (fetched when a shiny joins or evolves).
 
 | file | what |
 |---|---|
-| `party.js` | game rules, save format, contribution query (no I/O) |
+| `party.js` | game rules, save format (v3), contribution query (no I/O) |
+| `box.js` | the 32 boxes: find, take, put, move with swaps, wallpapers (pure, tested) |
+| `stats.js`, `dice.js` | natures, IVs, EVs and the stat formula; the seeded dice (pure, tested) |
+| `BoxTab.qml`, `BoxSlot.qml`, `Wallpaper.qml`, `HandCursor.qml` | the Box tab: details, box grid, team strip, drag and drop |
+| `Summary.qml`, `HexChart.qml` | the summary page over the face; its stat hexagon |
 | `cheats.js` | the test save's cheats (pure, tested) |
 | `SavesTab.qml` | the Saves tab: switch, reset, archives, cheats |
 | `dex.js` | Pokédex lookups and type colours |
 | `Provider.qml` | owns the state: load, sync, save, backups, search results |
 | `idle.js`, `routes.js`, `shop.js`, `gym.js` | the idle game's rules (pure, tested) |
-| `Face.qml` | the face: tabs, keys, the Team and Box grids |
+| `Face.qml` | the face: tabs, keys, the Team grid, the summary layer |
 | `BagTab.qml`, `MapTab.qml`, `BattleTab.qml`, `LogTab.qml` | the other tabs |
 | `Preview.qml` | the preview for Pokédex and member rows |
 | `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer), the gym replay and the menu |
@@ -146,7 +181,8 @@ the team's total level.
 - IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>`,
   `party slot ""|real|test|toggle`, `party reset test`,
   `party leader on|off|toggle|dump` (the walker's state, monitor and platforms) and
-  `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""` …).
+  `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""`, `move <uid> '{"where":"box","box":2,"slot":0}'`,
+  `move <uid> '{"where":"team","index":0}'`, `wall <box> <0–15>`, `toBox <uid> <box>` …).
 - To see a long time away, move `lastTick` back in a scratch save and restart the dev daemon.
 - With the face open: `qs -c spotlight ipc call partyface key Return` (or `shift+Left`, `n`, …) and
   `partyface submit <text>` press keys and submit bar text; both return the face's state as JSON.

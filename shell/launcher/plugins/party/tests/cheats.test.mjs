@@ -48,7 +48,18 @@ test("give adds any species, evolved ones too", () => {
   assert.equal(m.shiny, true)
   assert.ok(plain(r.state).caught.includes(3))
   assert.equal(r.events[0].type, "joined")
+  assert.deepEqual(m.met, { how: "cheat", route: "", level: 5, date: "2026-12-06" })
   assert.equal(C.run("give", s, "test", 99999, false, ctx).error, "Unknown Pokémon")
+  let t = plain(r.state)
+  for (let i = 0; i < 4; i++) t = plain(C.run("give", t, "test", 25, false, ctx).state)
+  const boxed = C.run("give", t, "test", 25, false, ctx)
+  assert.equal(plain(boxed.state).boxes[0][0].species, 25)
+  assert.deepEqual(plain(boxed.events)[0].where, "box")
+  assert.equal(plain(boxed.events)[0].box, 0)
+  const full = plain(boxed.state)
+  full.boxes = full.boxes.map((b, k) => b.map((_, i) => ({ ...full.team[1], uid: 100 + k * 30 + i })))
+  full.nextUid = 2000
+  assert.equal(C.run("give", full, "test", 25, false, ctx).error, "The boxes are full")
 })
 
 test("level sets the level and evolutions settle", () => {
@@ -60,6 +71,9 @@ test("level sets the level and evolutions settle", () => {
   assert.equal(m.species, 3)
   assert.equal(C.run("level", s, "test", 1, 0, ctx).error !== undefined, true)
   assert.equal(C.run("level", s, "test", 99, 10, ctx).error, "No such Pokémon")
+  let t = plain(C.run("give", s, "test", 25, false, ctx).state)
+  t = plain(P.toBox(t, 2, 6).state)
+  assert.equal(plain(C.run("level", t, "test", 2, 12, ctx).state).boxes[6][0].level, 12)
 })
 
 test("hatch opens every egg now", () => {
@@ -84,6 +98,8 @@ test("parse reads the bar text", () => {
   assert.deepEqual(plain(C.parse("level", "30", s, DEX)), { a: 1, b: 30 })
   assert.deepEqual(plain(C.parse("level", "bulbasaur 30", s, DEX)), { a: 1, b: 30 })
   assert.ok(C.parse("level", "mew 30", s, DEX).error)
+  const boxed = plain(P.toBox(plain(C.run("give", s, "test", 25, false, ctx).state), 2, 4).state)
+  assert.deepEqual(plain(C.parse("level", "pikachu 30", boxed, DEX)), { a: 2, b: 30 })
   assert.ok(C.parse("skip", "soon", s, DEX).error)
   assert.equal(C.LIST.map(c => c.name).join(" "), "money item skip give level hatch")
 })

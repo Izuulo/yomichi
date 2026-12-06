@@ -11,6 +11,7 @@ import Quickshell.Io
 import "../../core"
 import "../../lib/match.js" as Match
 import "party.js" as Party
+import "box.js" as Box
 import "dex.js" as Dex
 import "idle.js" as Idle
 import "shop.js" as Shop
@@ -131,18 +132,18 @@ ProviderBase {
             return
         }
         // A save from before the idle game: keep the v1 file next to it before the first v2 write replaces it.
-        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 2 (the old one is kept)" }
+        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 3 (the old one is kept)" }
         status = r.status
         state = r.state
         changed()
         Qt.callLater(tick)
         // Shinies whose sprite isn't fetched yet (the fetch skips the ones it has).
-        const shinies = r.state ? r.state.team.concat(r.state.box).filter(m => m.shiny).map(m => m.species) : []
+        const shinies = r.state ? Party.members(r.state).filter(m => m.shiny).map(m => m.species) : []
         if (shinies.length) { shinyProc.command = ["node", fetchScript, "--shiny", shinies.join(",")]; shinyProc.running = true }
     }
     Process {
         id: keepV1
-        command: ["sh", "-c", 'cp -n -- "$1" "$1.v1-$(date +%s)"', "sh", party.savePath]
+        command: ["sh", "-c", 'cp -n -- "$1" "$1.old-$(date +%s)"', "sh", party.savePath]
     }
     Process {
         id: testBroken
@@ -243,8 +244,7 @@ ProviderBase {
 
     function memberByUid(uid) {
         if (!state) return null
-        const f = Party.find(state, uid)
-        return f ? state[f.where][f.index] : null
+        return Party.at(state, Party.find(state, uid))
     }
 
     // ---- notifications: one per batch of events ----
@@ -260,7 +260,7 @@ ProviderBase {
             const m = memberByUid(e.uid)
             if (m && !icon) icon = spriteFile(m.species, false)
             if (e.type === "joined") lines.push((e.shiny ? "✨ A shiny " : "") + Party.speciesName(dex, e.species)
-                                                + (e.shiny ? "" : " ") + " joined " + (e.where === "box" ? "(to the box)" : "the team") + "!")
+                                                + (e.shiny ? "" : " ") + " joined " + (e.where === "box" ? "(" + boxText(e) + ")" : "the team") + "!")
             else if (e.type === "level" && top[e.uid] === e.to && m) lines.push(name(m) + " → Lv " + e.to)
             else if (e.type === "evolved") lines.push(Party.speciesName(dex, e.from) + " evolved into " + Party.speciesName(dex, e.to) + "!")
             else if (e.type === "canEvolve" && m) lines.push(name(m) + " is ready to evolve")
@@ -309,6 +309,8 @@ ProviderBase {
         if (sm.money) parts.push("+" + money(sm.money))
         return "Since " + clock(sm.since) + ": " + parts.join(", ")
     }
+    // Where a joined / caught / hatched event put the Pokémon: "to Box 3" (old journal entries have no box).
+    function boxText(e) { return typeof e.box === "number" ? "to Box " + (e.box + 1) : "to the box" }
     // One journal entry in words (the Log tab).
     function journalText(e) {
         const sp = id => Party.speciesName(dex, id)
@@ -316,11 +318,11 @@ ProviderBase {
         const who = m ? name(m) : e.species ? sp(e.species) : ""
         switch (e.type) {
         case "encounter": return (e.won ? "Beat" : "Lost to") + " a wild " + sp(e.species) + " Lv " + e.level + (e.money ? " · +" + money(e.money) : "")
-        case "caught": return (e.shiny ? "✨ " : "") + "Caught " + sp(e.species) + " Lv " + e.level + " (" + (e.where === "box" ? "to the box" : "joined the team") + ")"
+        case "caught": return (e.shiny ? "✨ " : "") + "Caught " + sp(e.species) + " Lv " + e.level + " (" + (e.where === "box" ? boxText(e) : "joined the team") + ")"
         case "fled": return sp(e.species) + " broke free of the " + (Shop.ITEMS[e.ball] ? Shop.ITEMS[e.ball].name : "ball")
-        case "noThrow": return e.why === "box" ? "The box is full: no more catching" : "Out of Poké Balls: buy some in the Bag"
+        case "noThrow": return e.why === "box" ? "The boxes are full: no more catching" : "Out of Poké Balls: buy some in the Bag"
         case "egg": return e.kept ? "Found an egg" : "Found an egg but can't carry more: sold for " + money(e.money)
-        case "hatched": return (e.shiny ? "✨ " : "") + sp(e.species) + " hatched (" + (e.where === "box" ? "to the box" : "joined the team") + ")"
+        case "hatched": return (e.shiny ? "✨ " : "") + sp(e.species) + " hatched (" + (e.where === "box" ? boxText(e) : "joined the team") + ")"
         case "level": return who + " grew to Lv " + e.to
         case "evolved": return sp(e.from) + " evolved into " + sp(e.to)
         case "canEvolve": return who + " is ready to evolve"
@@ -419,7 +421,8 @@ ProviderBase {
         save(r.state, r.events)
         return ""
     }
-    // The face's actions: evolve, moveSlot, makeLeader, toBox, fromBox, rename, setExpShare. Returns an error or "".
+    // The face's actions: evolve, moveSlot, makeLeader, move, wall, toBox, fromBox, rename, setExpShare. Returns an error or "".
+    // move: a uid, b the target ({ where: "team", index } or { where: "box", box, slot }, or that as JSON text from IPC).
     function act(fn, a, b) {
         if (!state) return "No team yet"
         if (status !== "ok") return "The save is read-only"
@@ -430,7 +433,13 @@ ProviderBase {
         else if (fn === "evolve") r = Party.evolve(state, a, b, dex)
         else if (fn === "moveSlot") r = Party.moveSlot(state, a, b)
         else if (fn === "makeLeader") r = Party.makeLeader(state, a)
-        else if (fn === "toBox") r = Party.toBox(state, a)
+        else if (fn === "move") {
+            let t = b
+            if (typeof t === "string") { try { t = JSON.parse(t) } catch (e) { return "No such slot" } }
+            r = Party.move(state, a, t)
+        }
+        else if (fn === "wall") r = Party.setWall(state, a, b)
+        else if (fn === "toBox") r = Party.toBox(state, a, typeof b === "number" ? b : 0)
         else if (fn === "fromBox") r = Party.fromBox(state, a)
         else if (fn === "rename") r = Party.rename(state, a, b)
         else if (fn === "setExpShare") r = Party.setExpShare(state, a)
@@ -470,7 +479,7 @@ ProviderBase {
         s.catchRule = rule
         return { state: s, events: [] }
     }
-    // The Pokédex lacks catch rates (downloaded before the idle game): no routes or buying until the top-up.
+    // The Pokédex lacks catch rates or base stats (downloaded before them): the red bar offers the top-up.
     readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex)
 
     // ---- downloading the Pokédex ----
@@ -496,7 +505,7 @@ ProviderBase {
     function where(id) {
         if (!state) return Dex.canJoin(dex, id) ? "can join" : ""
         if (state.team.some(m => m.species === id)) return "in your team"
-        if (state.box.some(m => m.species === id)) return "in your box"
+        if (Box.members(state).some(m => m.species === id)) return "in your box"
         if (state.seen.indexOf(id) < 0) return "not seen yet"
         const price = Shop.speciesPrice(dex, id)
         return price ? "can buy for " + money(price) : "can't be bought"
@@ -535,7 +544,7 @@ ProviderBase {
             if (state) {
                 const has = m => (dex[m.species] ? dex[m.species].types : []).indexOf(type) >= 0
                 state.team.forEach((m, i) => { if (has(m)) out.push(memberRow(m, i, 0.96 - i * 0.001)) })
-                state.box.forEach((m, i) => { if (has(m)) out.push(memberRow(m, -1, 0.95 - i * 0.001)) })
+                Box.members(state).forEach((m, i) => { if (has(m)) out.push(memberRow(m, -1, 0.95 - i * 0.001)) })
             }
             const shownT = out.map(r => r.species)
             Dex.byType(dex, type, 40).forEach((r, i) => { if (shownT.indexOf(r.id) < 0) out.push(dexRow(r.id, 0.9 - i * 0.001)) })
@@ -547,7 +556,7 @@ ProviderBase {
                 const s = Match.best(q, [m.nickname, Dex.name(dex, m.species)])
                 if (s > 0.5) out.push(memberRow(m, i, Math.min(1, s + 0.02)))
             })
-            state.box.forEach(m => {
+            Box.members(state).forEach(m => {
                 const s = Match.best(q, [m.nickname, Dex.name(dex, m.species)])
                 if (s > 0.5) out.push(memberRow(m, -1, s))
             })
@@ -779,7 +788,7 @@ ProviderBase {
             return JSON.stringify({
                 status: party.status, slot: party.slot, hasDex: party.hasDex, syncing: party.syncing, streak: party.streak,
                 team: s ? s.team.map(m => [party.name(m), m.level, m.species, m.waiting]) : [],
-                box: s ? s.box.length : 0, xpHanded: s ? s.xpHanded : 0, contributions: s ? s.contributions : 0,
+                box: s ? Box.count(s) : 0, xpHanded: s ? s.xpHanded : 0, contributions: s ? s.contributions : 0,
                 lastSync: s ? s.lastSync : "", lastError: s ? s.lastError : "", save: party.savePath,
                 wallet: s ? s.wallet : 0, bag: s ? s.bag : {}, route: s ? s.route : "", eggs: s ? s.eggs : [],
                 badges: s ? s.badges : [], journal: s ? s.journal.length : 0, lastTick: s ? s.lastTick : 0,

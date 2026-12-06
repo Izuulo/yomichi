@@ -7,6 +7,7 @@ import { load, plain } from "../../../tests/load.mjs"
 const I = load(new URL("../idle.js", import.meta.url).pathname)
 const P = load(new URL("../party.js", import.meta.url).pathname)
 const R = load(new URL("../routes.js", import.meta.url).pathname)
+const B = load(new URL("../box.js", import.meta.url).pathname)
 const DEX = JSON.parse(fs.readFileSync(new URL("./fixtures/dex.json", import.meta.url), "utf8"))
 const T0 = Date.UTC(2026, 11, 6, 0, 0, 0)
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR
@@ -183,12 +184,16 @@ test("caught Pokémon come at the wild level, go to the team, then the box", () 
   assert.deepEqual(caught.slice(0, 5).map(e => e.where), ["team", "team", "team", "team", "team"])
   assert.ok(caught.slice(5).every(e => e.where === "box"))
   assert.equal(r.state.team.length, 6)
-  assert.equal(r.state.box.length, caught.length + of(r.events, "hatched").length - 5)
+  assert.equal(B.count(r.state), caught.length + of(r.events, "hatched").length - 5)
   for (const e of caught) {
-    const m = r.state.team.concat(r.state.box).find(x => x.uid === e.uid)
+    const f = plain(P.find(r.state, e.uid))
+    const m = P.at(r.state, f)
     assert.ok(m, "member " + e.uid)
     assert.equal(m.species, e.species)
     assert.ok(Object.keys(P.NATURES).includes(m.nature))
+    assert.deepEqual(m.met, { how: "caught", route: "meadow", level: e.level, date: "2026-12-06" })
+    if (e.where === "box") assert.equal(e.box, f.box)
+    else assert.equal(e.box, undefined)
   }
   const first = r.state.team[1]
   assert.equal(first.level, caught[0].level)
@@ -208,11 +213,38 @@ test("box full: no throw", () => {
   const s = game(3, { catchRule: "always", bag: { poke: 50 } })
   const mk = uid => ({ uid, species: 161, nickname: "", level: 5, xp: 0, shiny: false, nature: "Hardy", joined: "2026-12-06", waiting: false })
   for (let i = 0; i < 5; i++) s.team.push(mk(100 + i))
-  for (let i = 0; i < 120; i++) s.box.push(mk(200 + i))
+  for (let b = 0; b < 32; b++) for (let i = 0; i < 30; i++) s.boxes[b][i] = mk(200 + b * 30 + i)
   const r = run(s, T0 + DAY)
   assert.equal(of(r.events, "caught").length, 0)
   assert.ok(of(r.events, "noThrow").every(e => e.why === "box"))
   assert.equal(r.state.bag.poke, 50)
+})
+
+// The fixture dex with an EV yield of 1 HP and 2 Speed on every species.
+const EVDEX = Object.fromEntries(Object.entries(DEX).map(([k, v]) => [k, { ...v, evYield: { hp: 1, spe: 2 } }]))
+
+test("a win gives the wild species' EV yield to the one that fought", () => {
+  const s = game(3, { catchRule: "off" })
+  s.team.push({ ...s.team[0], uid: s.nextUid++, species: 161, level: 30 })
+  const r = run(s, T0 + DAY, EVDEX)
+  const wins = of(r.events, "encounter").filter(e => e.won)
+  assert.ok(wins.length > 0)
+  for (const m of r.state.team) {
+    const n = wins.filter(e => e.by === m.uid).length
+    assert.deepEqual(m.evs, { hp: n, atk: 0, def: 0, spa: 0, spd: 0, spe: 2 * n }, "uid " + m.uid)
+  }
+  const none = run(s, T0 + DAY)
+  assert.ok(none.state.team.every(m => m.evs.hp === 0))
+})
+
+test("with Exp. Share every team member gets the EVs", () => {
+  const s = game(3, { catchRule: "off", expShare: true })
+  s.team.push({ ...s.team[0], uid: s.nextUid++, species: 161, level: 30 })
+  const r = run(s, T0 + DAY, EVDEX)
+  const n = of(r.events, "encounter").filter(e => e.won).length
+  assert.ok(n > 0)
+  for (const m of r.state.team.filter(m => m.uid <= 2))   // later ones (hatched) joined midway
+    assert.deepEqual(m.evs, { hp: n, atk: 0, def: 0, spa: 0, spd: 0, spe: 2 * n })
 })
 
 test("the journal keeps the last 200 entries", () => {
