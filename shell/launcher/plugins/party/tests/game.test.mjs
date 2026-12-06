@@ -34,14 +34,15 @@ test("roll uses the dice for shiny (1 in 64) and nature", () => {
 
 test("newGame forms a team of one at level 5 with today's count as the baseline", () => {
   const s = game()
-  assert.equal(s.version, 1)
+  assert.equal(s.version, 2)
   assert.equal(s.start, "2026-12-05")
   assert.equal(s.baseline, 100)
   assert.equal(s.xpHanded, 0)
   assert.equal(s.team.length, 1)
   assert.deepEqual(s.team[0], { uid: 1, species: 1, nickname: "", level: 5, xp: 0, shiny: false, nature: "Hardy",
                                 joined: "2026-12-05", waiting: false })
-  assert.deepEqual(s.owned, [1])
+  assert.deepEqual(s.caught, [1])
+  assert.deepEqual(s.seen, [1])
   assert.equal(s.nextUid, 2)
 })
 
@@ -55,7 +56,7 @@ test("only the first of a chain may join; the seventh goes to the box", () => {
   assert.equal(r.state.team.length, 6)
   assert.equal(r.state.box.length, 1)
   assert.deepEqual(plain(r.events), [{ type: "joined", uid: 7, species: 172, shiny: true, where: "box" }])
-  assert.deepEqual(plain(r.state.owned), [1, 132, 172])
+  assert.deepEqual(plain(r.state.caught), [1, 132, 172])
 })
 
 test("addXp levels up across several levels and stops at 100", () => {
@@ -101,7 +102,7 @@ test("sync recounts offline days and never takes XP back", () => {
   assert.equal(c.state.contributions, b.state.contributions)
 })
 
-test("sync evolves single-way Pokémon, possibly twice, and reports levels and badges", () => {
+test("sync evolves single-way Pokémon, possibly twice, and reports levels", () => {
   let s = game()
   s.team[0].level = 15
   s.team[0].xp = 0
@@ -118,8 +119,8 @@ test("sync evolves single-way Pokémon, possibly twice, and reports levels and b
   const types = plain(r.events).map(e => e.type)
   assert.deepEqual(types.filter(t => t === "evolved").length, 2)
   assert.ok(types.includes("level"))
-  assert.ok(plain(r.events).some(e => e.type === "badge" && e.name === "Boulder"))
-  assert.deepEqual(plain(r.state.owned).sort((x, y) => x - y), [1, 2, 3])
+  assert.ok(!types.includes("badge"))     // badges come from gyms now
+  assert.deepEqual(plain(r.state.caught).sort((x, y) => x - y), [1, 2, 3])
 })
 
 test("a branched evolution waits for a choice, then evolve() takes one", () => {

@@ -222,10 +222,10 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 Repeater {
-                    model: Party.BADGES
+                    model: 8                        // one per gym (routes.js)
                     Rectangle {
-                        required property var modelData
-                        readonly property bool got: !!face.st && face.st.contributions >= modelData[0]
+                        required property int index
+                        readonly property bool got: !!face.st && index < face.st.badges.length
                         width: 10; height: 10; radius: 5
                         color: got ? (face.c.tertiary || "#d8bde3") : "transparent"
                         border.width: 1

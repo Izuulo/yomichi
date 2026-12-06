@@ -15,7 +15,7 @@ Item {
     readonly property var c: api ? api.colors : ({})
     readonly property string font: api ? api.font : ""
     readonly property var dex: party ? party.dex : ({})
-    readonly property var owned: party && party.state ? party.state.owned : []
+    readonly property var owned: party && party.state ? party.state.caught : []
     readonly property var ids: filter.trim() ? Dex.search(dex, filter, 1025, joinableOnly).map(r => r.id)
                                              : Dex.ids(dex).filter(id => !joinableOnly || Dex.canJoin(dex, id))
     readonly property int current: list.currentIndex >= 0 && list.currentIndex < ids.length ? ids[list.currentIndex] : 0

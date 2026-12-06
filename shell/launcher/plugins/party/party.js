@@ -31,9 +31,6 @@ var NATURES = {
     Calm: 0.95, Gentle: 0.95, Careful: 0.95, Sassy: 0.95
 }
 
-// Contributions counted since the start -> badge.
-var BADGES = [[100, "Boulder"], [500, "Cascade"], [1500, "Thunder"], [3000, "Rainbow"],
-              [6000, "Soul"], [10000, "Marsh"], [15000, "Volcano"], [22000, "Earth"]]
 // The team's total level -> trainer rank.
 var RANKS = [[0, "Rookie"], [60, "Trainer"], [150, "Ace Trainer"], [300, "Veteran"], [450, "Elite"], [550, "Champion"]]
 
@@ -82,9 +79,6 @@ function currentStreak(days, start, today) {
     return n
 }
 
-function badges(contributions) {
-    return BADGES.filter(function (b) { return contributions >= b[0] }).map(function (b) { return b[1] })
-}
 function rank(totalLevel) {
     let r = RANKS[0][1]
     for (const k of RANKS) if (totalLevel >= k[0]) r = k[1]
@@ -113,8 +107,13 @@ function joinError(species, dex) {
     return ""
 }
 
-function addOwned(state, species) {
-    if (state.owned.indexOf(species) < 0) state.owned.push(species)
+// Seen: met in any way (encounters, the Pokédex record). Caught: owned at some point. Caught implies seen.
+function addSeen(state, species) {
+    if (state.seen.indexOf(species) < 0) state.seen.push(species)
+}
+function addCaught(state, species) {
+    addSeen(state, species)
+    if (state.caught.indexOf(species) < 0) state.caught.push(species)
 }
 
 function member(uid, species, dice, today) {
@@ -122,16 +121,25 @@ function member(uid, species, dice, today) {
              nature: dice.nature, joined: today, waiting: false }
 }
 
+// The idle game's fields (save v2) and what a new or migrated save starts with. `contributions` already counted
+// don't pay Pokédollars.
+function v2Defaults(nowMs, seed, contributions) {
+    return { wallet: 1000, bag: { poke: 5 }, seen: [], caught: [], route: "meadow", catchRule: "new",
+             lastTick: nowMs || 0, seed: seed >>> 0, recent: {}, moneyHanded: (contributions || 0) * 100,
+             eggs: [], nextEgg: 1, journal: [], seenUntil: nowMs || 0, badges: [], gymLock: {}, lureUntil: 0 }
+}
+
 // A new game: the team is formed today, and today's contributions so far (`baseline`) don't count.
-function newGame(today, baseline, species, dice, dex) {
+function newGame(today, baseline, species, dice, dex, nowMs, seed) {
     const err = joinError(species, dex)
     if (err) return { error: err }
-    const state = {
-        version: 1, start: today, baseline: Math.max(0, baseline || 0),
+    const state = Object.assign({
+        version: 2, start: today, baseline: Math.max(0, baseline || 0),
         xpHanded: 0, contributions: 0, expShare: false, nextUid: 2,
         lastSync: "", lastError: "",
-        team: [member(1, species, dice, today)], box: [], owned: [species]
-    }
+        team: [member(1, species, dice, today)], box: []
+    }, v2Defaults(nowMs, seed, 0))
+    addCaught(state, species)
     return { state: state, events: [{ type: "joined", uid: 1, species: species, shiny: !!dice.shiny, where: "team" }] }
 }
 
@@ -142,7 +150,7 @@ function join(state, species, dex, dice, today) {
     const m = member(s.nextUid++, species, dice, today)
     const where = s.team.length < PACE.teamSize ? "team" : "box"
     s[where].push(m)
-    addOwned(s, species)
+    addCaught(s, species)
     return { state: s, events: [{ type: "joined", uid: m.uid, species: species, shiny: m.shiny, where: where }] }
 }
 
@@ -164,7 +172,7 @@ function choices(m, dex) {
 }
 
 // Evolves single-way members that reached the level (again and again: 15 -> 33 passes two stages) and marks
-// branched ones as waiting. Changes `m` and `s.owned`, pushes events.
+// branched ones as waiting. Changes `m`, `s.seen` and `s.caught`, pushes events.
 function settle(s, m, dex, events) {
     for (;;) {
         const e = dex ? dex[m.species] : null
@@ -178,7 +186,7 @@ function settle(s, m, dex, events) {
         const from = m.species
         m.species = reached[0].to
         m.waiting = false
-        addOwned(s, m.species)
+        addCaught(s, m.species)
         events.push({ type: "evolved", uid: m.uid, from: from, to: m.species })
     }
 }
@@ -204,7 +212,6 @@ function sync(state, days, dex, today) {
     const e = earned(days, s.start, s.baseline, today)
     const gain = Math.max(0, e.xp - s.xpHanded)
     s.xpHanded = Math.max(s.xpHanded, e.xp)
-    const oldBadges = badges(s.contributions)
     const oldRank = rank(teamLevel(s))
     s.contributions = Math.max(s.contributions, e.contributions)
 
@@ -216,7 +223,6 @@ function sync(state, days, dex, today) {
         settle(s, n, dex, events)
         return n
     })
-    for (const b of badges(s.contributions)) if (oldBadges.indexOf(b) < 0) events.push({ type: "badge", name: b })
     const newRank = rank(teamLevel(s))
     if (newRank !== oldRank) events.push({ type: "rank", name: newRank })
     return { state: s, events: events }
@@ -241,7 +247,7 @@ function evolve(state, uid, to, dex) {
     const events = [{ type: "evolved", uid: uid, from: m.species, to: to }]
     m.species = to
     m.waiting = false
-    addOwned(s, to)
+    addCaught(s, to)
     settle(s, m, dex, events)
     return { state: s, events: events }
 }
@@ -339,30 +345,70 @@ function fillMember(m) {
              joined: typeof m.joined === "string" ? m.joined : "", waiting: !!m.waiting }
 }
 
-// The save's text -> { status, state }. status: "empty" (no game yet), "ok", "newer" (a later version wrote it:
-// show it, never write it) or "broken" (state null). `today` clamps a start date in the future.
-function fromText(text, today) {
-    if (!text || !String(text).trim()) return { status: "empty", state: null }
+function ints(a) { return Array.isArray(a) ? a.filter(function (x) { return Number.isInteger(x) && x > 0 }) : [] }
+function num(x, dflt) { return typeof x === "number" && isFinite(x) ? x : dflt }
+function validEgg(e) {
+    return e && typeof e === "object" && Number.isInteger(e.id) && Number.isInteger(e.species) && e.species > 0
+        && typeof e.steps === "number" && typeof e.need === "number" && e.need > 0
+}
+
+// The v2 fields of `raw` (a v2 save), each checked; junk gets the default.
+function readV2(raw, d) {
+    const bag = {}
+    if (raw.bag && typeof raw.bag === "object" && !Array.isArray(raw.bag))
+        for (const k in raw.bag) if (Number.isInteger(raw.bag[k]) && raw.bag[k] > 0) bag[k] = raw.bag[k]
+    const map = function (x, ok) {
+        const out = {}
+        if (x && typeof x === "object" && !Array.isArray(x)) for (const k in x) if (ok(x[k])) out[k] = x[k]
+        return out
+    }
+    const isNum = function (v) { return typeof v === "number" && isFinite(v) && v >= 0 }
+    return {
+        wallet: Math.max(0, Math.floor(num(raw.wallet, d.wallet))), bag: bag,
+        seen: ints(raw.seen), caught: ints(raw.caught),
+        route: typeof raw.route === "string" && /^[a-z-]+$/.test(raw.route) ? raw.route : d.route,
+        catchRule: ["new", "always", "off"].indexOf(raw.catchRule) >= 0 ? raw.catchRule : d.catchRule,
+        lastTick: num(raw.lastTick, d.lastTick), seed: Number.isInteger(raw.seed) ? raw.seed >>> 0 : d.seed,
+        recent: map(raw.recent, isNum), moneyHanded: Math.max(0, num(raw.moneyHanded, d.moneyHanded)),
+        eggs: Array.isArray(raw.eggs) ? raw.eggs.filter(validEgg) : [],
+        nextEgg: Math.max(1, Math.floor(num(raw.nextEgg, 1))),
+        journal: Array.isArray(raw.journal) ? raw.journal.filter(function (j) { return j && typeof j === "object" && typeof j.type === "string" }) : [],
+        seenUntil: num(raw.seenUntil, d.seenUntil),
+        badges: Array.isArray(raw.badges) ? raw.badges.filter(function (b) { return typeof b === "string" }) : [],
+        gymLock: map(raw.gymLock, isNum), lureUntil: num(raw.lureUntil, 0)
+    }
+}
+
+// The save's text -> { status, state, migrated }. status: "empty" (no game yet), "ok", "newer" (a later version
+// wrote it: show it, never write it) or "broken" (state null). `today` clamps a start date in the future. A v1 save
+// is migrated to v2 (`migrated` true): `nowMs` starts the idle clock (no backlog), `seed` the dice.
+function fromText(text, today, nowMs, seed) {
+    if (!text || !String(text).trim()) return { status: "empty", state: null, migrated: false }
     let raw
     try { raw = JSON.parse(text) } catch (e) { return { status: "broken", state: null } }
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { status: "broken", state: null }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.start || "")) return { status: "broken", state: null }
     if (!Array.isArray(raw.team) || !raw.team.length || !raw.team.every(validMember)) return { status: "broken", state: null }
+    const version = Number(raw.version) || 1
     const box = Array.isArray(raw.box) ? raw.box.filter(validMember) : []
     const team = raw.team.map(fillMember)
     const all = team.concat(box.map(fillMember))
+    const contributions = Math.max(0, Number(raw.contributions) || 0)
     const s = {
-        version: 1, start: today && raw.start > today ? today : raw.start,
+        version: 2, start: today && raw.start > today ? today : raw.start,
         baseline: Math.max(0, Number(raw.baseline) || 0),
         xpHanded: Math.max(0, Number(raw.xpHanded) || 0),
-        contributions: Math.max(0, Number(raw.contributions) || 0),
+        contributions: contributions,
         expShare: !!raw.expShare,
         nextUid: Math.max(Number(raw.nextUid) || 0, 1 + Math.max.apply(null, all.map(function (m) { return m.uid }))),
         lastSync: typeof raw.lastSync === "string" ? raw.lastSync : "",
         lastError: typeof raw.lastError === "string" ? raw.lastError : "",
-        team: team, box: box.map(fillMember),
-        owned: Array.isArray(raw.owned) ? raw.owned.filter(Number.isInteger) : []
+        team: team, box: box.map(fillMember)
     }
-    for (const m of all) addOwned(s, m.species)
-    return { status: Number(raw.version) > 1 ? "newer" : "ok", state: s }
+    const d = v2Defaults(nowMs, seed, contributions)
+    Object.assign(s, version >= 2 ? readV2(raw, d) : d)
+    if (version < 2) for (const id of ints(raw.owned)) addCaught(s, id)
+    for (const id of s.caught.slice()) addSeen(s, id)
+    for (const m of all) addCaught(s, m.species)
+    return { status: version > 2 ? "newer" : "ok", state: s, migrated: version < 2 }
 }

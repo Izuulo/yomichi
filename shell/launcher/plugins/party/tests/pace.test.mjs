@@ -72,10 +72,7 @@ test("natures: 25, speed ones learn fastest", () => {
   assert.equal(P.natureMultiplier("nonsense"), 1)
 })
 
-test("badges by contributions, rank by total level", () => {
-  assert.deepEqual(plain(P.badges(99)), [])
-  assert.deepEqual(plain(P.badges(500)), ["Boulder", "Cascade"])
-  assert.equal(P.badges(1e9).length, 8)
+test("rank by total level", () => {
   assert.equal(P.rank(0), "Rookie")
   assert.equal(P.rank(60), "Trainer")
   assert.equal(P.rank(449), "Veteran")

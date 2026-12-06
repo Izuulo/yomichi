@@ -87,15 +87,22 @@ ProviderBase {
         onLoaded: party.loadText(text())
         onLoadFailed: err => party.loadText("")       // no file yet: a new player
     }
+    function newSeed() { return Math.floor(Math.random() * 4294967296) }
     function loadText(text) {
-        const r = Party.fromText(text, today())
+        const r = Party.fromText(text, today(), Date.now(), newSeed())
         if (r.status === "broken") { status = "broken"; rescue.running = true; return }
+        // A save from before the idle game: keep the v1 file next to it before the first v2 write replaces it.
+        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 2 (the old one is kept)" }
         status = r.status
         state = r.state
         changed()
         // Shinies whose sprite isn't fetched yet (the fetch skips the ones it has).
         const shinies = r.state ? r.state.team.concat(r.state.box).filter(m => m.shiny).map(m => m.species) : []
         if (shinies.length) { shinyProc.command = ["node", fetchScript, "--shiny", shinies.join(",")]; shinyProc.running = true }
+    }
+    Process {
+        id: keepV1
+        command: ["sh", "-c", 'cp -n -- "$1" "$1.v1-$(date +%s)"', "sh", party.savePath]
     }
     // A broken save is kept aside and the newest backup comes back.
     Process {
@@ -115,7 +122,7 @@ ProviderBase {
         blockLoading: true
         printErrors: false
         onLoaded: {
-            const r = Party.fromText(text(), party.today())
+            const r = Party.fromText(text(), party.today(), Date.now(), party.newSeed())
             if (r.status !== "ok") { party.notify("Party", "The save and its newest backup are broken."); return }
             party.status = "ok"
             party.notice = "Restored the backup " + path.replace(/^.*party-|\.json$/g, "")
@@ -261,7 +268,7 @@ ProviderBase {
     // The first Pokémon: today's contributions so far are the baseline (they don't count). Without GitHub it's 0.
     function start(species) {
         if (state) return join(species)
-        if (!Dex.canJoin(dex, species)) return Party.join({ team: [], box: [], owned: [], nextUid: 1 }, species, dex, {}, today()).error || "Can't join"
+        if (!Dex.canJoin(dex, species)) return Party.join({ team: [], box: [], seen: [], caught: [], nextUid: 1 }, species, dex, {}, today()).error || "Can't join"
         if (baseProc.running) return ""
         pendingStart = species
         baseProc.command = ["timeout", "20", "gh", "api", "graphql", "-f", "query=" + Party.contributionQuery(today(), today())]
@@ -279,7 +286,7 @@ ProviderBase {
         const species = pendingStart
         pendingStart = null
         if (species === null || state) return
-        const r = Party.newGame(today(), cal ? (cal[today()] || 0) : 0, species, Party.roll(Math.random), dex)
+        const r = Party.newGame(today(), cal ? (cal[today()] || 0) : 0, species, Party.roll(Math.random), dex, Date.now(), newSeed())
         if (r.error) { notice = r.error; return }
         status = "ok"
         save(r.state, r.events)

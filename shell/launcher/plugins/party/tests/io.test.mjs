@@ -34,11 +34,14 @@ const GOOD = { version: 1, start: "2026-12-05", baseline: 3, xpHanded: 10, contr
   lastSync: "", lastError: "", team: [{ uid: 1, species: 25, nickname: "", level: 5, xp: 10, shiny: false,
   nature: "Jolly", joined: "2026-12-05", waiting: false }], box: [], owned: [25] }
 
-test("fromText: empty is a new player, a good save loads", () => {
-  assert.deepEqual(plain(P.fromText("")), { status: "empty", state: null })
-  const r = P.fromText(JSON.stringify(GOOD))
+test("fromText: empty is a new player, a good (v1) save loads", () => {
+  assert.deepEqual(plain(P.fromText("")), { status: "empty", state: null, migrated: false })
+  const r = P.fromText(JSON.stringify(GOOD), "2026-12-05", 1000, 1)
   assert.equal(r.status, "ok")
-  assert.deepEqual(plain(r.state), GOOD)
+  const s = plain(r.state)
+  for (const k of ["start", "baseline", "xpHanded", "contributions", "expShare", "nextUid", "team", "box"])
+    assert.deepEqual(s[k], GOOD[k], k)
+  assert.deepEqual(s.caught, [25])
 })
 
 test("fromText fills missing optional fields", () => {
@@ -51,7 +54,7 @@ test("fromText fills missing optional fields", () => {
   assert.deepEqual(plain(r.state.box), [])
   assert.equal(r.state.team[0].nickname, "")
   assert.equal(r.state.team[0].waiting, false)
-  assert.deepEqual(plain(r.state.owned), [25])
+  assert.deepEqual(plain(r.state.caught), [25])
 })
 
 test("fromText: broken saves are broken, newer ones read-only", () => {
@@ -60,7 +63,7 @@ test("fromText: broken saves are broken, newer ones read-only", () => {
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, start: "yesterday" })).status, "broken")
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, team: [] })).status, "broken")
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, team: [{ uid: 1 }] })).status, "broken")
-  const newer = P.fromText(JSON.stringify({ ...GOOD, version: 2 }))
+  const newer = P.fromText(JSON.stringify({ ...GOOD, version: 3 }))
   assert.equal(newer.status, "newer")
   assert.equal(newer.state.team.length, 1)
 })
