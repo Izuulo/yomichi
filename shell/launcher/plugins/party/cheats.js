@@ -5,6 +5,7 @@
 .import "idle.js" as Idle
 .import "shop.js" as Shop
 .import "dex.js" as Dex
+.import "moves.js" as Moves
 
 var REFUSE = "Cheats only work in the test save"
 var MONEY_MAX = 10000000
@@ -18,7 +19,9 @@ var LIST = [
     { name: "skip", title: "Skip time", hint: "minutes or hours, e.g. 90 or 2h (empty: 1 h, at most 24 h)" },
     { name: "give", title: "Give a Pokémon", hint: "a name, add shiny for a shiny one, e.g. eevee shiny" },
     { name: "level", title: "Set a level", hint: "a level for the leader, or a name and a level, e.g. pikachu 40" },
-    { name: "hatch", title: "Hatch eggs now", hint: "every egg hatches" }
+    { name: "hatch", title: "Hatch eggs now", hint: "every egg hatches" },
+    { name: "heal", title: "Heal the team", hint: "full HP and PP, no status" },
+    { name: "teach", title: "Teach a move", hint: "a name and a move, e.g. pikachu thunderbolt (replaces the 4th)" }
 ]
 
 function int(x) { return typeof x === "number" && Number.isInteger(x) }
@@ -45,13 +48,13 @@ function item(state, slot, key, n) {
 }
 
 // Plays `minutes` of idle time now, as if the save had been away that much longer.
-function skip(state, slot, minutes, nowMs, dex, tz) {
+function skip(state, slot, minutes, nowMs, dex, tz, moves) {
     if (slot !== "test") return { error: REFUSE }
     if (!int(minutes) || minutes < 1 || minutes > SKIP_MAX) return { error: "Time: 1 minute to 24 h" }
     const s = Party.clone(state)
     s.lastTick = (state.lastTick || nowMs) - minutes * 60000
-    const r = Idle.advance(s, nowMs, dex, tz)
-    return { state: r.state, events: r.events }
+    const r = Idle.advance(s, nowMs, dex, tz, moves)
+    return { state: r.state, events: r.events, fights: r.fights }
 }
 
 // Any species joins at the join level, evolved forms too: into the team while it has room, else the first free box slot.
@@ -95,16 +98,44 @@ function hatch(state, slot, dex, nowMs, tz) {
     return { state: s, events: events }
 }
 
-// One cheat by name; `a` and `b` are what parse() gave. ctx = { dex, nowMs, today, tz }.
+// The team to full HP and PP, no status.
+function heal(state, slot, nowMs) {
+    if (slot !== "test") return { error: REFUSE }
+    const s = Party.clone(state)
+    for (const m of s.team) Idle.healFull(m, nowMs)
+    return { state: s, events: [] }
+}
+
+// Teaches any move in moves.json: a free slot, else it replaces the 4th.
+function teach(state, slot, uid, id, moves) {
+    if (slot !== "test") return { error: REFUSE }
+    const f = Party.find(state, uid)
+    if (!f) return { error: "No such Pokémon" }
+    const mv = Moves.info(moves, id)
+    if (!mv) return { error: "No such move" }
+    const s = Party.clone(state)
+    const m = Party.at(s, f)
+    if (!Array.isArray(m.moves)) m.moves = []
+    if (m.moves.some(function (x) { return x.id === id })) return { error: "It knows " + mv.name + " already" }
+    let forgot = 0
+    if (m.moves.length < Moves.MAX) m.moves.push({ id: id, pp: 1 })
+    else { forgot = m.moves[Moves.MAX - 1].id; m.moves[Moves.MAX - 1] = { id: id, pp: 1 } }
+    if (!m.learnedTo) m.learnedTo = m.level
+    return { state: s, events: [{ type: "learned", uid: m.uid, species: m.species, move: id, forgot: forgot }] }
+}
+
+// One cheat by name; `a` and `b` are what parse() gave. ctx = { dex, moves, nowMs, today, tz }.
 function run(name, state, slot, a, b, ctx) {
     const c = ctx || {}
     switch (name) {
     case "money": return money(state, slot, a)
     case "item": return item(state, slot, a, b)
-    case "skip": return skip(state, slot, a, c.nowMs, c.dex, c.tz)
+    case "skip": return skip(state, slot, a, c.nowMs, c.dex, c.tz, c.moves)
     case "give": return give(state, slot, a, b, c.dex, c.today)
     case "level": return level(state, slot, a, b, c.dex)
     case "hatch": return hatch(state, slot, c.dex, c.nowMs, c.tz)
+    case "heal": return heal(state, slot, c.nowMs)
+    case "teach": return teach(state, slot, a, b, c.moves)
     }
     return { error: "No such cheat" }
 }
@@ -126,8 +157,16 @@ function named(state, name, dex) {
     return null
 }
 
-// Turns the bar text for cheat `name` into run()'s `a` and `b`, or { error } saying what it takes.
-function parse(name, text, state, dex) {
+// The move called `name` (any case, spaces or dashes), or 0.
+function moveNamed(moves, name) {
+    const q = name.toLowerCase().replace(/[\s-]+/g, " ")
+    for (const k in moves || {}) if (String(moves[k].name).toLowerCase().replace(/[\s-]+/g, " ") === q) return Number(k)
+    return 0
+}
+
+// Turns the bar text for cheat `name` into run()'s `a` and `b`, or { error } saying what it takes. `moves` (moves.json)
+// is for teach.
+function parse(name, text, state, dex, moves) {
     const t = String(text || "").trim()
     const w = words(t)
     switch (name) {
@@ -169,6 +208,16 @@ function parse(name, text, state, dex) {
         return { a: m.uid, b: lvl }
     }
     case "hatch": return { a: 0, b: 0 }
+    case "heal": return { a: 0, b: 0 }
+    case "teach": {
+        // the name may be several words, and so may the move: try every split, the shortest name first
+        for (let i = 1; i < w.length; i++) {
+            const m = named(state, w.slice(0, i).join(" "), dex)
+            const id = moveNamed(moves, w.slice(i).join(" "))
+            if (m && id) return { a: m.uid, b: id }
+        }
+        return { error: "Name and move: e.g. pikachu thunderbolt" }
+    }
     }
     return { error: "No such cheat" }
 }
