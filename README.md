@@ -1,8 +1,8 @@
 <div align="center">
 
-# yoru 夜
+# yomichi 夜道
 
-**A Hyprland desktop, its shell built by hand.** yoru's own Quickshell pieces are a menubar whose pills drop
+**A Hyprland desktop, its shell built by hand.** yomichi's own Quickshell pieces are a menubar whose pills drop
 into panels, a Spotlight that searches everything and unfolds into full-size faces, Mission Control, and a lock screen
 that is also the login screen. Around them sit configs and themes for well-known apps and two forks, and one wallpaper
 recolours all of it.
@@ -11,8 +11,8 @@ recolours all of it.
 [![Hyprland](https://img.shields.io/badge/Hyprland_0.57+-58E1FF?style=for-the-badge&logo=hyprland&logoColor=black)](https://hypr.land)
 [![Quickshell](https://img.shields.io/badge/Quickshell-2F4F6F?style=for-the-badge)](https://quickshell.org)
 [![MIT](https://img.shields.io/badge/License-MIT-A42E2B?style=for-the-badge)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/Izuulo/yoru-shell?style=for-the-badge&logo=github&color=E3B341&labelColor=24292F)](https://github.com/Izuulo/yoru-shell/stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/Izuulo/yoru-shell?style=for-the-badge&logo=git&color=3FB950&labelColor=24292F)](https://github.com/Izuulo/yoru-shell/commits/main)
+[![Stars](https://img.shields.io/github/stars/Izuulo/yomichi?style=for-the-badge&logo=github&color=E3B341&labelColor=24292F)](https://github.com/Izuulo/yomichi/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Izuulo/yomichi?style=for-the-badge&logo=git&color=3FB950&labelColor=24292F)](https://github.com/Izuulo/yomichi/commits/main)
 
 <sub>Screenshots and a tour are coming once the last pieces settle. Until then, the words below have to do.</sub>
 
@@ -61,7 +61,7 @@ wallpaper colours for monochrome and back.
 ## Install
 
 ```sh
-git clone https://github.com/Izuulo/yoru-shell.git ~/yoru
+git clone https://github.com/Izuulo/yomichi.git ~/yoru   # the scripts and units expect ~/yoru
 cd ~/yoru
 ./install.sh all
 ```

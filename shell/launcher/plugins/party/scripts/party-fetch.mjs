@@ -39,7 +39,7 @@ const say = line => process.stdout.write(line + "\n")
 async function getJson(url) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": "yoru-party" }, signal: AbortSignal.timeout(30000) })
+      const r = await fetch(url, { headers: { "User-Agent": "yomichi-party" }, signal: AbortSignal.timeout(30000) })
       if (r.status === 404) return null
       if (r.ok) return await r.json()
     } catch (e) { /* retried */ }

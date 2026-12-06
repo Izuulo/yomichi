@@ -79,7 +79,7 @@ a dim drawn there would blur the whole screen whenever it was darker than 30%.
 - for the tests: `node`, `jq`
 
 ## Install
-Part of the yoru-shell monorepo; from a checkout in `~/yoru`:
+Part of the yomichi repo; from a checkout in `~/yoru`:
 ```
 ./install.sh launcher   # links ~/.config/quickshell/spotlight to shell/launcher
 scripts/start.sh        # the daemon; Hyprland autostarts it
