@@ -1,6 +1,6 @@
 <script lang="ts">
   import { conversations } from './conversations.svelte';
-  import { groupByDay, highlight } from './history';
+  import { groupByDay, highlight, loadCollapsed, saveCollapsed } from './history';
 
   let {
     mode,
@@ -27,6 +27,40 @@
 
   /** The chat asking "Delete this chat?", if any. */
   let confirming = $state<number | null>(null);
+
+  /** Day groups folded shut ("Yesterday", "Earlier"), kept between launches. */
+  let collapsed = $state<string[]>(loadCollapsed());
+  function toggle(label: string) {
+    collapsed = collapsed.includes(label) ? collapsed.filter((l) => l !== label) : [...collapsed, label];
+    saveCollapsed(collapsed);
+  }
+
+  /** The chat being renamed, if any, and its new title so far. */
+  let editing = $state<number | null>(null);
+  let draft = $state('');
+  function startRename(id: number, title: string) {
+    confirming = null;
+    editing = id;
+    draft = title;
+  }
+  function finishRename(save: boolean) {
+    const id = editing;
+    editing = null;
+    if (save && id !== null && draft.trim()) conversations.rename(id, draft);
+  }
+  function onrenamekey(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      finishRename(true);
+    } else if (event.key === 'Escape') {
+      event.stopPropagation();
+      finishRename(false);
+    }
+  }
+  function selectAll(node: HTMLInputElement) {
+    node.focus();
+    node.select();
+  }
 
   /** Narrows the list to chats whose title contains this, ignoring case. */
   let filter = $state('');
@@ -78,20 +112,37 @@
 
   <div class="history" {onkeydown} role="presentation">
     {#each groups as group (group.label)}
+      <!-- Searching shows every match, folded days included. -->
+      {@const open = !!needle || !collapsed.includes(group.label)}
       <section>
-        <h2>{group.label}</h2>
+        <h2>
+          <button class="day" aria-expanded={open} onclick={() => toggle(group.label)}>
+            <svg class="chevron" class:shut={!open} aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            {group.label}
+            {#if !open}<span class="count">{group.items.length}</span>{/if}
+          </button>
+        </h2>
+        {#if open}
         <ul>
           {#each group.items as chat (chat.id)}
             <li class="item" class:current={chat.id === current} class:confirming={confirming === chat.id}>
-              {#if confirming === chat.id}
+              {#if editing === chat.id}
+                <input class="rename-input" bind:value={draft} use:selectAll onkeydown={onrenamekey}
+                  onblur={() => finishRename(true)} aria-label="Chat name" spellcheck="false" maxlength="80" />
+              {:else if confirming === chat.id}
                 <span class="ask">Delete this chat?</span>
                 <button class="word danger" onclick={() => { confirming = null; ondelete(chat.id); }}>Delete</button>
                 <!-- svelte-ignore a11y_autofocus -->
                 <button class="word" autofocus onclick={() => (confirming = null)}>Cancel</button>
               {:else}
                 <button class="open" aria-current={chat.id === current ? 'page' : undefined}
-                  title={chat.title} onclick={() => onopen(chat.id)}>{#each highlight(chat.title, filter) as part, p (p)}{#if part.match}<b>{part.text}</b>{:else}{part.text}{/if}{/each}</button>
-                <button class="remove" aria-label={`Delete “${chat.title}”`} title="Delete"
+                  title={chat.title} onclick={() => onopen(chat.id)}
+                  ondblclick={() => startRename(chat.id, chat.title)}>{#each highlight(chat.title, filter) as part, p (p)}{#if part.match}<b>{part.text}</b>{:else}{part.text}{/if}{/each}</button>
+                <button class="tool rename" aria-label={`Rename “${chat.title}”`} title="Rename"
+                  onclick={() => startRename(chat.id, chat.title)}>
+                  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button class="tool remove" aria-label={`Delete “${chat.title}”`} title="Delete"
                   onclick={() => (confirming = chat.id)}>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/></svg>
                 </button>
@@ -99,6 +150,7 @@
             </li>
           {/each}
         </ul>
+        {/if}
       </section>
     {/each}
     {#if needle && conversations.list.length && !shown.length}
@@ -178,7 +230,16 @@
   .action:hover kbd, .action:focus-visible kbd { opacity: 0.8; }
   .history { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; padding-right: 2px; }
   section + section { margin-top: 14px; }
-  h2 { margin: 0 0 4px; padding: 0 10px; font-size: 12px; font-weight: 500; color: var(--muted); opacity: 0.8; }
+  h2 { margin: 0 0 4px; font-size: 12px; font-weight: 500; }
+  .day {
+    display: flex; align-items: center; gap: 5px; width: 100%;
+    padding: 2px 10px 2px 6px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+    font: inherit; color: var(--muted); opacity: 0.8; text-align: left;
+  }
+  .day:hover { opacity: 1; color: var(--fg); }
+  .chevron { flex: none; transition: transform 160ms var(--ease); }
+  .chevron.shut { transform: rotate(-90deg); }
+  .count { margin-left: auto; font-size: 11px; opacity: 0.8; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
   .item {
     position: relative; display: flex; align-items: center; gap: 8px;
@@ -195,15 +256,22 @@
   }
   .item:hover .open { color: var(--fg); }
   .item:hover .open, .item:focus-within .open {
-    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent calc(100% - 8px));
+    mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 36px));
   }
-  .remove {
+  .tool {
     position: absolute; right: 4px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px;
     display: flex; align-items: center; justify-content: center;
     background: transparent; color: var(--muted); cursor: pointer; opacity: 0;
   }
-  .item:hover .remove, .remove:focus-visible { opacity: 1; }
+  .rename { right: 30px; }
+  .item:hover .tool, .tool:focus-visible { opacity: 1; }
+  .rename:hover { color: var(--fg); }
   .remove:hover { color: var(--danger); }
+  .rename-input {
+    flex: 1; min-width: 0; margin: 2px; padding: 4px 8px; border: 0; border-radius: 6px;
+    background: var(--hover); box-shadow: inset 0 0 0 1px var(--link);
+    color: var(--fg); font: inherit; font-size: 13.5px; outline: none;
+  }
   .confirming { padding: 0 6px 0 10px; background: var(--hover); }
   .ask { flex: 1; font-size: 13px; color: var(--fg); white-space: nowrap; }
   .word { background: none; border: 0; padding: 4px 2px; color: var(--muted); cursor: pointer; font-size: 13px; }

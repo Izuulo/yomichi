@@ -290,6 +290,17 @@ async fn run_turn(
     with_db(&app, "save the answer", |c| {
         store::finish_turn(c, row, &end)
     });
+    // A new chat's first answer: swap its first-question title for a short one.
+    if chat.position == 0 && end.status == "done" {
+        if let Some(title) = turn::title(&question, &end.answer).await {
+            let changed = with_db(&app, "title the chat", |c| {
+                store::set_auto_title(c, chat.conversation_id, &question, &title)
+            });
+            if changed == Some(true) {
+                let _ = app.emit("titled", chat.conversation_id);
+            }
+        }
+    }
 }
 
 /// Files for a turn: `new` ones attached to this question (saved with it) and

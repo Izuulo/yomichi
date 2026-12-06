@@ -125,3 +125,23 @@ export function newConversationId() {
   lastId = Math.max(Date.now(), lastId + 1);
   return lastId;
 }
+
+const COLLAPSED_KEY = 'lumen.sidebar.collapsed';
+
+/** The sidebar's folded day groups, by label. Empty if none are saved or storage fails. */
+export function loadCollapsed(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): string[] {
+  try {
+    const saved = JSON.parse(storage?.getItem(COLLAPSED_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((l): l is string => typeof l === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCollapsed(labels: string[], storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+  try {
+    storage?.setItem(COLLAPSED_KEY, JSON.stringify(labels));
+  } catch {
+    // Folding still works for this session.
+  }
+}

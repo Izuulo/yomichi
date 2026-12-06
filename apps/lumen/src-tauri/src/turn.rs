@@ -166,3 +166,12 @@ mod tests {
             .is_none());
     }
 }
+
+/// A short title for a new chat from its first question and answer, made by the
+/// answer model. `None` without a key or when the model doesn't give one.
+pub async fn title(question: &str, first_answer: &str) -> Option<String> {
+    let s = settings::load(&settings::path());
+    let key = key_for(keys::Provider::Perplexity).ok()?;
+    let answer = Orchestrator::new(reqwest::Client::new(), key);
+    pipeline::make_title(&answer, &s.perplexity_model, question, first_answer).await
+}
