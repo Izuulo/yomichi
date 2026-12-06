@@ -13,6 +13,7 @@
   import { split } from './lib/models';
   import { prefs } from './lib/prefs.svelte';
   import { withSources } from './lib/render';
+  import PromptRail from './lib/PromptRail.svelte';
   import { apply, ask as startTurn, cancel, onTurn, type Turn } from './lib/turns';
 
   const SIDEBAR_KEY = 'lumen.sidebar';
@@ -283,6 +284,7 @@
       {/each}
     </div>
   </main>
+  <PromptRail {chat} {turns} />
   <footer class="composer-row">
     <Composer bind:this={composer} onsend={ask} oncommand={command} onstop={stop}
       onsettings={() => openSettings()} {busy} {availability} followup={turns.length > 0} />
