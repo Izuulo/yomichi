@@ -55,7 +55,7 @@ test("tree: anime seasons fold, the season with the next episode starts open", (
   assert.equal(rows[1].open, true)
   assert.equal(rows[3].title, "The Land Where Souls Rest")
   assert.equal(rows[3].note, "12:40 left · server")
-  assert.equal(rows[3].state, "started")
+  assert.equal(rows[3].state, "in_progress")
   assert.equal(rows[3].route, "tankobon://watch/203")
   assert.equal(rows[4].note, "missing")
   assert.equal(rows[2].note, "24:00 · server")

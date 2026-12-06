@@ -494,9 +494,9 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
                     text: tr.modelData.group ? (tr.modelData.open ? "▾" : "▸")
-                        : tr.modelData.state === "started" ? "▶" : tr.done ? "✓" : tr.modelData.missing ? "–" : "•"
+                        : tr.modelData.state === "in_progress" ? "▶" : tr.done ? "✓" : tr.modelData.missing ? "–" : "•"
                     font.family: face.font; font.pixelSize: Math.round(12 * face.k)
-                    color: tr.modelData.state === "started" ? face.c.primary : face.c.on_surface_variant
+                    color: tr.modelData.state === "in_progress" ? face.c.primary : face.c.on_surface_variant
                 }
                 Text {
                     id: lab

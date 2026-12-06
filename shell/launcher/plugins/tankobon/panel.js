@@ -96,7 +96,7 @@ function clock(secs) {
 function epNote(e) {
     const bits = []
     if (e.missing) bits.push("missing")
-    else if (e.state === "started" && e.positionSecs > 0 && e.durationSecs) bits.push(clock(e.durationSecs - e.positionSecs) + " left")
+    else if (e.state === "in_progress" && e.positionSecs > 0 && e.durationSecs) bits.push(clock(e.durationSecs - e.positionSecs) + " left")
     else if (e.durationSecs) bits.push(clock(e.durationSecs))
     if (e.server) bits.push("server")
     return bits.join(" · ")
@@ -105,7 +105,7 @@ function epNote(e) {
 function chNote(c) {
     const bits = []
     if (c.missing) bits.push("missing")
-    else if (c.state === "started" && c.lastPage > 0 && c.pageCount) bits.push("p. " + c.lastPage + " / " + c.pageCount)
+    else if (c.state === "in_progress" && c.lastPage > 0 && c.pageCount) bits.push("p. " + c.lastPage + " / " + c.pageCount)
     else if (c.pageCount) bits.push(c.pageCount + " p.")
     if (c.server) bits.push("server")
     return bits.join(" · ")
@@ -148,7 +148,7 @@ function defaultOpen(c) {
     const gs = groups(c)
     const open = {}
     if (!gs.length) return open
-    let g = gs.find(x => x.inProgress || x.items.some(i => i.state === "started"))
+    let g = gs.find(x => x.inProgress || x.items.some(i => i.state === "in_progress"))
     if (!g && gs.length === 1) g = gs[0]
     if (!g) g = gs.find(x => x.done < x.total) || null
     if (g) open[g.key] = true
