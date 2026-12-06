@@ -45,13 +45,30 @@ function isComplete(it) {
     return !!p && p.total > 0 && p.done >= p.total
 }
 
-// A library folder (Tankobon's M150 folders: labels, not folders on disk) as a list row. Anime and manga folders
-// number their ids apart, so the row's id is "anime:1" / "manga:1".
-function folderRow(f, kind) {
+// A library folder (Tankobon's M150 folders: labels, not folders on disk) as a list row.
+function folderRow(f) {
     const n = f.count !== undefined ? f.count : (f.items || []).length
-    const id = kind + ":" + f.id
-    return { key: "folder:" + id, folder: { id: id, name: f.name || "" }, title: f.name || "", selectable: true,
+    return { key: "folder:" + f.id, folder: { id: f.id, name: f.name || "" }, title: f.name || "", selectable: true,
              covers: (f.covers || []).filter(x => x).slice(0, 4), note: n ? n + (n === 1 ? " show" : " shows") : "Empty" }
+}
+
+// `folders anime` and `folders manga` answer the same folders (same ids), each with only that kind's shows:
+// one folder per id, its anime then its manga, in the order they first come.
+function mergeFolders(answers) {
+    const out = [], byId = {}
+    for (const a of answers || []) {
+        if (!a || a.error || !Array.isArray(a.folders)) continue
+        for (const f of a.folders) {
+            const items = f.items || []
+            const n = f.count !== undefined ? f.count : items.length
+            const m = byId[f.id]
+            if (!m) { byId[f.id] = { id: f.id, name: f.name, count: n, covers: (f.covers || []).slice(), items: items.slice() }; out.push(byId[f.id]); continue }
+            m.count += n
+            m.covers = m.covers.concat(f.covers || [])
+            m.items = m.items.concat(items)
+        }
+    }
+    return out
 }
 
 function pad(n) { return (n < 10 ? "0" : "") + n }
@@ -71,27 +88,18 @@ function dayTitle(date, now) {
 }
 
 // One tab's answers (parsed JSON, one per tabCalls call) → rows for the list. Calendar rows carry day headers.
-// Folders: the anime folders, then the manga ones, each under a header; `folder` (a folderRow id) lists that folder.
+// Folders: one list of folders, anime and manga together; `folder` (an id) lists that folder's shows.
 function listRows(tab, answers, now, folder) {
     answers = answers || []
     if (tab === "folders") {
-        const kinds = ["anime", "manga"]
-        const of = i => answers[i] && !answers[i].error && Array.isArray(answers[i].folders) ? answers[i].folders : []
+        const fs = mergeFolders(answers)
         if (folder !== undefined && folder !== null) {
-            const i = kinds.indexOf(String(folder).split(":")[0])
-            const f = i < 0 ? null : of(i).find(x => kinds[i] + ":" + x.id === folder)
+            const f = fs.find(x => x.id === folder)
             if (!f) return []
-            return [{ key: "back:" + folder, header: true, back: true, title: f.name || "", selectable: false }]
-                .concat((f.items || []).map(it => showRow(it)))
+            return [{ key: "back:" + f.id, header: true, back: true, title: f.name || "", selectable: false }]
+                .concat(f.items.map(it => showRow(it)))
         }
-        const out = []
-        kinds.forEach((kind, i) => {
-            const fs = of(i)
-            if (!fs.length) return
-            out.push({ key: "sec:" + kind, header: true, title: kind === "anime" ? "Anime" : "Manga", selectable: false })
-            for (const f of fs) out.push(folderRow(f, kind))
-        })
-        return out
+        return fs.map(folderRow)
     }
     const ok = answers.filter(a => a && !a.error)
     if (!ok.length) return []

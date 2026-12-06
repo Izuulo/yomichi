@@ -13,33 +13,32 @@ test("tabs: Folders asks for the anime and the manga folders; Anime and Manga do
   assert.deepEqual(plain(P.tabCalls("/b/tq", "anime")), [["/b/tq", "library", "anime", "--sort", "activity", "--limit", "300"]])
 })
 
-test("folders: the Folders tab lists each kind's folders under a header", () => {
-  const manga = { v: 1, folders: [{ id: 1, name: "Seinen", count: 2, covers: [], items: [] }] }
+test("folders: one list, a folder's anime and manga merged by id", () => {
+  const manga = { v: 1, folders: [
+    { id: 1, name: "Frieren", count: 1, covers: ["/covers/manga.webp"], items: [{ kind: "manga", id: 9, title: "Frieren (manga)" }] },
+    { id: 5, name: "Seinen", count: 2, covers: [], items: [] }] }
   const rows = P.listRows("folders", [json("folders-anime.json"), manga], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren", "Empty", "Manga", "Seinen"])
-  assert.equal(rows[0].header, true)
-  assert.equal(rows[1].key, "folder:anime:1")
-  assert.equal(rows[1].folder.id, "anime:1")
-  assert.equal(rows[4].folder.id, "manga:1")      // same Tankobon id, other kind
-  assert.deepEqual(plain(rows[1].covers), ["/covers/specials.webp"])
-  assert.equal(rows[1].note, "1 show")
-  assert.equal(rows[2].note, "Empty")
-  assert.equal(rows[1].selectable, true)
-})
-
-test("folders: a kind without folders gets no header", () => {
-  const rows = P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren", "Empty"])
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren", "Empty", "Seinen"])
+  assert.equal(rows.some(r => r.header), false)
+  assert.equal(rows[0].key, "folder:1")
+  assert.equal(rows[0].folder.id, 1)
+  assert.deepEqual(plain(rows[0].covers), ["/covers/specials.webp", "/covers/manga.webp"])
+  assert.equal(rows[0].note, "2 shows")
+  assert.equal(rows[1].note, "Empty")
+  assert.equal(rows[0].selectable, true)
+  const open = P.listRows("folders", [json("folders-anime.json"), manga], 0, 1)
+  assert.deepEqual(plain(open.map(r => r.title)), ["Frieren", "Frieren Specials", "Frieren (manga)"])
+  assert.deepEqual(plain(open.slice(1).map(r => r.kind)), ["anime", "manga"])
 })
 
 test("folders: an open folder lists its shows under a back header", () => {
-  const rows = P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, "anime:1")
+  const rows = P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, 1)
   assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren", "Frieren Specials"])
   assert.equal(rows[0].header, true)
   assert.equal(rows[0].back, true)
   assert.equal(rows[0].selectable, false)
   assert.equal(rows[1].kind, "anime")
-  assert.deepEqual(plain(P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, "manga:1")), [])
+  assert.deepEqual(plain(P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, 9)), [])
 })
 
 test("folders: Anime lists every show, filed or not", () => {
