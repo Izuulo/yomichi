@@ -137,6 +137,8 @@ ShellRoot {
         readonly property real textScale: root.settings.appearance.textSize   // search bar and results
         readonly property var settings: root.settings
         readonly property var manifests: root.manifests
+        // A plugin's own Provider (its face uses it to reach the state the provider owns); null when it has none.
+        function provider(id) { return root.providers[id] || null }
         function saveSettings(next) { root.saveSettings(next) }
         readonly property var hyprBindList: root.hyprBindList
         readonly property string hyprError: root.hyprError
