@@ -83,3 +83,9 @@ post_hook   = "~/.config/brave-theme/refresh.sh"
 [templates.btop]
 input_path  = "~/.config/matugen/templates/btop.theme"
 output_path = "~/.config/btop/themes/matugen.theme"
+
+# Obsidian: "Kitty" theme, copied into every vault's .obsidian/themes/Kitty/ (pick it once in Settings > Appearance)
+[templates.obsidian]
+input_path  = "~/.config/matugen/templates/obsidian-kitty.css"
+output_path = "~/.cache/yomichi/obsidian-kitty.css"
+post_hook   = "~/.config/matugen/obsidian/sync.sh"
