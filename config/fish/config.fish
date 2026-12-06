@@ -1,5 +1,10 @@
 source /usr/share/cachyos-fish-config/cachyos-config.fish
 
+# ls: clean icon grid (no permissions/owner/size/date columns, screenshot-friendly).
+# ll: the full detailed listing CachyOS's ls used to give.
+alias ls='eza -a --color=always --group-directories-first --icons=always'
+alias ll='eza -al --color=always --group-directories-first --icons=always'
+
 # overwrite greeting
 # potentially disabling fastfetch
 #function fish_greeting
