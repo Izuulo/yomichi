@@ -61,8 +61,8 @@ Item {
             y: (thumb.from.y - thumb.to.y) * (1 - thumb.p)
         }
     ]
-    // The close x hangs half outside the thumb (top-left corner), where the thumb's own HoverHandler doesn't
-    // reach: count the x as part of the thumb, or reaching for it drops the hover and the x vanishes.
+    // Hovered = the pointer is on the card as drawn (the hover handler sits on the zoomed body, with a margin, so
+    // the edge doesn't drop the hover) or on the close x, which hangs half outside the card's top-left corner.
     readonly property bool hovered: hover.hovered || closeHover.hovered
     // hover / drag highlight, animated on its own so it never lags the motion
     property real hl: (thumb.hovered && thumb.win.ov.open) || thumb.dragging || dropHot ? 1 : 0
@@ -141,6 +141,9 @@ Item {
         property real dy: thumb.dragging ? (thumb.ptr.y - thumb.press.y) * (1 - thumb.grab) + (thumb.ptr.y - height / 2) * thumb.grab
             : thumb.landing ? (thumb.landFrom.y - thumb.y - height / 2) * (1 - thumb.land) : 0
         x: dx; y: dy
+        // on the body, not the thumb: the hover zoom grows the card ~12px past the thumb's bounds, and testing the
+        // unzoomed bounds dropped the hover (and the x with it) right where the x is drawn
+        HoverHandler { id: hover; margin: 14; cursorShape: Qt.PointingHandCursor }
         Behavior on x { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         Behavior on y { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         // hover zoom is multiplied by p, so while closing it melts away with the motion and the thumb
@@ -288,5 +291,4 @@ Item {
         }
     }
 
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
 }
