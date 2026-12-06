@@ -1,0 +1,3 @@
+{"v":1,"items":[
+ {"kind":"anime","id":-42,"title":"Frieren: Beyond Journey's End","subtitle":"Sousou no Frieren","cover":null,"progress":{"done":12,"total":28},"onServer":true,"next":{"route":"tankobon://resume/anime/-42","label":"S2 E3 · 12:40 left"},"malId":52991,"lastActivity":1733480000,"addedAt":1733000000},
+ {"kind":"anime","id":3,"title":"Frieren Specials","subtitle":null,"cover":null,"progress":{"done":0,"total":4},"onServer":false,"next":null,"malId":null,"lastActivity":null,"addedAt":1733400000}]}
