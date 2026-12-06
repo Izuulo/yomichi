@@ -163,8 +163,8 @@ FocusScope {
         if (ctrl && e.key === Qt.Key_M) { chip("mal"); return true }
         if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { switchCol(); return true }
         if (e.key === Qt.Key_Down || e.key === Qt.Key_Up) { move(e.key === Qt.Key_Down ? 1 : -1); return true }
-        if (e.key === Qt.Key_Right && arrowsOurs) { right(); return true }
-        if (e.key === Qt.Key_Left && arrowsOurs) { left(); return true }
+        if (e.key === Qt.Key_Right && arrowsOurs) { arrowRight(); return true }
+        if (e.key === Qt.Key_Left && arrowsOurs) { arrowLeft(); return true }
         if (e.key === Qt.Key_Escape && col === "show") { col = "list"; return true }
         if (e.key === Qt.Key_Escape && inFolder) { closeFolder(); return true }
         if (e.key === Qt.Key_Backspace && inFolder && col === "list") { closeFolder(); return true }
@@ -205,12 +205,12 @@ FocusScope {
         const n = P.TABS.length
         loadTab(P.TABS[(P.TABS.findIndex(t => t.id === tab) + d + n) % n].id)
     }
-    function right() {
+    function arrowRight() {
         if (col === "list") { stepTab(1); return }
         if (anime) stepSeason(1)
         else ti = P.gridMove(layout, ti, "right")
     }
-    function left() {
+    function arrowLeft() {
         if (col === "list") { stepTab(-1); return }
         if (anime) { if (!stepSeason(-1)) col = "list"; return }
         const j = P.gridMove(layout, ti, "left")
