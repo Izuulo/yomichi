@@ -1,5 +1,5 @@
 // Tankobon: your anime and manga library, MyAnimeList and Tankobon's commands, through `tankobon-query` (read-only
-// JSON) and `tankobon://` links. `~` alone lists Continue; `~mal …` searches MyAnimeList; `~>` lists commands.
+// JSON) and `tankobon://` links. Ctrl+Enter on a show opens the panel (Face.qml) on it. `~` alone lists Continue; `~mal …` searches MyAnimeList; `~>` lists commands.
 // Without the prefix up to 3 library matches show, never as the Top Hit. Logic: tankobon.js. Design:
 // docs/superpowers/specs/2026-12-06-tankobon-design.md.
 import QtQuick
@@ -39,13 +39,28 @@ ProviderBase {
         const res = T.parse(out)
         const prefixed = key.charAt(0) === "\u0001"   // ProviderBase.queryKey marks the prefixed mode
         if (res.error) return T.errorRows(res, prefixed)
-        if (q.mode === "continue") return T.continueRows(res)
+        if (q.mode === "continue") return withPanel(T.continueRows(res))
         if (q.mode === "mal") return T.malRows(res, q.kind)
-        return T.searchRows(res, q.text, prefixed)
+        return withPanel(T.searchRows(res, q.text, prefixed))
+    }
+    // Show rows stay open on activate so Ctrl+Enter can unfold the panel on that show (Face.qml); `~` alone also
+    // lists the panel itself.
+    function withPanel(rows) {
+        const out = rows.map(r => r.itemId === undefined ? r : Object.assign({}, r, { keepOpen: true }))
+        if (queryKey.charAt(0) === "\u0001" && !queryKey.slice(1).trim())
+            out.push({ id: "tankobon:panel", title: "Open the Tankobon panel", subtitle: "Library, episodes, calendar",
+                       glyph: "", face: "tankobon", noTop: true, score: 0.05 })
+        return out
     }
 
     function activate(item, mods) {
         const ctrl = !!(mods && mods.ctrl)
+        if (item.itemId !== undefined) {
+            if (ctrl) { api.openFace("tankobon", (item.kind === "anime" ? "anime:" : "manga:") + item.itemId); return }
+            if (item.route) api.run([opener, item.route])
+            api.close()
+            return
+        }
         if (ctrl && item.url) { api.openUrl(item.url); return }
         const route = ctrl && item.ctrlRoute ? item.ctrlRoute : item.route
         if (route) api.run([opener, route])
