@@ -38,7 +38,7 @@ Item {
     onYChanged: report()
     onWidthChanged: report()
     onHeightChanged: report()
-    onVisibleChanged: report()
+    onVisibleChanged: { report(); if (visible) { search.text = ""; search.forceActiveFocus() } }
     Component.onCompleted: report()
 
     Rectangle {
@@ -133,19 +133,23 @@ Item {
                         property real px: 0
                         property real py: 0
                         property bool down: false
+                        property bool started: false   // this press began an Edit drag (so an Esc cancel is not followed by a new begin)
                         function g(m) {
                             const p = mapToItem(null, m.x, m.y)
                             return { x: panel.QsWindow.window.screen.x + p.x, y: panel.QsWindow.window.screen.y + p.y }
                         }
-                        onPressed: m => { down = true; px = m.x; py = m.y }
+                        onPressed: m => { down = true; started = false; px = m.x; py = m.y }
                         onPositionChanged: m => {
                             if (!down) return
+                            if (started && !Edit.drag) return   // cancelled (Esc): stay out until the button is released
                             const p = g(m)
-                            if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6) Edit.begin(r.modelData.id, null, 80, p.x, p.y)
-                            else if (Edit.drag) Edit.track(p.x, p.y)
+                            if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6) {
+                                started = true
+                                Edit.begin(r.modelData.id, null, 80, p.x, p.y)
+                            } else if (Edit.drag) Edit.track(p.x, p.y)
                         }
-                        onReleased: { if (Edit.drag) Edit.finish(); down = false }
-                        onCanceled: { Edit.cancel(); down = false }
+                        onReleased: { if (Edit.drag) Edit.finish(); down = false; started = false }
+                        onCanceled: { if (started && Edit.drag) Edit.cancel(); down = false; started = false }
                     }
                     Btn {
                         anchors.right: parent.right; anchors.rightMargin: 8
