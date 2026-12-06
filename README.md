@@ -17,7 +17,7 @@ install.sh    repo -> new machine (backs up anything it replaces)
 
 ## New machine
 1. Install CachyOS (or Arch) and log in once.
-2. `git clone https://github.com/Izuulo/dotfiles.git ~/dotfiles && cd ~/dotfiles`
+2. `git clone https://github.com/Izuulo/yoru-shell.git ~/yoru && cd ~/yoru`
 3. Install the packages:
    - repo packages: `sudo pacman -S --needed - < packages/pacman.txt` (drop any the laptop doesn't need, e.g. NVIDIA)
    - AUR: `yay -S --needed - < packages/aur.txt`

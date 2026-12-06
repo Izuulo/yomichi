@@ -1,7 +1,7 @@
 # menubar
 
 A Quickshell top bar that replaces waybar, with Plasma-style dropdowns under every pill.
-Part of the Hyprland desktop in [Izuulo/dotfiles](https://github.com/Izuulo/dotfiles) (`docs/STATE.md` there).
+Part of the Hyprland desktop in [Izuulo/yoru-shell](https://github.com/Izuulo/yoru-shell) (`docs/STATE.md` there).
 
 ## Using it
 - **Click a pill** to drop its panel down under it. Click another pill to move the panel there. Click outside it, press Esc

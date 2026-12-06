@@ -65,14 +65,12 @@ a dim drawn there would blur the whole screen whenever it was darker than 30%.
 - for the tests: `node`, `jq`
 
 ## Install
-Quickshell looks for configs in `~/.config/quickshell/<name>`, so clone this anywhere and symlink it there:
+Part of the yoru-shell monorepo; from a checkout in `~/yoru`:
 ```
-git clone https://github.com/Izuulo/spotlight ~/Documents/projects/spotlight
-ln -s ~/Documents/projects/spotlight ~/.config/quickshell/spotlight
-scripts/start.sh   # the daemon; Hyprland autostarts it
+./install.sh launcher   # links ~/.config/quickshell/spotlight to shell/launcher
+scripts/start.sh        # the daemon; Hyprland autostarts it
 ```
-The Lumen plugin (`plugins/lumen`) comes from [lumen-search](https://github.com/Izuulo/lumen-search) and is not in this repo:
-`ln -s ~/Documents/projects/localsearch/integrations/spotlight/lumen plugins/lumen`.
+The Lumen plugin (`plugins/lumen`) is a relative symlink into `apps/lumen/integrations/spotlight/lumen` in this repo; `./install.sh lumen` builds the app.
 
 ## Adding a plugin
 Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kill -c spotlight; qs -c spotlight -d -n`).
