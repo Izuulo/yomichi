@@ -1,6 +1,6 @@
 // Spotlight search: one search bar that results, previews and plugin "faces" unfold out of.
 // Daemon: `qs -c spotlight -d -n` (hyprland.lua). Toggle: ~/.config/hypr/scripts/spotlight.sh
-// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | faceWith <id> <arg> | setText <text> | dump
+// IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | faceWith <id> <arg> | back | setText <text> | dump
 //      | guide (toggle the guide) | guideDump
 // Testing without taking keyboard focus: SPOTLIGHT_NOFOCUS=1. Plugins: plugins/<id>/, see README.md.
 import QtQuick
@@ -328,11 +328,14 @@ ShellRoot {
         if (!faceUrl(id)) { console.warn("spotlight: no face", id); return }
         if (!open) show()
         if (face === id) face = ""   // same face, new arg: reload it
+        else faceFrom = text
         faceArg = arg === undefined || arg === null ? "" : String(arg)
         face = id
-        text = ""     // the bar shows the face title, and Esc lands on an empty search
+        text = ""     // the bar shows the face title
     }
-    function closeFace() { face = ""; faceArg = "" }
+    // Back (the arrow or Esc) lands where the face was opened from: `:` goes back to the party's `:` bar.
+    property string faceFrom: ""
+    function closeFace() { const back = face ? faceFrom : text; face = ""; faceArg = ""; faceFrom = ""; text = back }
 
     // ---- the guide (Ctrl+/): prefixes, Spotlight's keys, faces and the desktop keys, under the panel (lib/guide.js) ----
     property bool guide: false
@@ -381,8 +384,9 @@ ShellRoot {
         function hide(): void { root.hide() }
         function face(id: string): void { root.openFace(id) }
         function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
+        function back(): void { root.closeFace() }          // the back arrow
         function setText(text: string): void { root.text = text }
-        function open(text: string): void { if (!root.open) root.show(); root.closeFace(); root.text = text }
+        function open(text: string): void { if (!root.open) root.show(); root.closeFace(); root.text = text }   // closeFace first: it restores its own text
         function guide(): void { root.toggleGuide() }
         function guideDump(): string {
             return JSON.stringify({ guide: root.guide, unreadable: root.hyprUnreadable, groups: root.guideGroups })
