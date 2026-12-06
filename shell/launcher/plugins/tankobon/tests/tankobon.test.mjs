@@ -105,6 +105,15 @@ test("malRows: Enter opens the MAL page in Tankobon, Ctrl+Enter on myanimelist.n
   assert.equal(rows[1].icon, "")
 })
 
+test("malType: the API's media_type reads like a label", () => {
+  assert.equal(T.malType("tv"), "TV")
+  assert.equal(T.malType("light_novel"), "Light novel")
+  assert.equal(T.malType("one_shot"), "One-shot")
+  assert.equal(T.malType("Movie"), "Movie")
+  assert.equal(T.malType("something_new"), "Something new")
+  assert.equal(T.malType(null), "")
+})
+
 test("commandRows: matches by name or word, a bare > lists them all in order", () => {
   const all = T.commandRows("")
   assert.equal(all[0].title, "Sync now")

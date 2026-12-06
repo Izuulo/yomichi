@@ -127,12 +127,25 @@ function continueRows(res) {
     return out
 }
 
+// MyAnimeList's media_type as it comes from the API ("tv", "light_novel") → what a person reads.
+const MAL_TYPES = { tv: "TV", ova: "OVA", ona: "ONA", movie: "Movie", special: "Special", tv_special: "TV Special",
+                    music: "Music", cm: "CM", pv: "PV", manga: "Manga", novel: "Novel", light_novel: "Light novel",
+                    one_shot: "One-shot", doujinshi: "Doujinshi", manhwa: "Manhwa", manhua: "Manhua", oel: "OEL" }
+function malType(t) {
+    const s = String(t || "")
+    if (!s) return ""
+    const known = MAL_TYPES[s.toLowerCase()]
+    if (known) return known
+    const words = s.replace(/_/g, " ")
+    return s === s.toLowerCase() ? words.charAt(0).toUpperCase() + words.slice(1) : words
+}
+
 function malRows(res, kind) {
     if (!res || res.error) return []
     const items = Array.isArray(res.items) ? res.items : []
     return items.map((it, i) => {
         const parts = []
-        if (it.type) parts.push(it.type)
+        if (it.type) parts.push(malType(it.type))
         if (it.year) parts.push(String(it.year))
         if (typeof it.score === "number") parts.push("★ " + it.score.toFixed(1))
         if (it.inLibrary) parts.push("In library")
