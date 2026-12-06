@@ -3,6 +3,8 @@
 // Loads ~/.local/state/yoru/party.json ($PARTY_STATE), syncs GitHub contributions every 15 min with `gh api graphql`,
 // saves atomically with a daily backup (last 7), notifies level-ups / evolutions / badges, and publishes Pokédex and
 // team rows. Every rule is in party.js; the face reaches this object through api.provider("party").
+// Two saves: the real one and a test one (party-test.json, with cheats from cheats.js, no GitHub, no backups). The
+// active one is kept in party-slot next to the save; while it's "test", savePath is never the real file.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,12 +16,18 @@ import "idle.js" as Idle
 import "shop.js" as Shop
 import "gym.js" as Gym
 import "routes.js" as Routes
+import "cheats.js" as Cheats
 
 ProviderBase {
     id: party
     readonly property string home: Quickshell.env("HOME")
-    readonly property string savePath: Quickshell.env("PARTY_STATE") || home + "/.local/state/yoru/party.json"
-    readonly property string saveDir: savePath.slice(0, savePath.lastIndexOf("/"))
+    readonly property string realPath: Quickshell.env("PARTY_STATE") || home + "/.local/state/yoru/party.json"
+    readonly property string saveDir: realPath.slice(0, realPath.lastIndexOf("/"))
+    property string slot: "real"                // real | test (party-slot, read before the first load)
+    readonly property bool isTest: slot === "test"
+    readonly property string savePath: Party.slotPath(realPath, slot)
+    readonly property string slotPath: saveDir + "/party-slot"
+    readonly property string archiveDir: saveDir + "/party-archive"
     readonly property string backupDir: saveDir + "/party-backups"
     readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yoru/pokemon"
     readonly property string fetchScript: Qt.resolvedUrl("scripts/party-fetch.mjs").toString().replace(/^file:\/\//, "")
@@ -42,6 +50,8 @@ ProviderBase {
     property var lastEvent: null                // the newest encounter / catch / egg of the last tick (the bar's scene)
     property var lastBattle: null               // the last gym battle's journal entry (the Battle tab)
     property double lastTickRun: 0
+    property int loadGen: 0                     // counts loads: a GitHub answer for an earlier load is dropped
+    property var archives: []                   // copies of the real save in party-archive/: { file, stamp, level, lead }, newest first
 
     signal changed()                            // after every save (the face repaints)
 
@@ -79,7 +89,19 @@ ProviderBase {
     }
 
     // ---- loading ----
-    Component.onCompleted: mkdir.running = true
+    // The slot comes first: the first load must already read the right file.
+    Component.onCompleted: slotRead.running = true
+    Process {
+        id: slotRead
+        command: ["cat", party.slotPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                party.slot = Party.parseSlot(text)
+                mkdir.running = true
+                if (!party.isTest) party.refreshArchives()
+            }
+        }
+    }
     Process {
         id: mkdir
         // FileView reports nothing for a file that isn't there, so ask first: no save is a new player.
@@ -89,16 +111,25 @@ ProviderBase {
     FileView {
         id: saveFile
         // path is set once the file is known to exist (or by the first save); saving sets it too.
+        // Writes block, so none is still pending when the slot changes or a save is deleted.
         blockLoading: true
+        blockWrites: true
         printErrors: false
         atomicWrites: true
-        onLoaded: party.loadText(text())
-        onLoadFailed: err => party.loadText("")       // no file yet: a new player
+        // Only the active save's file counts (path is "" while switching).
+        onLoaded: if (path && path === party.savePath) party.loadText(text())
+        onLoadFailed: err => { if (path && path === party.savePath) party.loadText("") }   // no file yet: a new player
     }
     function newSeed() { return Math.floor(Math.random() * 4294967296) }
     function loadText(text) {
         const r = Party.fromText(text, today(), Date.now(), newSeed())
-        if (r.status === "broken") { status = "broken"; rescue.running = true; return }
+        if (r.status === "broken") {
+            status = "broken"
+            // The test save never gets a real backup: it's kept aside and starts empty.
+            if (isTest) { testBroken.gen = loadGen; testBroken.command = ["sh", "-c", 'cp -- "$1" "$1.broken-$(date +%s)" && rm -f -- "$1"', "sh", savePath]; testBroken.running = true }
+            else rescue.running = true
+            return
+        }
         // A save from before the idle game: keep the v1 file next to it before the first v2 write replaces it.
         if (r.migrated) { keepV1.running = true; notice = "Save moved to version 2 (the old one is kept)" }
         status = r.status
@@ -113,11 +144,21 @@ ProviderBase {
         id: keepV1
         command: ["sh", "-c", 'cp -n -- "$1" "$1.v1-$(date +%s)"', "sh", party.savePath]
     }
-    // A broken save is kept aside and the newest backup comes back.
+    Process {
+        id: testBroken
+        property int gen: 0
+        onExited: (code, st) => {
+            if (gen !== party.loadGen || !party.isTest) return
+            if (code !== 0) { party.notify("Party", "The test save is broken and couldn't be kept aside. Reset it in the Saves tab."); return }
+            party.loadText("")
+            party.notify("Party", "The test save was broken; it's kept aside and the test save starts empty.")
+        }
+    }
+    // A broken real save is kept aside and the newest backup comes back (never for the test save).
     Process {
         id: rescue
         command: ["sh", "-c", 'cp -- "$1" "$1.broken-$(date +%s)"; ls -1t -- "$2"/party-*.json 2>/dev/null | head -n 1',
-                  "sh", party.savePath, party.backupDir]
+                  "sh", party.realPath, party.backupDir]
         stdout: StdioCollector {
             onStreamFinished: {
                 const file = text.trim()
@@ -131,6 +172,7 @@ ProviderBase {
         blockLoading: true
         printErrors: false
         onLoaded: {
+            if (party.isTest || party.status !== "broken") return      // switched away meanwhile
             const r = Party.fromText(text(), party.today(), Date.now(), party.newSeed())
             if (r.status !== "ok") { party.notify("Party", "The save and its newest backup are broken."); return }
             party.status = "ok"
@@ -173,7 +215,7 @@ ProviderBase {
         if (status === "ok") {
             if (saveFile.path !== savePath) saveFile.path = savePath
             saveFile.setText(JSON.stringify(next, null, 1))
-            if (lastBackup !== today()) {
+            if (!isTest && lastBackup !== today()) {     // only the real save has backups
                 lastBackup = today()
                 backup.running = false
                 backup.running = true
@@ -191,7 +233,7 @@ ProviderBase {
     Process {
         id: backup
         command: ["sh", "-c", 'mkdir -p -- "$1" && cp -- "$2" "$1/party-$3.json" && ls -1t -- "$1"/party-*.json | tail -n +8 | xargs -r rm --',
-                  "sh", party.backupDir, party.savePath, party.today()]
+                  "sh", party.backupDir, party.realPath, party.today()]
     }
     Process {
         id: shinyProc
@@ -207,7 +249,7 @@ ProviderBase {
 
     // ---- notifications: one per batch of events ----
     function notify(title, body, icon) {
-        Quickshell.execDetached(["notify-send", "-a", "Party"].concat(icon ? ["-i", icon] : []).concat([title, body]))
+        Quickshell.execDetached(["notify-send", "-a", "Party"].concat(icon ? ["-i", icon] : []).concat([(isTest ? "Test · " : "") + title, body]))
     }
     function announce(events) {
         const lines = []
@@ -291,7 +333,9 @@ ProviderBase {
     // ---- syncing with GitHub ----
     function syncNow() {
         if (!state || status !== "ok" || syncing) return
+        if (isTest) return                           // the test save doesn't sync GitHub
         syncing = true
+        ghProc.gen = loadGen
         ghProc.command = ["timeout", "30", "gh", "api", "graphql", "-f", "query=" + Party.contributionQuery(state.start, today())]
         ghProc.running = true
     }
@@ -305,13 +349,15 @@ ProviderBase {
         id: ghProc
         property string out: ""
         property string err: ""
+        property int gen: 0
         stdout: StdioCollector { onStreamFinished: ghProc.out = text }
         stderr: StdioCollector { onStreamFinished: ghProc.err = text }
-        onExited: (code, st) => Qt.callLater(party.synced, code, ghProc.out, ghProc.err)
+        onExited: (code, st) => Qt.callLater(party.synced, code, ghProc.out, ghProc.err, ghProc.gen)
     }
-    function synced(code, out, err) {
+    function synced(code, out, err, gen) {
         syncing = false
         lastSyncMs = Date.now()
+        if (gen !== loadGen || isTest) return        // the answer is for a save that isn't loaded anymore
         if (!state || status !== "ok") return
         const cal = code === 0 ? Party.parseCalendar(out) : null
         if (!cal) {
@@ -338,7 +384,10 @@ ProviderBase {
     // The first Pokémon: today's contributions so far are the baseline (they don't count). Without GitHub it's 0.
     function start(species) {
         if (state) return join(species)
+        if (status === "loading") return "Still loading"
         if (!Dex.canJoin(dex, species)) return Party.join({ team: [], box: [], seen: [], caught: [], nextUid: 1 }, species, dex, {}, today()).error || "Can't join"
+        // The test save has no GitHub: baseline 0.
+        if (isTest) { pendingStart = species; Qt.callLater(started, 1, ""); return "" }
         if (baseProc.running) return ""
         pendingStart = species
         baseProc.command = ["timeout", "20", "gh", "api", "graphql", "-f", "query=" + Party.contributionQuery(today(), today())]
@@ -355,7 +404,7 @@ ProviderBase {
         const cal = code === 0 ? Party.parseCalendar(out) : null
         const species = pendingStart
         pendingStart = null
-        if (species === null || state) return
+        if (species === null || state || status === "loading") return
         const r = Party.newGame(today(), cal ? (cal[today()] || 0) : 0, species, Party.roll(Math.random), dex, Date.now(), newSeed())
         if (r.error) { notice = r.error; return }
         status = "ok"
@@ -376,7 +425,9 @@ ProviderBase {
         if (status !== "ok") return "The save is read-only"
         let r
         tick()                                       // act on the state as of now
-        if (fn === "evolve") r = Party.evolve(state, a, b, dex)
+        // Cheats refuse by themselves outside the test save (cheats.js gets the slot).
+        if (fn.indexOf("cheat:") === 0) r = Cheats.run(fn.slice(6), state, slot, a, b, { dex: dex, nowMs: Date.now(), today: today(), tz: tzOffset() })
+        else if (fn === "evolve") r = Party.evolve(state, a, b, dex)
         else if (fn === "moveSlot") r = Party.moveSlot(state, a, b)
         else if (fn === "makeLeader") r = Party.makeLeader(state, a)
         else if (fn === "toBox") r = Party.toBox(state, a)
@@ -517,6 +568,152 @@ ProviderBase {
         if (err) notify("Party", err)
     }
 
+    // ---- the saves: switching, resetting, the real save's archives ----
+    // Drops the loaded game and loads savePath again. state is null and status "loading" first, so no tick, sync
+    // answer or save can write the old game into the new file.
+    function reload() {
+        loadGen++
+        state = null
+        status = "loading"
+        lastEvent = null
+        lastBattle = null
+        notice = ""
+        pendingStart = null
+        days = ({})                                  // the calendar was the other save's (the real one syncs again)
+        streak = 0
+        saveFile.path = ""
+        changed()
+        mkdir.running = false
+        mkdir.running = true                         // its command follows savePath
+    }
+    // "" or the error. The slot is written to party-slot, then the other save loads.
+    function setSlot(s) {
+        if (s !== "real" && s !== "test") return "No such save: " + s
+        if (s === slot) return ""
+        if (status === "loading") return "Still loading"
+        status = "loading"                           // nothing writes from here until the new save is loaded
+        state = null
+        slotWrite.command = ["sh", "-c", 'mkdir -p -- "${1%/*}" && printf "%s\\n" "$2" > "$1"', "sh", slotPath, s]
+        slotWrite.running = true
+        slot = s
+        reload()
+        notify("Party", "Now on the " + s + " save")
+        if (!isTest) refreshArchives()
+        return ""
+    }
+    Process { id: slotWrite }
+    // The lead Pokémon's name: what resetReal wants typed.
+    function leadName() { return state && state.team.length ? name(state.team[0]) : "" }
+
+    // The test save: its file is deleted and it starts empty.
+    function resetTest() {
+        if (!isTest) return "Switch to the test save first"
+        if (status === "loading") return "Still loading"
+        if (savePath === realPath) return "The test save has no file of its own"
+        status = "loading"
+        resetTestProc.command = ["rm", "-f", "--", savePath]
+        resetTestProc.running = true
+        return ""
+    }
+    Process {
+        id: resetTestProc
+        onExited: (code, st) => { party.reload(); party.notify("Party", "Reset the test save") }
+    }
+
+    // The real save: only with the lead's name typed (nickname or species), and only deleted once a copy is in
+    // party-archive/. Never from the test slot.
+    readonly property string archiveName: 'f="$D/party-$(date +%Y-%m-%d-%H%M%S).json"; while [ -e "$f" ]; do sleep 1; f="$D/party-$(date +%Y-%m-%d-%H%M%S).json"; done; '
+    function resetReal(typed) {
+        if (isTest) return "Switch to the real save first"
+        if (status !== "ok" || !state || !state.team.length) return "There's no real save to reset"
+        const lead = state.team[0]
+        const names = [lead.nickname, Party.speciesName(dex, lead.species)].filter(n => !!n).map(n => String(n).toLowerCase())
+        const t = String(typed || "").trim().toLowerCase()
+        if (!t || names.indexOf(t) < 0) return "Type " + leadName() + " to reset"
+        status = "loading"
+        resetRealProc.command = ["sh", "-c", 'D="$2"; mkdir -p -- "$D" || exit 1; ' + archiveName + 'cp -- "$1" "$f" && rm -- "$1"',
+                                 "sh", realPath, archiveDir]
+        resetRealProc.running = true
+        return ""
+    }
+    Process {
+        id: resetRealProc
+        onExited: (code, st) => {
+            if (code === 0) {
+                party.reload()
+                party.refreshArchives()
+                party.notify("Party", "Reset the real save; the old one is in party-archive/")
+            } else {
+                party.status = "ok"                  // nothing was deleted: the loaded game stays
+                party.notify("Party", "Couldn't archive the real save, so it wasn't reset.")
+            }
+        }
+    }
+
+    // Lists party-archive/ newest first, with each copy's team level and lead.
+    readonly property string archiveScript: `
+        const fs = require("fs"), dir = process.argv[1]
+        let names = []
+        try { names = fs.readdirSync(dir).filter(n => /^party-\\d{4}-\\d{2}-\\d{2}-\\d{6}\\.json$/.test(n)).sort().reverse() } catch (e) {}
+        for (const n of names) {
+            const m = n.match(/^party-(\\d{4}-\\d{2}-\\d{2})-(\\d{2})(\\d{2})(\\d{2})/)
+            let level = 0, lead = "?"
+            try {
+                const s = JSON.parse(fs.readFileSync(dir + "/" + n, "utf8"))
+                const team = Array.isArray(s.team) ? s.team : []
+                level = team.reduce((a, t) => a + (Number(t && t.level) || 0), 0)
+                if (team[0]) lead = team[0].nickname || "#" + team[0].species
+            } catch (e) {}
+            console.log(JSON.stringify({ file: dir + "/" + n, stamp: m[1] + " " + m[2] + ":" + m[3] + ":" + m[4], level, lead }))
+        }`
+    function refreshArchives() {
+        archivesProc.running = false
+        archivesProc.running = true
+    }
+    Process {
+        id: archivesProc
+        command: ["node", "-e", party.archiveScript, party.archiveDir]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = []
+                for (const line of text.split("\n")) {
+                    if (!line.trim()) continue
+                    try { out.push(JSON.parse(line)) } catch (e) {}
+                }
+                party.archives = out
+            }
+        }
+    }
+
+    // Puts an archive back as the real save; the current real save is archived first (when there is one).
+    function restoreArchive(file) {
+        if (isTest) return "Switch to the real save first"
+        if (status === "loading" || status === "broken") return "Still loading"
+        if (!archives.some(x => x.file === file)) return "No such archive"
+        restoreProc.prev = status
+        restoreProc.stamp = archives.find(x => x.file === file).stamp
+        status = "loading"
+        restoreProc.command = ["sh", "-c", 'D="$2"; mkdir -p -- "$D" || exit 1; { test ! -s "$1" || { ' + archiveName + 'cp -- "$1" "$f"; }; } && cp -- "$3" "$1.tmp" && mv -- "$1.tmp" "$1"',
+                               "sh", realPath, archiveDir, file]
+        restoreProc.running = true
+        return ""
+    }
+    Process {
+        id: restoreProc
+        property string prev: ""
+        property string stamp: ""
+        onExited: (code, st) => {
+            if (code === 0) {
+                party.reload()
+                party.refreshArchives()
+                party.notify("Party", "Restored the save from " + restoreProc.stamp + "; the one before it is in party-archive/")
+            } else {
+                party.status = restoreProc.prev
+                party.notify("Party", "Couldn't restore the save from " + restoreProc.stamp + ".")
+            }
+        }
+    }
+
     // ---- the walking leader (Walker.qml): on/off kept next to the save, not in it ----
     readonly property string leaderPath: Quickshell.env("PARTY_LEADER") || saveDir + "/party-leader"
     property bool leaderOn: true
@@ -562,6 +759,17 @@ ProviderBase {
             const v = x => /^[0-9]+$/.test(x) ? Number(x) : x === "true" ? true : x === "false" ? false : x
             return party.act(fn, v(a), v(b))
         }
+        // slot("") → the active save; slot("real" | "test" | "toggle") switches. Returns the error or the slot now.
+        function slot(cmd: string): string {
+            if (cmd === "") return party.slot
+            const err = party.setSlot(cmd === "toggle" ? (party.isTest ? "real" : "test") : cmd)
+            return err || party.slot
+        }
+        // reset("test"): the real save only resets from the face, with the lead's name typed.
+        function reset(which: string): string {
+            if (which !== "test") return "Only the test save resets from IPC"
+            return party.resetTest()
+        }
         function journal(n: int): string {
             const j = party.state ? party.state.journal : []
             return j.slice(-Math.max(1, n)).map(e => party.clock(e.t) + " " + party.journalText(e)).join("\n")
@@ -569,7 +777,7 @@ ProviderBase {
         function dump(): string {
             const s = party.state
             return JSON.stringify({
-                status: party.status, hasDex: party.hasDex, syncing: party.syncing, streak: party.streak,
+                status: party.status, slot: party.slot, hasDex: party.hasDex, syncing: party.syncing, streak: party.streak,
                 team: s ? s.team.map(m => [party.name(m), m.level, m.species, m.waiting]) : [],
                 box: s ? s.box.length : 0, xpHanded: s ? s.xpHanded : 0, contributions: s ? s.contributions : 0,
                 lastSync: s ? s.lastSync : "", lastError: s ? s.lastError : "", save: party.savePath,

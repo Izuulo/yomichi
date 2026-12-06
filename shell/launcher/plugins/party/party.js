@@ -439,3 +439,15 @@ function fromText(text, today, nowMs, seed) {
     for (const m of all) addCaught(s, m.species)
     return { status: version > 2 ? "newer" : "ok", state: s, migrated: version < 2 }
 }
+
+// The active save (the party-slot file's text): only "test" means the test save, anything else the real one.
+function parseSlot(text) {
+    return String(text === null || text === undefined ? "" : text).trim() === "test" ? "test" : "real"
+}
+// The file of a slot: the real save's own path, or party-test.json next to it (never the real path itself).
+function slotPath(realPath, slot) {
+    if (slot !== "test") return realPath
+    const dir = realPath.slice(0, realPath.lastIndexOf("/"))
+    const p = dir + "/party-test.json"
+    return p === realPath ? dir + "/party-test-2.json" : p
+}
