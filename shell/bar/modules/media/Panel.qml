@@ -27,13 +27,13 @@ Item {
             width: parent.width
             spacing: 14
             ClippingRectangle {
-                width: 96; height: 96; radius: 12
-                color: Qt.alpha(root.c.surface_container_high, 0.9)
+                width: 112; height: 112; radius: 18
+                color: Qt.alpha(root.c.on_surface, 0.10)
                 Image { anchors.fill: parent; source: root.p ? root.p.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(192, 192) }
                 Label { anchors.centerIn: parent; visible: !root.p || !root.p.trackArtUrl; text: String.fromCodePoint(0xF0386); size: 34; color: root.c.on_surface_variant }
             }
             Column {
-                width: parent.width - 110
+                width: parent.width - 126
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
                 Label { width: parent.width; text: root.p ? root.p.trackTitle || "Nothing playing" : "Nothing playing"; size: 15; font.weight: Font.Bold; wrapMode: Text.Wrap; maximumLineCount: 2 }
@@ -64,16 +64,15 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 14
-            Btn { implicitWidth: 44; implicitHeight: 40; glyph: 0xF04AE; enabled: !!root.p && root.p.canGoPrevious; opacity: enabled ? 1 : 0.4; onClicked: root.p.previous() }
-            Btn { implicitWidth: 52; implicitHeight: 40; filled: true; glyph: root.p && root.p.isPlaying ? 0xF03E4 : 0xF040A; enabled: !!root.p && root.p.canTogglePlaying; onClicked: root.p.togglePlaying() }
-            Btn { implicitWidth: 44; implicitHeight: 40; glyph: 0xF04AD; enabled: !!root.p && root.p.canGoNext; opacity: enabled ? 1 : 0.4; onClicked: root.p.next() }
+            IconBtn { anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; glyph: 0xF04AE; enabled: !!root.p && root.p.canGoPrevious; opacity: enabled ? 1 : 0.4; onClicked: root.p.previous() }
+            IconBtn { width: 60; height: 60; checked: true; glyph: root.p && root.p.isPlaying ? 0xF03E4 : 0xF040A; enabled: !!root.p && root.p.canTogglePlaying; onClicked: root.p.togglePlaying() }
+            IconBtn { anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; glyph: 0xF04AD; enabled: !!root.p && root.p.canGoNext; opacity: enabled ? 1 : 0.4; onClicked: root.p.next() }
         }
         Row {
             width: parent.width
             visible: !!root.p && root.p.volumeSupported && root.p.canControl
             spacing: 8
-            Label { width: 24; text: String.fromCodePoint(0xF057E); size: 14; color: root.c.on_surface_variant; anchors.verticalCenter: parent.verticalCenter }
-            Slider { width: parent.width - 32; value: root.p ? root.p.volume : 0; onMoved: v => root.p.volume = v }
+            BigSlider { width: parent.width; height: 36; glyph: 0xF057E; text: "Player volume"; value: root.p ? root.p.volume : 0; onMoved: v => root.p.volume = v }
         }
         // player switcher
         Column {

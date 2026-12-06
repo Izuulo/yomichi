@@ -10,7 +10,7 @@ Rectangle {
     implicitWidth: 100
     implicitHeight: 54
     radius: 12
-    color: Qt.alpha(Config.colors.surface_container, 0.7)
+    color: Qt.alpha(Config.colors.on_surface, 0.06)
     Column {
         anchors.centerIn: parent
         spacing: 1

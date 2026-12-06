@@ -13,7 +13,7 @@ Rectangle {
     readonly property bool critical: entry && entry.urgency === NotificationUrgency.Critical
     implicitHeight: body.implicitHeight + 24
     radius: 14
-    color: popup ? Qt.alpha(c.surface, 0.92) : hover.containsMouse ? Qt.alpha(c.surface_container_high, 0.8) : Qt.alpha(c.surface_container, 0.6)
+    color: popup ? Qt.alpha(c.surface, 0.82) : hover.containsMouse ? Qt.alpha(c.on_surface, 0.10) : Qt.alpha(c.on_surface, 0.06)
     border.width: popup || critical ? 1 : 0
     border.color: critical ? c.error : Qt.alpha(c.outline, 0.35)
 

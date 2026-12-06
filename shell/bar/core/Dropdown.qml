@@ -69,8 +69,8 @@ PanelWindow {
         ScriptAction { script: { panel.source = ""; win.current = "" } }
     }
 
-    readonly property real wantW: panel.item ? Math.max(200, panel.item.implicitWidth) + 24 : 300
-    readonly property real wantH: panel.item ? panel.item.implicitHeight + 24 : 100
+    readonly property real wantW: panel.item ? Math.max(200, panel.item.implicitWidth) + 32 : 300
+    readonly property real wantH: panel.item ? panel.item.implicitHeight + 32 : 100
     Rectangle {
         id: card
         // 0..1 while opening/closing: the card unfolds downward out of the bar, from the pill it belongs to
@@ -86,10 +86,10 @@ PanelWindow {
         }
         width: win.wantW
         height: Math.min(win.wantH, win.height - y - 12)
-        radius: 16
-        color: Qt.alpha(Config.colors.surface, 0.9)
+        radius: 24
+        color: Qt.alpha(Config.colors.surface, 0.82)   // kitty's background_opacity
         border.width: 1
-        border.color: Qt.alpha(Config.colors.outline, 0.35)
+        border.color: Qt.alpha(Config.colors.on_surface, 0.12)
         clip: true
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // clicks on the card's empty space stay in it
         Behavior on x { enabled: win.shown && card.opacity > 0.9; NumberAnimation { duration: 220; easing.type: Easing.OutQuart } }
@@ -102,7 +102,7 @@ PanelWindow {
             Keys.onEscapePressed: Ui.close()
             Loader {
                 id: panel
-                x: 12; y: 12
+                x: 16; y: 16
                 width: card.width - 24
                 height: card.height - 24
                 focus: true

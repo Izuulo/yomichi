@@ -25,6 +25,8 @@ ShellRoot {
             }
         }
     }
+    // clicks on the other monitor close the dropdown too
+    Variants { model: Quickshell.screens; delegate: Component { ClickCatcher {} } }
     NotifPopups {}
 
     IpcHandler {
