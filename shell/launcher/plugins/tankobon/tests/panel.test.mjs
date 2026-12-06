@@ -15,19 +15,30 @@ test("tabs: each tab's tankobon-query calls", () => {
   assert.deepEqual(plain(P.tabCalls("/b/tq", "calendar")), [["/b/tq", "calendar", "--days", "7"]])
 })
 
-test("list: library items become shows, newest first on Recent", () => {
+test("list: Recent is newest first, anime then manga under headers", () => {
   const rows = P.listRows("recent", [json("library-anime.json"), json("library-manga.json")], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren Specials", "Berserk", "Frieren: Beyond Journey's End", "Your Name"])
-  assert.equal(rows[1].kind, "manga")
-  assert.equal(rows[1].detailKind, "series")
-  assert.equal(rows[1].note, "Ch. 27 · p. 14")
-  assert.equal(rows[0].note, "0 / 4")
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren Specials", "Frieren: Beyond Journey's End", "Your Name", "Manga", "Berserk"])
+  assert.equal(rows[0].header, true)
+  assert.equal(rows[0].selectable, false)
+  assert.equal(rows[5].kind, "manga")
+  assert.equal(rows[5].detailKind, "series")
+  assert.equal(rows[5].note, "Ch. 27 · p. 14")
+  assert.equal(rows[1].note, "0 / 4")
 })
 
-test("list: Continue puts watching before reading", () => {
+test("list: Continue puts watching under Anime, reading under Manga", () => {
   const rows = P.listRows("continue", [json("continue.json")], 0)
-  assert.deepEqual(plain(rows.map(r => [r.title, r.note])), [["Frieren: Beyond Journey's End", "S2 E3 · 12:40 left"], ["Berserk", "Ch. 27 · p. 14"]])
-  assert.equal(rows[0].selectable, true)
+  assert.deepEqual(plain(rows.map(r => [r.title, r.note || ""])), [["Anime", ""], ["Frieren: Beyond Journey's End", "S2 E3 · 12:40 left"],
+                                                                 ["Manga", ""], ["Berserk", "Ch. 27 · p. 14"]])
+  assert.equal(rows[1].selectable, true)
+})
+
+test("list: Continue and Recent show 5 of each kind, and skip an empty kind", () => {
+  const many = n => Array.from({ length: n }, (_, i) => ({ kind: "anime", id: i, title: "A" + i }))
+  const rows = P.listRows("continue", [{ v: 1, watching: many(8), reading: [] }], 0)
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "A0", "A1", "A2", "A3", "A4"])
+  const rec = P.listRows("recent", [{ error: { kind: "x" } }, { v: 1, items: [{ kind: "manga", id: 1, title: "M" }] }], 0)
+  assert.deepEqual(plain(rec.map(r => r.title)), ["Manga", "M"])
 })
 
 test("list: the calendar groups by day under headers that aren't selectable", () => {

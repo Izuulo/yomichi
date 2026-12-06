@@ -101,12 +101,14 @@ function listRows(tab, answers, now, folder) {
         }
         return fs.map(folderRow)
     }
+    if (tab === "recent") {
+        const newest = a => a && !a.error && Array.isArray(a.items)
+            ? a.items.slice().sort((x, y) => (y.addedAt || 0) - (x.addedAt || 0)) : []
+        return byKind(newest(answers[0]), newest(answers[1]))
+    }
     const ok = answers.filter(a => a && !a.error)
     if (!ok.length) return []
-    if (tab === "continue") {
-        const a = ok[0]
-        return [].concat(a.watching || [], a.reading || []).map(it => showRow(it))
-    }
+    if (tab === "continue") return byKind(ok[0].watching || [], ok[0].reading || [])
     if (tab === "calendar") {
         const out = []
         for (const day of ok[0].days || []) {
@@ -128,8 +130,22 @@ function listRows(tab, answers, now, folder) {
     }
     let items = []
     for (const a of ok) items = items.concat(Array.isArray(a.items) ? a.items : [])
-    if (tab === "recent") items = items.slice().sort((x, y) => (y.addedAt || 0) - (x.addedAt || 0))
     return items.map(it => showRow(it))
+}
+
+// Continue and Recent: the first SHORT anime under an "Anime" header, then the manga under "Manga"; an empty kind
+// gets no header.
+const SHORT = 5
+function byKind(anime, manga) {
+    const out = []
+    const part = (id, title, items) => {
+        if (!items.length) return
+        out.push({ key: "sec:" + id, header: true, title: title, selectable: false })
+        for (const it of items.slice(0, SHORT)) out.push(showRow(it))
+    }
+    part("anime", "Anime", anime)
+    part("manga", "Manga", manga)
+    return out
 }
 
 // ---- a show's contents as a tree ----
