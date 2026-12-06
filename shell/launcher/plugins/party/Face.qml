@@ -4,7 +4,8 @@
 // B box, X Exp. Share, C Rare Candy, D release (twice), R sync, S summary, Enter evolve / buy, Ctrl+Tab or
 // Ctrl+1..8 switch tabs, Esc closes. The Box tab (BoxTab.qml) gets keys first: arrows, Enter pick up / place,
 // Ctrl+←/→ box, W wallpaper (docs/specs/2026-12-06-party-box-design.md). Team cards drag to reorder.
-// While the summary (Summary.qml) is open it gets every key. Bag, Map, Battle, Log and Saves keep their own keys.
+// While the summary (Summary.qml) or the match view (Match.qml) is open it gets every key. Bag, Map, Battle, Log and
+// Saves keep their own keys; Battle and Log open the match view on a stored fight (openMatch).
 // Without a team only Dex and Saves open (an empty test save can always switch back).
 // arg: a tab name ("bag", "map", "battle", "log", "box", "dex", "saves"), "dex:<id>", "team:<uid>", "box:<uid>".
 import QtQuick
@@ -28,8 +29,9 @@ FocusScope {
     readonly property var st: pv ? pv.state : null
     readonly property var dex: pv ? pv.dex : ({})
     readonly property bool hasDex: !!pv && pv.hasDex
-    implicitWidth: summary.visible ? 860 : 720       // the summary grows the window a little
-    implicitHeight: summary.visible ? 580 : 520
+    readonly property bool over: summary.visible || match.visible     // a page over the face: the summary or a match
+    implicitWidth: over ? 860 : 720                  // which grows the window a little
+    implicitHeight: over ? 580 : 520
     focus: true
 
     readonly property var tabs: ["Team", "Box", "Bag", "Dex", "Map", "Battle", "Log", "Saves"]
@@ -129,6 +131,15 @@ FocusScope {
         summary.page = 2
         summary.visible = true
     }
+    // The match view on a stored fight (the fights file keeps the newest 50 wild and 20 gym fights).
+    function openMatch(id) {
+        const f = pv ? pv.fightById(id) : null
+        if (!f) { say("That fight's log is gone: only the newest are kept"); return }
+        match.open(f)
+    }
+    function closeMatch() {
+        if (tn === "Box") boxTab.forceActiveFocus(); else if (tab !== dexTab) face.forceActiveFocus()
+    }
     function closeSummary() {
         summary.visible = false
         if (tn === "Box") boxTab.forceActiveFocus(); else if (tab !== dexTab) face.forceActiveFocus()
@@ -181,6 +192,7 @@ FocusScope {
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
         const enterKey = k === Qt.Key_Return || k === Qt.Key_Enter
         if (summary.visible) return summary.handleKey(e)
+        if (match.visible) return match.handleKey(e)
         if (Kb.matches(app.nextTab, e)) { setTab(tab + 1); return true }
         if (Kb.matches(app.prevTab, e)) { setTab(tab - 1); return true }
         if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_8 && (st || k === Qt.Key_4 || k === Qt.Key_8)) { setTab(k - Qt.Key_1); return true }
@@ -204,7 +216,7 @@ FocusScope {
         }
         if (tn === "Bag") return plain || shift ? bagTab.handleKey(k, shift) : false
         if (tn === "Map") return mapTab.handleKey(k, shift, plain)
-        if (tn === "Battle") return plain ? battleTab.handleKey(k) : false
+        if (tn === "Battle") return plain || shift ? battleTab.handleKey(k, shift) : false
         if (tn === "Log") return plain ? logTab.handleKey(k) : false
         if (tn === "Saves") {
             if (k === Qt.Key_Escape && savesTabItem.confirm) { savesTabItem.confirm = ""; return true }
@@ -270,7 +282,7 @@ FocusScope {
             const parts = name.split("+")
             const k = parts.pop()
             const named = { Left: Qt.Key_Left, Right: Qt.Key_Right, Up: Qt.Key_Up, Down: Qt.Key_Down, Return: Qt.Key_Return,
-                            Escape: Qt.Key_Escape, Tab: Qt.Key_Tab }
+                            Escape: Qt.Key_Escape, Tab: Qt.Key_Tab, Space: Qt.Key_Space }
             let mods = 0
             if (parts.indexOf("shift") >= 0) mods |= Qt.ShiftModifier
             if (parts.indexOf("ctrl") >= 0) mods |= Qt.ControlModifier
@@ -280,6 +292,8 @@ FocusScope {
                                     box: boxTab.box, area: boxTab.area, slot: boxTab.slot, carrying: boxTab.carrying,
                                     current: face.cur ? face.cur.uid : 0,
                                     summary: summary.visible ? { page: summary.page, uid: summary.member ? summary.member.uid : 0 } : null,
+                                    match: match.visible ? { step: match.step, of: match.turns.length, paused: match.paused, speed: match.speed } : null,
+                                    battleView: battleTab.view,
                                     chooser: face.chooser ? face.chooser.options.map(o => o.to)[face.chooser.i] : null,
                                     team: face.st ? face.st.team.map(m => face.pv.name(m)) : [] })
         }
@@ -289,7 +303,7 @@ FocusScope {
     // ---- header: tabs · rank, badges, streak ----
     Item {
         id: header
-        visible: !summary.visible           // the summary replaces the face, on the same glass
+        visible: !face.over                 // the summary or a match replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
         height: 32
         Row {
@@ -376,7 +390,7 @@ FocusScope {
     // ---- content ----
     Item {
         id: content
-        visible: !summary.visible           // the summary replaces the face, on the same glass
+        visible: !face.over                 // the summary or a match replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: status.top; margins: 16 }
 
         // No Pokédex yet: the download.
@@ -526,6 +540,7 @@ FocusScope {
             api: face.api
             pv: face.pv
             onSaid: err => face.say(err)
+            onWatch: id => face.openMatch(id)
         }
         LogTab {
             id: logTab
@@ -533,6 +548,7 @@ FocusScope {
             visible: face.hasDex && face.tn === "Log" && !!face.st
             api: face.api
             pv: face.pv
+            onWatch: id => face.openMatch(id)
         }
         SavesTab {
             id: savesTabItem
@@ -637,7 +653,7 @@ FocusScope {
     // ---- status: sync state, or the last error, or what the keys do ----
     Item {
         id: status
-        visible: !summary.visible           // the summary replaces the face, on the same glass
+        visible: !face.over                 // the summary or a match replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 10 }
         height: 22
         Text {
@@ -657,8 +673,8 @@ FocusScope {
                   : face.tn === "Box" ? "Enter pick up / place · drag to move · ←→ past the edge or Ctrl+←→ box · W wallpaper · S summary · N name · C candy · D release"
                   : face.tn === "Bag" ? "Enter buy · ⇧Enter buy 5"
                   : face.tn === "Map" ? "Enter walk here · R catch rule"
-                  : face.tn === "Battle" ? "Enter fight"
-                  : face.tn === "Log" ? "↑↓ scroll"
+                  : face.tn === "Battle" ? (battleTab.view === "gyms" ? "Enter pre-match · T tactics · W watch the last fight" : "Esc back")
+                  : face.tn === "Log" ? "↑↓ move · Enter or click ▶ watches a fight"
                   : face.tn === "Saves" ? "Enter choose · type then Enter for cheats"
                   : face.choosing ? "Enter chooses · ⇧Enter details" : "Enter buys · ⇧Enter details"
             font.family: face.font
@@ -675,8 +691,19 @@ FocusScope {
         api: face.api
         dex: face.dex
         cache: face.pv ? face.pv.cache : ""
+        moves: face.pv ? face.pv.moves : ({})
         caught: face.st ? face.st.caught : []
         seen: face.st ? face.st.seen : []
         onClosed: face.closeSummary()
+    }
+
+    // ---- the match view, over everything (a fight from the Battle or Log tab) ----
+    Match {
+        id: match
+        visible: false
+        z: 10
+        api: face.api
+        pv: face.pv
+        onClosed: face.closeMatch()
     }
 }

@@ -39,6 +39,7 @@ export function walkChain(json) {
   return out
 }
 
+const clean = s => String(s || "").replace(/[\f\n\r­]+/g, " ").replace(/\s+/g, " ").trim()
 const en = list => (list || []).filter(x => x.language && x.language.name === "en")
 
 // /pokemon-species/{id} + its types -> a dex entry (without `evolves`, added from the chains)
@@ -46,7 +47,7 @@ export function speciesEntry(species, types) {
   const name = en(species.names)[0]
   const genus = en(species.genera)[0]
   const texts = en(species.flavor_text_entries)
-  const text = texts.length ? texts[texts.length - 1].flavor_text.replace(/[\f\n\r­]+/g, " ").replace(/\s+/g, " ").trim() : ""
+  const text = texts.length ? clean(texts[texts.length - 1].flavor_text) : ""
   return {
     name: name ? name.name : "#" + species.id,
     types,
@@ -79,10 +80,75 @@ export function pokemonStats(json) {
 }
 
 // A dex.json written before the idle game lacks catch rates and the legendary flags, one from before the Box lacks
-// base stats: the species step runs again.
-export function needsTopUp(dex) {
+// base stats, one from before battles lacks learnsets: the species step runs again. `moves` (moves.json, when
+// passed) empty or missing: the moves step runs.
+export function needsTopUp(dex, moves) {
   const entries = Object.values(dex || {})
-  return entries.length > 0 && entries.some(e => !e || typeof e.captureRate !== "number" || !Array.isArray(e.stats))
+  if (!entries.length) return false
+  if (moves !== undefined && !Object.keys(moves || {}).length) return true
+  return entries.some(e => !e || typeof e.captureRate !== "number" || !Array.isArray(e.stats) || !Array.isArray(e.learn))
+}
+
+// /pokemon/{id} -> [[level, moveId], ...]: the level-up moves of the newest version group that has any. Level 0
+// means "learned on evolution" (PokéAPI's level 0 or the "evolution" method). A move listed twice keeps its lowest
+// level. Sorted by level, then move id.
+export function learnset(json) {
+  const groups = new Map()
+  for (const m of (json && json.moves) || []) {
+    const id = idFromUrl(m.move && m.move.url)
+    if (!id) continue
+    for (const d of m.version_group_details || []) {
+      const method = d.move_learn_method && d.move_learn_method.name
+      if (method !== "level-up" && method !== "evolution") continue
+      const g = idFromUrl(d.version_group && d.version_group.url)
+      if (!groups.has(g)) groups.set(g, [])
+      groups.get(g).push([method === "evolution" ? 0 : d.level_learned_at || 0, id])
+    }
+  }
+  if (!groups.size) return []
+  const best = new Map()
+  for (const [level, id] of groups.get(Math.max(...groups.keys())))
+    if (!best.has(id) || level < best.get(id)) best.set(id, level)
+  return [...best].map(([id, level]) => [level, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+}
+
+const MOVE_STAT = { "attack": "atk", "defense": "def", "special-attack": "spa", "special-defense": "spd", "speed": "spe",
+                    "accuracy": "acc", "evasion": "eva" }
+const BAD_POISON = [92, 305]   // Toxic, Poison Fang: PokéAPI files them under "poison"
+
+// /move/{id} -> a moves.json entry, or null.
+export function moveEntry(json) {
+  if (!json || !json.id) return null
+  const name = en(json.names)[0]
+  const texts = en(json.flavor_text_entries)
+  const m = json.meta || {}
+  const ailment = m.ailment && m.ailment.name && m.ailment.name !== "none" ? m.ailment.name : ""
+  return {
+    name: name ? name.name : json.name,
+    type: (json.type && json.type.name) || "normal",
+    cat: (json.damage_class && json.damage_class.name) || "status",
+    power: json.power || 0,
+    acc: json.accuracy || 0,
+    pp: json.pp || 1,
+    prio: json.priority || 0,
+    target: (json.target && json.target.name) || "selected-pokemon",
+    text: texts.length ? clean(texts[texts.length - 1].flavor_text) : "",
+    meta: {
+      category: (m.category && m.category.name) || "",
+      ailment: ailment === "poison" && BAD_POISON.includes(json.id) ? "bad-poison" : ailment,
+      ailmentChance: m.ailment_chance || 0,
+      statChanges: (json.stat_changes || []).map(s => [MOVE_STAT[s.stat && s.stat.name], s.change]).filter(s => s[0]),
+      statChance: m.stat_chance || 0,
+      drain: m.drain || 0,
+      healing: m.healing || 0,
+      critRate: m.crit_rate || 0,
+      flinch: m.flinch_chance || 0,
+      minHits: m.min_hits || 0,
+      maxHits: m.max_hits || 0,
+      minTurns: m.min_turns || 0,
+      maxTurns: m.max_turns || 0,
+    },
+  }
 }
 
 // Where a sprite comes from, best first: gen-5 animated, Showdown's animated, then the plain front sprite.

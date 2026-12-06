@@ -32,11 +32,14 @@ function ids(dex) {
 function name(dex, id) { return dex && dex[id] ? dex[id].name : "#" + id }
 function number(id) { return "#" + String(id).padStart(3, "0") }
 function canJoin(dex, id) { return !!(dex && dex[id] && !dex[id].from) }
-// True when the dex was built before catch rates or base stats (party-fetch.mjs tops it up).
-function needsTopUp(dex) {
+// True when the dex was built before catch rates, base stats or learnsets, or (when passed) moves.json is missing
+// or empty: party-fetch.mjs tops it up.
+function needsTopUp(dex, moves) {
     const keys = Object.keys(dex || {})
-    return keys.length > 0 && keys.some(function (k) {
-        return !dex[k] || typeof dex[k].captureRate !== "number" || !Array.isArray(dex[k].stats)
+    if (!keys.length) return false
+    if (moves !== undefined && !Object.keys(moves || {}).length) return true
+    return keys.some(function (k) {
+        return !dex[k] || typeof dex[k].captureRate !== "number" || !Array.isArray(dex[k].stats) || !Array.isArray(dex[k].learn)
     })
 }
 

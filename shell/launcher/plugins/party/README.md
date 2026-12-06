@@ -48,13 +48,35 @@ Rules: `idle.js` (walking, encounters, catching, eggs), `routes.js` (8 routes, t
   get the best ball in the bag, repeats only Poké Balls. Caught ones join the team, or the box when it's full.
 - **Routes:** Meadow, Woods, Cave, Lake, Power Plant, Volcano, Old Tower, Summit. Each gym badge opens the next; with
   all eight, legendaries walk the Summit (1 in 100).
-- **Gyms:** one per route, three rounds against a fixed team; two wins give the badge, a loss closes it for an hour.
+- **Gyms:** one per route, a fixed team of three. With the moves data it's one 3-v-3 battle (your lineup against
+  theirs, healed at the door); without it, three level × type rounds and two wins. A win gives the badge, a loss
+  closes the gym for an hour.
 - **Shop (Bag tab):** balls, Rare Candy, Lures, eggs and evolution stones. Species you have seen can be bought in the
   Dex (₽ 500–10,600 by catch rate; not legendaries). Unseen species are silhouettes.
 - **While you were away:** after time away, `:` starts with a summary row; Enter (or the Log tab) marks it read.
 
 The idle game needs catch rates and base stats in `dex.json`: an older download gets a red bar at the bottom of the
-face, and a click tops it up (~1,025 small requests).
+face, and a click tops it up (~1,025 small requests). Battles also need learnsets and `moves.json`; the same top-up
+fetches them (~2,000 more requests).
+
+## Battles
+Fights are a seeded turn-based sim (`battle.js`) once the moves data is there (`moves.json`, fetched with the
+Pokédex top-up); without it the old level × type roll decides. Every member knows up to four moves from its real
+learnset (`moves.js`) and learns new ones as it levels and evolves ("X learned Y and forgot Z" in the Log). Damage
+uses the stats, types, STAB and crits; moves have PP, accuracy, priority, statuses (burn, poison, paralysis, sleep,
+freeze) and stat stages. HP and PP carry over between fights (stored as shares of the maximum) and heal over time
+while walking; a fainted member sits out until it's back at half. When the whole lineup is down the team rests
+("Zz Resting" in the `:` scene) and doesn't fight.
+
+- **Tactics** (Battle tab, T): the fighting order (Shift+←/→), the bench (Enter), a style per member (S), banned
+  moves (↑↓ then B), and when to switch out (W: below 25 % or 50 % HP; M: on a bad type matchup).
+- **Pre-match** (Enter on a gym): your lineup against the gym's team, with HP and moves. Enter fights, T tactics.
+- **Match view:** W in the Battle tab watches the last gym fight; Enter (or a click) on a ▶ line in the Log watches
+  that fight. Space pauses, 1/2/4 set the speed, S skips to the end, Esc closes. The logs are kept in
+  `party-fights.json` next to the save (the newest 50 wild and 20 gym fights).
+- Test save cheats: `heal` (everyone full) and `teach <name> <move>` (replaces the fourth move).
+
+Spec: `docs/specs/2026-12-06-party-battles-design.md`.
 
 ## Boxes and the summary
 Spec `docs/specs/2026-12-06-party-box-design.md`.
@@ -122,7 +144,9 @@ nickname first, then goes back to the search. The face opens on a tab with `face
 | key | Bag | Map | Battle | Log |
 |---|---|---|---|---|
 | ↑ ↓ | pick an item | pick a route | pick a gym | scroll (PageUp/PageDown by 10) |
-| Enter | buy one (Shift+Enter: five) | walk there (needs its badges) | fight | |
+| Enter | buy one (Shift+Enter: five) | walk there (needs its badges) | pre-match (Enter again fights) | watch a ▶ fight |
+| T | | | tactics (keys under Battles) | |
+| W | | | watch the last gym fight | |
 | R | | cycle the catch rule | | |
 
 In Spotlight, Ctrl+Enter on a Pokédex row adds that Pokémon straight away.
@@ -151,12 +175,14 @@ the team's total level.
 - Save: `~/.local/state/yoru/party.json` (`$PARTY_STATE`), written atomically. A daily copy goes to
   `party-backups/` next to it (last 7). An older save is migrated on load and the old file kept as `party.json.old-<time>`. A broken save is kept as `party.json.broken-<time>` and the newest backup is
   restored, with a notification. A save from a newer version opens read-only.
-- Data: `~/.cache/yoru/pokemon/` (`$PARTY_CACHE`): `dex.json`, `sprites/<id>.gif` (or `.png`), `shiny/<id>.gif`
+- Fight logs: `party-fights.json` next to the save (`party-test-fights.json` for the test save).
+- Data: `~/.cache/yoru/pokemon/` (`$PARTY_CACHE`): `dex.json`, `moves.json`, `sprites/<id>.gif` (or `.png`), `shiny/<id>.gif`
   (fetched when a shiny joins or evolves).
 
 | file | what |
 |---|---|
-| `party.js` | game rules, save format (v3), contribution query (no I/O) |
+| `party.js` | game rules, save format (v4), contribution query (no I/O) |
+| `moves.js`, `battle.js`, `tactics.js`, `fights.js` | what a member knows and learns; the battle sim; the lineup and tactics; the fight-log file (pure, tested) |
 | `box.js` | the 32 boxes: find, take, put, move with swaps, wallpapers (pure, tested) |
 | `stats.js`, `dice.js` | natures, IVs, EVs and the stat formula; the seeded dice (pure, tested) |
 | `BoxTab.qml`, `BoxSlot.qml`, `Wallpaper.qml`, `HandCursor.qml` | the Box tab: details, box grid, team strip, drag and drop |
@@ -168,6 +194,8 @@ the team's total level.
 | `idle.js`, `routes.js`, `shop.js`, `gym.js` | the idle game's rules (pure, tested) |
 | `Face.qml` | the face: tabs, keys, the Team grid, the summary layer |
 | `BagTab.qml`, `MapTab.qml`, `BattleTab.qml`, `LogTab.qml` | the other tabs |
+| `TacticsView.qml`, `PreMatch.qml`, `Match.qml` | the Battle tab's tactics and pre-match screens; the match view |
+| `HpBar.qml`, `MoveRow.qml` | an HP bar with a status chip; a move with type, power and PP |
 | `Preview.qml` | the preview for Pokédex and member rows |
 | `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer), the gym replay and the menu |
 | `Walker.qml`, `walker.js` | the leader walking on the desktop |
@@ -178,7 +206,7 @@ the team's total level.
 - `node --test plugins/party/tests/` (rules, save, fetch helpers).
 - Try it on a scratch save with a dev daemon: `PARTY_STATE=/tmp/x/party.json SPOTLIGHT_NOFOCUS=1 scripts/start.sh`.
   Put the normal daemon back afterwards.
-- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>`,
+- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>|fight [id]`,
   `party slot ""|real|test|toggle`, `party reset test`,
   `party leader on|off|toggle|dump` (the walker's state, monitor and platforms) and
   `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""`, `move <uid> '{"where":"box","box":2,"slot":0}'`,

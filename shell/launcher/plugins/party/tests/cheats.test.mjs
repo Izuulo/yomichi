@@ -15,7 +15,7 @@ const ctx = { dex: DEX, nowMs: NOW, today: "2026-12-06", tz: 0 }
 
 test("every cheat refuses in the real save", () => {
   const s = game()
-  for (const [name, a, b] of [["money", 5], ["item", "candy", 1], ["skip", 60], ["give", 25, false], ["level", 1, 30], ["hatch"]])
+  for (const [name, a, b] of [["money", 5], ["item", "candy", 1], ["skip", 60], ["give", 25, false], ["level", 1, 30], ["hatch"], ["heal"], ["teach", 1, 85]])
     assert.equal(C.run(name, s, "real", a, b, ctx).error, "Cheats only work in the test save", name)
 })
 
@@ -101,5 +101,43 @@ test("parse reads the bar text", () => {
   const boxed = plain(P.toBox(plain(C.run("give", s, "test", 25, false, ctx).state), 2, 4).state)
   assert.deepEqual(plain(C.parse("level", "pikachu 30", boxed, DEX)), { a: 2, b: 30 })
   assert.ok(C.parse("skip", "soon", s, DEX).error)
-  assert.equal(C.LIST.map(c => c.name).join(" "), "money item skip give level hatch")
+  assert.equal(C.LIST.map(c => c.name).join(" "), "money item skip give level hatch heal teach")
+})
+
+const MOVES = JSON.parse(fs.readFileSync(new URL("./fixtures/moves.json", import.meta.url), "utf8"))
+const mctx = { ...ctx, moves: MOVES }
+
+test("heal: the team to full HP and PP, no status", () => {
+  const s = game()
+  Object.assign(s.team[0], { hp: 0, fainted: true, status: "psn", statusAt: NOW - 5, hpAt: NOW - 5, moves: [{ id: 33, pp: 0 }] })
+  const m = plain(C.run("heal", s, "test", 0, 0, mctx).state).team[0]
+  assert.deepEqual([m.hp, m.fainted, m.status, m.statusAt, m.hpAt], [undefined, undefined, undefined, undefined, NOW])
+  assert.deepEqual(m.moves, [{ id: 33, pp: 1 }])
+  assert.deepEqual(plain(C.parse("heal", "", s, DEX, MOVES)), { a: 0, b: 0 })
+})
+
+test("teach: a free slot, else the 4th; names and moves of several words", () => {
+  const s = game()
+  s.team[0].moves = [{ id: 33, pp: 1 }, { id: 45, pp: 0.5 }]
+  const p = plain(C.parse("teach", "bulbasaur ice beam", s, DEX, MOVES))
+  assert.deepEqual(p, { a: 1, b: 58 })
+  assert.deepEqual(plain(C.parse("teach", "Bulbasaur Ice-Beam", s, DEX, MOVES)), p)
+  assert.equal(C.parse("teach", "bulbasaur", s, DEX, MOVES).error, "Name and move: e.g. pikachu thunderbolt")
+  assert.equal(C.parse("teach", "bulbasaur hyper beam", s, DEX, MOVES).error, "Name and move: e.g. pikachu thunderbolt")
+  let r = C.run("teach", s, "test", 1, 58, mctx)
+  assert.deepEqual(plain(r.state).team[0].moves, [{ id: 33, pp: 1 }, { id: 45, pp: 0.5 }, { id: 58, pp: 1 }])
+  assert.deepEqual(plain(r.events), [{ type: "learned", uid: 1, species: 1, move: 58, forgot: 0 }])
+  const full = plain(r.state)
+  full.team[0].moves.push({ id: 22, pp: 1 })
+  r = C.run("teach", full, "test", 1, 85, mctx)
+  assert.deepEqual(plain(r.state).team[0].moves.map(x => x.id), [33, 45, 58, 85])
+  assert.equal(plain(r.events)[0].forgot, 22)
+  assert.equal(C.run("teach", full, "test", 1, 33, mctx).error, "It knows Tackle already")
+  assert.equal(C.run("teach", full, "test", 1, 9999, mctx).error, "No such move")
+  assert.equal(C.run("teach", full, "test", 99, 85, mctx).error, "No such Pokémon")
+})
+
+test("skip passes the moves data on and returns the battles", () => {
+  const r = C.run("skip", game(), "test", 60, 0, mctx)
+  assert.ok(Array.isArray(plain(r.fights)))
 })

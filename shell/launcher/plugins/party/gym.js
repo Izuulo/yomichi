@@ -6,6 +6,9 @@
 .import "party.js" as Party
 .import "routes.js" as Routes
 .import "idle.js" as Idle
+.import "moves.js" as Moves
+.import "battle.js" as Battle
+.import "tactics.js" as Tactics
 
 var GYM = { size: 3, levelStep: 2, lockMs: 3600000, seed: 0x67796d, salt: 0x62746c }
 
@@ -35,9 +38,12 @@ function gymTeam(dex, routeId) {
 
 function typesOf(dex, id) { return dex && dex[id] ? dex[id].types : [] }
 
-// Fights the gym of `routeId` now. Each round, the best member not used yet (by level × type multiplier) meets the
-// gym's next Pokémon; win chance as for wild fights. -> { state, events } or { error }.
-function battle(state, routeId, nowMs, dex) {
+// Fights the gym of `routeId` now. -> { state, events, fight } or { error }. With `moves` (battle data, see
+// Battle.ready): the team heals fully, then one battle, the lineup against the gym's three in order; HP, PP and
+// status after it stay on the members, and `fight` is the log for the fights file. Without: three rounds, in each
+// the best member not used yet (by level × type multiplier) meets the gym's next Pokémon, win chance as for wild
+// fights, and `fight` is null.
+function battle(state, routeId, nowMs, dex, moves) {
     const r = Routes.route(routeId)
     if (!r) return { error: "No such gym" }
     if (state.badges.indexOf(r.id) >= 0) return { error: "You have the " + r.name + " Badge" }
@@ -49,6 +55,7 @@ function battle(state, routeId, nowMs, dex) {
 
     const s = Party.clone(state)
     const rand = Idle.rng(Idle.hash(s.seed, GYM.salt + index(r.id)), Math.floor(nowMs / Idle.IDLE.tickMs))
+    if (Battle.ready(dex, moves)) return sim(s, r, gym, nowMs, dex, moves, rand)
     const used = {}
     const rounds = []
     let wins = 0
@@ -66,16 +73,42 @@ function battle(state, routeId, nowMs, dex) {
         rounds.push({ uid: best.uid, species: best.species, gym: g.species, level: g.level, power: power, chance: chance, won: won })
     }
 
+    return finish(s, r, nowMs, wins * 2 > gym.length, { rounds: rounds }, null)
+}
+
+// The battle version: one Battle.run, the lineup (healed fully) against the gym's three.
+function sim(s, r, gym, nowMs, dex, moves, rand) {
+    for (const m of s.team) { Moves.catchUp(m, dex, null); Idle.healFull(m, nowMs) }
+    const you = Tactics.side(s, dex, moves)
+    if (!you.fighters.length) return { error: "No Pokémon to fight with" }
+    const foes = gym.map(function (g) { return Battle.foe(dex, moves, g.species, g.level, Battle.GYM_IV) })
+    const res = Battle.run(you, { kind: "gym", fighters: foes }, rand, { dex: dex, moves: moves })
+    Idle.writeBack(s, res, nowMs)
+    const id = "g" + nowMs
+    // per gym Pokémon: who it last faced and whether it went down (the Battle tab's summary)
+    const rounds = gym.map(function (g, i) {
+        const uid = res.faced[i] || 0
+        const m = Idle.teamMember(s, uid)
+        return { uid: uid, species: m ? m.species : 0, gym: g.species, level: g.level, won: res.b[i].hp <= 0 }
+    })
+    return finish(s, r, nowMs, res.winner === "a", { rounds: rounds, fight: id },
+                  Idle.fightEntry(id, nowMs, "gym", r.id, res))
+}
+
+// Badge or lock, the journal entry; -> the rule's result.
+function finish(s, r, nowMs, won, extra, fight) {
     let e
-    if (wins * 2 > gym.length) {
+    if (won) {
         s.badges.push(r.id)
-        e = { t: nowMs, type: "badge", route: r.id, rounds: rounds }
+        e = { t: nowMs, type: "badge", route: r.id }
     } else {
         s.gymLock = s.gymLock || {}
         s.gymLock[r.id] = nowMs + GYM.lockMs
-        e = { t: nowMs, type: "gymLost", route: r.id, rounds: rounds, until: s.gymLock[r.id] }
+        e = { t: nowMs, type: "gymLost", route: r.id }
     }
+    for (const k in extra) e[k] = extra[k]
+    if (!won) e.until = s.gymLock[r.id]
     s.journal.push(e)
     if (s.journal.length > Idle.IDLE.journalMax) s.journal = s.journal.slice(s.journal.length - Idle.IDLE.journalMax)
-    return { state: s, events: [e] }
+    return { state: s, events: [e], fight: fight }
 }

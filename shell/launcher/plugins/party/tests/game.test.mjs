@@ -38,7 +38,7 @@ test("roll uses the dice for shiny (1 in 64) and nature", () => {
 
 test("newGame forms a team of one at level 5 with today's count as the baseline", () => {
   const s = game()
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.equal(s.box, undefined)
   assert.equal(s.boxes.length, 32)
   assert.ok(s.boxes.every(b => b.length === 30 && b.every(x => x === null)))

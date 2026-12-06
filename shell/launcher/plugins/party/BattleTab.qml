@@ -1,15 +1,23 @@
-// The Battle tab: one gym per route. ↑/↓ pick a gym, Enter fights it: three rounds, two wins give the badge (which
-// opens the next route); a loss closes the gym for an hour. The right side shows the gym's team and the last fight.
+// The Battle tab: one gym per route. ↑/↓ pick a gym, Enter opens the pre-match screen (PreMatch.qml) and Enter there
+// fights: with battle data one battle, the lineup against the gym's three (the match view opens on it); without it
+// the old three rounds. A win gives the badge (which opens the next route); a loss closes the gym for an hour.
+// T opens Tactics (TacticsView.qml), W watches this gym's last fight. The right side shows the gym's team and the
+// last fight. `view`: "gyms" | "tactics" | "pre".
 import QtQuick
 import "routes.js" as Routes
 import "gym.js" as Gym
 import "dex.js" as Dex
+import "battle.js" as Battle
 
 Item {
     id: bt
     property var api: null
     property var pv: null
     signal said(string err)
+    signal watch(string id)                     // open the match view on a stored fight
+    property string view: "gyms"
+    readonly property bool ready: !!pv && Battle.ready(dex, pv.moves)
+    onVisibleChanged: if (!visible) view = "gyms"
     readonly property var c: api ? api.colors : ({})
     readonly property string font: api ? api.font : ""
     readonly property var st: pv ? pv.state : null
@@ -22,18 +30,39 @@ Item {
     readonly property var gymTeam: cur ? Gym.gymTeam(dex, cur.id) : []
     readonly property var last: pv && pv.lastBattle && cur && pv.lastBattle.route === cur.id ? pv.lastBattle : null
 
-    function handleKey(k) {
+    function handleKey(k, shift) {
+        if (view === "tactics") return tactics.handleKey(k, shift)
+        if (shift) return false
+        const enterKey = k === Qt.Key_Return || k === Qt.Key_Enter
+        if (view === "pre") {
+            if (enterKey) { fight(); return true }
+            if (k === Qt.Key_T) { view = "tactics"; return true }
+            if (k === Qt.Key_Escape) { view = "gyms"; return true }
+            return true                                   // nothing else while the pre-match is up
+        }
         if (k === Qt.Key_Up) { sel = Math.max(0, sel - 1); return true }
         if (k === Qt.Key_Down) { sel = Math.min(Routes.ROUTES.length - 1, sel + 1); return true }
-        if (k === Qt.Key_Return || k === Qt.Key_Enter) { fight(); return true }
+        if (enterKey) { open(); return true }
+        if (k === Qt.Key_T) { view = "tactics"; return true }
+        if (k === Qt.Key_W && last && last.fight) { watch(last.fight); return true }
         return false
+    }
+    // Enter on a gym: the pre-match screen when it can be fought now, else why not.
+    function open() {
+        const s = stateOf(cur)
+        if (s === "open") { view = "pre"; return }
+        said(s === "won" ? "You have the " + cur.name + " Badge already"
+             : s === "locked" ? cur.name + " Gym needs " + cur.badges + (cur.badges === 1 ? " badge" : " badges")
+             : cur.name + " Gym is closed until " + pv.clock(st.gymLock[cur.id]))
     }
     function fight() {
         const err = pv.act("battle", cur.id)
         now = Date.now()
+        view = "gyms"
         if (err) { said(err); return }
         const b = pv.lastBattle
         said(b && b.type === "badge" ? "You won the " + cur.name + " Badge!" : "Lost at the " + cur.name + " Gym. It opens again in an hour.")
+        if (b && b.fight) watch(b.fight)
     }
     function stateOf(r) {
         if (!st) return ""
@@ -43,8 +72,27 @@ Item {
         return "open"
     }
 
+    TacticsView {
+        id: tactics
+        anchors.fill: parent
+        visible: bt.view === "tactics"
+        api: bt.api
+        pv: bt.pv
+        onSaid: err => bt.said(err)
+        onBack: bt.view = "gyms"
+    }
+    PreMatch {
+        anchors.fill: parent
+        visible: bt.view === "pre"
+        api: bt.api
+        pv: bt.pv
+        gym: bt.cur
+        foes: bt.gymTeam
+    }
+
     Column {
         id: list
+        visible: bt.view === "gyms"
         width: 300
         spacing: 4
         Repeater {
@@ -90,14 +138,15 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: bt.sel = row.index
-                    onDoubleClicked: { bt.sel = row.index; bt.fight() }
+                    onDoubleClicked: { bt.sel = row.index; bt.open() }
                 }
             }
         }
     }
-    Rectangle { x: list.width + 8; width: 1; height: parent.height; color: Qt.alpha(bt.c.outline || "#8d9199", 0.25) }
+    Rectangle { visible: bt.view === "gyms"; x: list.width + 8; width: 1; height: parent.height; color: Qt.alpha(bt.c.outline || "#8d9199", 0.25) }
 
     Column {
+        visible: bt.view === "gyms"
         x: list.width + 24
         width: parent.width - x
         spacing: 10
@@ -149,7 +198,8 @@ Item {
         Text {
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Three rounds: your best fresh Pokémon (level × type advantage) meets each of theirs. Two wins take the badge."
+            text: bt.ready ? "One battle: your lineup (T for tactics) against their three, in order. Your team is healed at the door and leaves tired. Win to take the badge."
+                           : "Three rounds: your best fresh Pokémon (level × type advantage) meets each of theirs. Two wins take the badge."
             font.family: bt.font
             font.pixelSize: 11
             color: bt.c.on_surface_variant || "#c3c6cf"
@@ -163,12 +213,20 @@ Item {
             font.weight: Font.DemiBold
             color: bt.last && bt.last.type === "badge" ? (bt.c.tertiary || "#d8bde3") : (bt.c.error || "#ffb4ab")
         }
+        Text {
+            visible: !!bt.last && !!bt.last.fight && !!bt.pv && !!bt.pv.fightById(bt.last.fight)
+            text: "▶ W watches it"
+            font.family: bt.font
+            font.pixelSize: 12
+            color: bt.c.primary || "#aec9eb"
+            MouseArea { anchors.fill: parent; onClicked: bt.watch(bt.last.fight) }
+        }
         Repeater {
             model: bt.last ? bt.last.rounds : []
             Text {
                 required property var modelData
                 text: (modelData.won ? "✓ " : "✗ ") + Dex.name(bt.dex, modelData.species) + " vs " + Dex.name(bt.dex, modelData.gym)
-                      + " Lv " + modelData.level + "  ·  " + Math.round(modelData.chance * 100) + "% odds"
+                      + " Lv " + modelData.level + (typeof modelData.chance === "number" ? "  ·  " + Math.round(modelData.chance * 100) + "% odds" : "")
                 font.family: bt.font
                 font.pixelSize: 12
                 color: modelData.won ? (bt.c.on_surface || "#e2e2e9") : (bt.c.on_surface_variant || "#c3c6cf")

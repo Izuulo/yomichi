@@ -5,6 +5,7 @@
 // team rows. Every rule is in party.js; the face reaches this object through api.provider("party").
 // Two saves: the real one and a test one (party-test.json, with cheats from cheats.js, no GitHub, no backups). The
 // active one is kept in party-slot next to the save; while it's "test", savePath is never the real file.
+// Battles (milestone B1): moves.json next to dex.json, turn logs in party-fights.json / party-test-fights.json (fights.js).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -18,6 +19,9 @@ import "shop.js" as Shop
 import "gym.js" as Gym
 import "routes.js" as Routes
 import "cheats.js" as Cheats
+import "tactics.js" as Tactics
+import "fights.js" as Fights
+import "moves.js" as Moves
 
 ProviderBase {
     id: party
@@ -37,6 +41,9 @@ ProviderBase {
     property string status: "loading"          // loading | empty | ok | newer | broken
     property var dex: ({})
     readonly property bool hasDex: Object.keys(dex).length > 0
+    property var moves: ({})                    // moves.json: { id: { name, type, cat, power, acc, pp, … } }
+    property var fights: ({})                   // the fights file (fights.js): turn logs for the match view
+    readonly property string fightsPath: savePath.replace(/\.json$/, "-fights.json")
     property var days: ({})                     // the last calendar GitHub gave
     property int streak: 0
     property bool syncing: false
@@ -132,7 +139,7 @@ ProviderBase {
             return
         }
         // A save from before the idle game: keep the v1 file next to it before the first v2 write replaces it.
-        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 3 (the old one is kept)" }
+        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 4 (the old one is kept)" }
         status = r.status
         state = r.state
         changed()
@@ -196,6 +203,35 @@ ProviderBase {
         }
         onLoadFailed: err => party.dex = ({})
     }
+    FileView {
+        id: movesFile
+        path: party.cache + "/moves.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { party.moves = JSON.parse(text()) } catch (e) { party.moves = ({}) }
+            Qt.callLater(party.tick)
+        }
+        onLoadFailed: err => party.moves = ({})
+    }
+    // The turn logs. Loaded with the save's path (the test save has its own); writes block like the save's.
+    FileView {
+        id: fightsFile
+        path: party.fightsPath
+        blockLoading: true
+        blockWrites: true
+        atomicWrites: true
+        printErrors: false
+        onLoaded: party.fights = Fights.parse(text())
+        onLoadFailed: err => party.fights = ({})
+    }
+    function addFights(list) {
+        if (!list || !list.length) return
+        fights = Fights.add(fights, list)
+        fightsFile.setText(JSON.stringify(fights))
+    }
+    function fightById(id) { return Fights.get(fights, id) }
 
     Process {
         id: stillsProc
@@ -280,8 +316,9 @@ ProviderBase {
     function tick() {
         if (!state || status !== "ok" || !hasDex) return
         lastTickRun = Date.now()
-        const r = Idle.advance(state, Date.now(), dex, tzOffset())
+        const r = Idle.advance(state, Date.now(), dex, tzOffset(), moves)
         if (!r.ticks) return
+        addFights(r.fights)
         const shown = r.events.filter(e => ["encounter", "caught", "fled", "egg", "hatched"].indexOf(e.type) >= 0)
         if (shown.length) lastEvent = shown[shown.length - 1]
         if (r.events.length || r.state.lastTick - (state.lastTick || 0) >= 300000)
@@ -297,6 +334,7 @@ ProviderBase {
         s.seenUntil = last
         save(s, [])
     }
+    function moveName(id) { const m = Moves.info(moves, id); return m ? m.name : "move #" + id }
     function money(n) { return "₽ " + Math.round(n || 0).toLocaleString(Qt.locale("en_US"), "f", 0) }
     function clock(ms) { return Qt.formatTime(new Date(ms), "HH:mm") }
     function awayText(sm) {
@@ -318,6 +356,9 @@ ProviderBase {
         const who = m ? name(m) : e.species ? sp(e.species) : ""
         switch (e.type) {
         case "encounter": return (e.won ? "Beat" : "Lost to") + " a wild " + sp(e.species) + " Lv " + e.level + (e.money ? " · +" + money(e.money) : "")
+                                 + (e.fainted && e.fainted.length ? " · " + e.fainted.map(u => { const f = memberByUid(u); return f ? name(f) : "one" }).join(", ") + " fainted" : "")
+        case "learned": return who + " learned " + moveName(e.move) + (e.forgot ? " and forgot " + moveName(e.forgot) : "")
+        case "resting": return "Everyone fainted: the team rests until someone is back at half HP"
         case "caught": return (e.shiny ? "✨ " : "") + "Caught " + sp(e.species) + " Lv " + e.level + " (" + (e.where === "box" ? boxText(e) : "joined the team") + ")"
         case "fled": return sp(e.species) + " broke free of the " + (Shop.ITEMS[e.ball] ? Shop.ITEMS[e.ball].name : "ball")
         case "noThrow": return e.why === "box" ? "The boxes are full: no more catching" : "Out of Poké Balls: buy some in the Bag"
@@ -421,7 +462,8 @@ ProviderBase {
         save(r.state, r.events)
         return ""
     }
-    // The face's actions: evolve, moveSlot, makeLeader, move, wall, toBox, fromBox, rename, setExpShare. Returns an error or "".
+    // The face's actions: evolve, moveSlot, makeLeader, move, wall, toBox, fromBox, rename, setExpShare, tactics:order|bench|style|ban|switch,
+    // buy, battle, cheat:<name>. Returns an error or "". Fights they produce go to the fights file.
     // move: a uid, b the target ({ where: "team", index } or { where: "box", box, slot }, or that as JSON text from IPC).
     function act(fn, a, b) {
         if (!state) return "No team yet"
@@ -429,7 +471,12 @@ ProviderBase {
         let r
         tick()                                       // act on the state as of now
         // Cheats refuse by themselves outside the test save (cheats.js gets the slot).
-        if (fn.indexOf("cheat:") === 0) r = Cheats.run(fn.slice(6), state, slot, a, b, { dex: dex, nowMs: Date.now(), today: today(), tz: tzOffset() })
+        if (fn.indexOf("cheat:") === 0) r = Cheats.run(fn.slice(6), state, slot, a, b, { dex: dex, nowMs: Date.now(), today: today(), tz: tzOffset(), moves: moves })
+        else if (fn === "tactics:order") r = Tactics.setOrder(state, a, b)
+        else if (fn === "tactics:bench") r = Tactics.toggleBench(state, a)
+        else if (fn === "tactics:style") r = Tactics.setStyle(state, a, b || Tactics.nextStyle(Tactics.styleOf(state, a)))
+        else if (fn === "tactics:ban") r = Tactics.toggleBan(state, a, b)
+        else if (fn === "tactics:switch") r = Tactics.setSwitch(state, a, b)
         else if (fn === "evolve") r = Party.evolve(state, a, b, dex)
         else if (fn === "moveSlot") r = Party.moveSlot(state, a, b)
         else if (fn === "makeLeader") r = Party.makeLeader(state, a)
@@ -450,12 +497,13 @@ ProviderBase {
         else if (fn === "route") r = setRoute(a)
         else if (fn === "catchRule") r = setCatchRule(a)
         else if (fn === "battle") {
-            r = Gym.battle(state, a, Date.now(), dex)
+            r = Gym.battle(state, a, Date.now(), dex, moves)
             if (!r.error) lastBattle = r.events[0]
         }
         else return "Unknown action"
         if (r.error) return r.error
         save(r.state, r.events)
+        addFights(r.fights || (r.fight ? [r.fight] : []))
         return ""
     }
 
@@ -480,7 +528,13 @@ ProviderBase {
         return { state: s, events: [] }
     }
     // The Pokédex lacks catch rates or base stats (downloaded before them): the red bar offers the top-up.
-    readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex)
+    readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex, moves)
+    // nobody in the lineup can fight: the team rests (idle.js heals them over time) and the bar's scene says so
+    readonly property bool resting: {
+        if (!state) return false
+        const team = Tactics.lineup(state).map(uid => Tactics.onTeam(state, uid)).filter(m => !!m)
+        return team.length > 0 && !team.some(m => Tactics.canFight(m))
+    }
 
     // ---- downloading the Pokédex ----
     function fetchData() {
@@ -498,6 +552,7 @@ ProviderBase {
             party.fetching = false
             if (code !== 0 && party.fetchLine.indexOf("missing") < 0) party.fetchLine = "The download failed (no network?). Enter tries again."
             dexFile.reload()
+            movesFile.reload()
         }
     }
 
@@ -586,6 +641,7 @@ ProviderBase {
         status = "loading"
         lastEvent = null
         lastBattle = null
+        fights = ({})                                // fightsFile follows savePath and loads the other save's
         notice = ""
         pendingStart = null
         days = ({})                                  // the calendar was the other save's (the real one syncs again)
@@ -779,6 +835,12 @@ ProviderBase {
             if (which !== "test") return "Only the test save resets from IPC"
             return party.resetTest()
         }
+        // fight("<id>") → the stored fight's result and its last lines; fight("") → the newest ids
+        function fight(id: string): string {
+            if (!id) return JSON.stringify(Object.keys(party.fights).sort((x, y) => party.fights[y].t - party.fights[x].t).slice(0, 10))
+            const f = party.fightById(id)
+            return f ? JSON.stringify({ kind: f.kind, winner: f.winner, turns: f.turns.length, last: f.turns.slice(-3).map(t => t.text) }) : "No such fight"
+        }
         function journal(n: int): string {
             const j = party.state ? party.state.journal : []
             return j.slice(-Math.max(1, n)).map(e => party.clock(e.t) + " " + party.journalText(e)).join("\n")
@@ -792,6 +854,9 @@ ProviderBase {
                 lastSync: s ? s.lastSync : "", lastError: s ? s.lastError : "", save: party.savePath,
                 wallet: s ? s.wallet : 0, bag: s ? s.bag : {}, route: s ? s.route : "", eggs: s ? s.eggs : [],
                 badges: s ? s.badges : [], journal: s ? s.journal.length : 0, lastTick: s ? s.lastTick : 0,
+                hp: s ? s.team.map(m => [m.hp === undefined ? 1 : m.hp, m.status || "", !!m.fainted]) : [],
+                moves: s ? s.team.map(m => (m.moves || []).map(x => party.moveName(x.id))) : [],
+                tactics: s ? Tactics.normalize(s) : null, fights: Object.keys(party.fights).length,
                 needsTopUp: party.needsTopUp, seen: s ? s.seen.length : 0, caught: s ? s.caught.length : 0
             })
         }

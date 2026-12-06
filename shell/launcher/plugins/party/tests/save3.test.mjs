@@ -21,7 +21,7 @@ test("a v2 box of 35 fills box 0, then 5 of box 1, in order", () => {
   assert.equal(r.status, "ok")
   assert.equal(r.migrated, true)
   const s = plain(r.state)
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.equal(s.box, undefined)
   assert.deepEqual(s.boxes[0].map(m => m.uid), Array.from({ length: 30 }, (_, i) => 10 + i))
   assert.deepEqual(s.boxes[1].slice(0, 5).map(m => m.uid), [40, 41, 42, 43, 44])
@@ -50,8 +50,8 @@ test("a v3 save round-trips", () => {
   assert.deepEqual(plain(r.state), s)
 })
 
-test("a v4 save is newer", () => {
-  assert.equal(read({ ...V2, version: 4 }).status, "newer")
+test("a v5 save is newer", () => {
+  assert.equal(read({ ...V2, version: 5 }).status, "newer")
 })
 
 test("malformed boxes are normalized: lengths, junk, repeated uids", () => {

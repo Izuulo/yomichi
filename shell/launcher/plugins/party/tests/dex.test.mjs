@@ -72,10 +72,18 @@ test("needsTopUp: true for a dex built before catch rates", () => {
   assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", types: ["grass"], from: null, evolves: [] } }), true)
   assert.equal(D.needsTopUp({}), false)
   assert.equal(D.needsTopUp(null), false)
-  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false, stats: [45, 49, 49, 65, 65, 45] } }), false)
+  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false, stats: [45, 49, 49, 65, 65, 45], learn: [] } }), false)
   assert.equal(D.needsTopUp({ 1: { captureRate: 45 }, 2: { name: "Ivysaur" } }), true)
 })
 
 test("needsTopUp: true for a dex built before base stats", () => {
   assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false } }), true)
+})
+
+test("needsTopUp: true without learnsets or without moves.json", () => {
+  const e = { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false, stats: [45, 49, 49, 65, 65, 45] }
+  assert.equal(D.needsTopUp({ 1: e }), true)
+  assert.equal(D.needsTopUp({ 1: { ...e, learn: [[1, 33]] } }), false)
+  assert.equal(D.needsTopUp({ 1: { ...e, learn: [[1, 33]] } }, {}), true)
+  assert.equal(D.needsTopUp({ 1: { ...e, learn: [[1, 33]] } }, { 33: { name: "Tackle" } }), false)
 })

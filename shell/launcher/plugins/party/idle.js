@@ -8,6 +8,9 @@
 .import "dice.js" as Dice
 .import "stats.js" as Stats
 .import "box.js" as Box
+.import "moves.js" as Moves
+.import "battle.js" as Battle
+.import "tactics.js" as Tactics
 
 var IDLE = {
     maxMs: 86400000,        // at most 24 h are simulated; older time is skipped
@@ -27,6 +30,9 @@ var IDLE = {
     noThrowMs: 3600000,     // "no balls" / "box full" is told once per hour
     balls: { poke: 1, great: 1.5, ultra: 2 }
 }
+// Healing between fights: HP and PP refill from empty to full in fullMs, a status is cured statusMs after the
+// battle that gave it, and a fainted member fights again from `back` (a share of its HP).
+var HEAL = { fullMs: 3600000, statusMs: 1800000, back: 0.5 }
 
 // ---- dice ----
 function hash(a, b) { return Dice.hash(a, b) }
@@ -93,6 +99,50 @@ function pickBall(state, isNew) {
 function ready(dex) {
     for (const k in dex || {}) if (typeof dex[k].captureRate === "number") return true
     return false
+}
+
+// ---- healing ----
+// Brings a member's HP, PP and status up to `ms` from hpAt (in place). Shares are kept fractional, so frequent
+// calls lose nothing. A member that never fought (no hpAt) is full already.
+function heal(m, ms) {
+    if (typeof m.hpAt !== "number") return
+    const add = Math.max(0, ms - m.hpAt) / HEAL.fullMs
+    if (typeof m.hp === "number") {
+        m.hp = Math.min(1, m.hp + add)
+        if (m.hp >= 1) delete m.hp
+    }
+    if (Array.isArray(m.moves)) m.moves = m.moves.map(function (x) { return { id: x.id, pp: Math.min(1, x.pp + add) } })
+    if (m.status && ms - (m.statusAt || 0) >= HEAL.statusMs) { delete m.status; delete m.statusAt }
+    if (m.fainted && (typeof m.hp !== "number" || m.hp >= HEAL.back)) delete m.fainted
+    m.hpAt = ms
+}
+// Full HP and PP, no status, now (in place). Before a gym, and the heal cheat.
+function healFull(m, ms) {
+    delete m.hp
+    delete m.status
+    delete m.statusAt
+    delete m.fainted
+    if (Array.isArray(m.moves)) m.moves = m.moves.map(function (x) { return { id: x.id, pp: 1 } })
+    m.hpAt = ms
+}
+function teamMember(s, uid) {
+    for (const m of s.team) if (m.uid === uid) return m
+    return null
+}
+// Our end HP, PP and status back onto the team; -> the uids that fainted.
+function writeBack(s, res, ms) {
+    const fainted = []
+    for (const f of res.a) {
+        const m = teamMember(s, f.uid)
+        if (!m) continue
+        Battle.writeBack(m, f, ms)
+        if (f.hp <= 0) fainted.push(f.uid)
+    }
+    return fainted
+}
+// What the fights file keeps of a battle (fights.js).
+function fightEntry(id, ms, kind, routeId, res) {
+    return { id: id, t: ms, kind: kind, route: routeId, a: res.start.a, b: res.start.b, winner: res.winner, turns: res.turns }
 }
 
 // ---- the loop ----
@@ -166,19 +216,48 @@ function tryCatch(s, species, level, dex, ms, day, rand, events) {
                                     ball: ball }, p))
 }
 
-function encounter(s, r, dex, ms, day, rand, events) {
+// One wild encounter. With `moves` (battle data, see Battle.ready) it is a battle: the team heals up to now, the
+// lineup that can fight meets the wild Pokémon, and the end HP/PP/status stay on the members; nobody able to fight
+// means the team is resting (noted once an hour) and nothing happens. Without it: the old level × type roll.
+function encounter(s, r, dex, ms, day, rand, events, moves, fights) {
+    let you = null
+    if (moves) {
+        for (const m of s.team) { Moves.catchUp(m, dex, null); heal(m, ms) }   // a new member gets its moves quietly
+        you = Tactics.side(s, dex, moves)
+        if (!you.fighters.length) {
+            if (!toldWithin(s, "resting", "fainted", ms)) note(s, events, { t: ms, type: "resting", why: "fainted" })
+            return
+        }
+    }
     const species = wildSpecies(s, r, dex, rand)
     if (!species) return
     const level = r.lo + Math.floor(rand() * (r.hi - r.lo + 1))
     Party.addSeen(s, species)
-    const f = fight(s.team, species, level, dex)
-    const won = rand() < f.chance
+    let won, by
+    const e = { t: ms, type: "encounter", species: species, level: level }
+    if (moves) {
+        const wild = { kind: "wild", fighters: [Battle.foe(dex, moves, species, level, Battle.WILD_IV)] }
+        const res = Battle.run(you, wild, rand, { dex: dex, moves: moves })
+        won = res.winner === "a"
+        by = res.by
+        e.fight = "w" + ms
+        const fainted = writeBack(s, res, ms)
+        if (fainted.length) e.fainted = fainted
+        fights.push(fightEntry(e.fight, ms, "wild", r.id, res))
+    } else {
+        const f = fight(s.team, species, level, dex)
+        won = rand() < f.chance
+        by = f.by
+    }
     const money = won ? level * IDLE.winMoney : 0
-    note(s, events, { t: ms, type: "encounter", species: species, level: level, won: won, by: f.by, money: money })
+    e.won = won
+    e.by = by
+    e.money = money
+    note(s, events, e)
     if (!won) return
     s.wallet += money
     giveXp(s, level * IDLE.winXp, dex, ms, events)
-    giveEvs(s, species, f.by, dex)
+    giveEvs(s, species, by, dex)
     findEgg(s, r, dex, ms, rand, events)
     tryCatch(s, species, level, dex, ms, day, rand, events)
 }
@@ -232,26 +311,31 @@ function walkEggs(s, steps, dex, ms, day, rand, events) {
 }
 
 // Simulates the whole minutes from state.lastTick to nowMs (at most 24 h). Returns the new state, the events (also
-// appended to state.journal, which keeps the last 200) and how many minutes ran.
-function advance(state, nowMs, dex, tzOffsetMin) {
+// appended to state.journal, which keeps the last 200), how many minutes ran, and the battles fought (for the fights
+// file; empty without `moves`). `moves` (moves.json) is optional: without it, or without learnsets in the dex,
+// fights are the old roll.
+function advance(state, nowMs, dex, tzOffsetMin, moves) {
     const s = Party.clone(state)
-    const events = []
+    const events = [], fights = []
     const end = Math.floor(nowMs / IDLE.tickMs)
     let start = Math.floor((s.lastTick || 0) / IDLE.tickMs)
-    if (end <= start) return { state: s, events: events, ticks: 0 }
+    if (end <= start) return { state: s, events: events, ticks: 0, fights: fights }
     start = Math.max(start, end - IDLE.maxMs / IDLE.tickMs)
     const r = Routes.route(s.route) || Routes.ROUTES[0]
     const go = ready(dex) && s.team.length > 0
+    const sim = Battle.ready(dex, moves) ? moves : null
+    if (sim) for (const m of s.team) Moves.catchUp(m, dex, null)   // a migrated or new member gets its moves quietly
     for (let t = start + 1; t <= end; t++) {
         const ms = t * IDLE.tickMs
         const day = dayOf(ms, tzOffsetMin)
         const rand = rng(s.seed, t)
         walkEggs(s, Math.round(pace(s, day) * 60), dex, ms, day, rand, events)
-        if (go && rand() < encounterChance(s, ms, day)) encounter(s, r, dex, ms, day, rand, events)
+        if (go && rand() < encounterChance(s, ms, day)) encounter(s, r, dex, ms, day, rand, events, sim, fights)
     }
+    if (sim) for (const m of s.team) heal(m, nowMs)
     s.lastTick = nowMs
     if (s.journal.length > IDLE.journalMax) s.journal = s.journal.slice(s.journal.length - IDLE.journalMax)
-    return { state: s, events: events, ticks: end - start }
+    return { state: s, events: events, ticks: end - start, fights: fights }
 }
 
 // What happened since the "While you were away" row was last seen, or null when nothing did.
