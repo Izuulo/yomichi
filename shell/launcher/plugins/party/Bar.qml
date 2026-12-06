@@ -28,6 +28,7 @@ Item {
         shiny: bar.leader ? !!bar.leader.shiny : false
         edge: bar.api ? Qt.alpha(bar.api.colors.on_surface, 0.15) : "#30ffffff"
         event: bar.pv ? bar.pv.lastEvent : null
+        battle: bar.pv ? bar.pv.lastBattle : null
     }
 
     Menu {

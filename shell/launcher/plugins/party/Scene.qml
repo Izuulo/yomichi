@@ -3,6 +3,7 @@
 // contributions today). One Canvas clipped to a rounded rect; it only animates while Spotlight is on screen.
 import QtQuick
 import "trainer.js" as T
+import "routes.js" as Routes
 
 Item {
     id: scene
@@ -14,6 +15,7 @@ Item {
     property bool shiny: false
     property color edge: "#40ffffff"
     property var event: null             // the Provider's lastEvent: a wild Pokémon pops up next to the trainer
+    property var battle: null            // the Provider's lastBattle: replayed once, round by round
 
     readonly property var look: T.theme(route)
     readonly property bool live: visible && (!Window.window || Window.window.visible)
@@ -29,7 +31,7 @@ Item {
         onRunningChanged: last = 0
         onTriggered: {
             const now = Date.now()
-            if (last) scene.t += Math.min(0.1, (now - last) / 1000) * scene.pace
+            if (last && !scene.replaying) scene.t += Math.min(0.1, (now - last) / 1000) * scene.pace   // they stop to fight
             last = now
             canvas.requestPaint()
         }
@@ -185,15 +187,19 @@ Item {
 
     // The leader follows behind (to the left), facing right like the trainer.
     Item {
-        visible: scene.leader > 0
+        id: mine
+        property real dx: 0
+        property real dy: 0
+        visible: scene.leader > 0 || scene.replaying
+        transform: Translate { x: mine.dx; y: mine.dy }
         width: 40; height: 40
         x: scene.trainerX() - width - 2
         y: scene.height - scene.groundH + 5 - height + (scene.frame % 2 ? 0 : 1)
         PokeSprite {
             anchors.fill: parent
             cache: scene.cache
-            species: scene.leader
-            shiny: scene.shiny
+            species: scene.round ? scene.round.species : scene.leader
+            shiny: scene.round ? false : scene.shiny
             playing: scene.live
             transform: Scale { origin.x: 20; xScale: -1 }     // the sprites face left
         }
@@ -204,6 +210,7 @@ Item {
     property string act: ""              // "", "meet", "ball", "away"
     function play() {
         const e = event
+        if (replaying) return
         if (!live || !e || !e.t || e.t === shownT || Date.now() - e.t > 1800000) return
         if (["encounter", "caught", "fled", "hatched"].indexOf(e.type) < 0) return
         shownT = e.t
@@ -211,7 +218,7 @@ Item {
         actTimer.restart()
     }
     onEventChanged: play()
-    onLiveChanged: if (live) Qt.callLater(play)
+    onLiveChanged: if (live) { Qt.callLater(playBattle); Qt.callLater(play) }
     Timer {
         id: actTimer
         interval: 1600
@@ -272,5 +279,115 @@ Item {
             ctx.beginPath(); ctx.arc(6, 6, 1.8, 0, 2 * Math.PI); ctx.fillStyle = "#f4f4f4"; ctx.fill()
             ctx.lineWidth = 0.8; ctx.strokeStyle = "#20242c"; ctx.stroke()
         }
+    }
+
+    // ---- a gym battle replayed (trainer.js replaySteps): yours on the left, the gym's on the right, the loser drops ----
+    property double battleShownT: 0
+    property var steps: []
+    property int stepI: -1
+    readonly property var step: stepI >= 0 && stepI < steps.length ? steps[stepI] : null
+    readonly property bool replaying: !!step
+    readonly property var round: step && step.phase !== "end" && battle && battle.rounds ? battle.rounds[step.round] : null
+    function playBattle() {
+        const b = battle
+        if (!live || !b || !b.t || b.t === battleShownT || Date.now() - b.t > 1800000 || !b.rounds || !b.rounds.length) return
+        battleShownT = b.t
+        act = ""
+        steps = T.replaySteps(b.rounds)
+        stepI = 0
+        enter()
+    }
+    onBattleChanged: playBattle()
+    Timer {
+        id: stepTimer
+        onTriggered: {
+            scene.stepI++
+            if (scene.stepI < scene.steps.length) scene.enter()
+            else { scene.stepI = -1; mine.dx = 0; mine.dy = 0; mine.opacity = 1 }
+        }
+    }
+    function enter() {
+        const st = step, r = round
+        stepTimer.interval = st.ms
+        stepTimer.restart()
+        if (st.phase === "meet") {
+            mine.dx = 0; mine.dy = 0; mine.opacity = 1
+            foe.dy = 0; foe.opacity = 1
+            foeIn.restart()
+        } else if (st.phase === "end") { mine.dx = 0; mine.dy = 0; mine.opacity = 1 }
+        else if (st.phase === "clash") clash.restart()
+        else if (st.phase === "result") {
+            const loser = r.won ? foe : mine
+            drop.target = loser
+            fade.target = loser
+            fall.restart()
+        }
+    }
+    NumberAnimation { id: foeIn; target: foe; property: "dx"; from: 70; to: 0; duration: 380; easing.type: Easing.OutQuad }
+    ParallelAnimation {
+        id: clash
+        SequentialAnimation {
+            NumberAnimation { target: mine; property: "dx"; to: 12; duration: 160; easing.type: Easing.InQuad }
+            NumberAnimation { target: mine; property: "dx"; to: 0; duration: 220 }
+        }
+        SequentialAnimation {
+            NumberAnimation { target: foe; property: "dx"; to: -12; duration: 160; easing.type: Easing.InQuad }
+            NumberAnimation { target: foe; property: "dx"; to: 0; duration: 220 }
+        }
+    }
+    ParallelAnimation {
+        id: fall
+        NumberAnimation { id: drop; property: "dy"; from: 0; to: 16; duration: 480; easing.type: Easing.InQuad }
+        NumberAnimation { id: fade; property: "opacity"; from: 1; to: 0; duration: 480 }
+    }
+    Item {
+        id: foe
+        property real dx: 0
+        property real dy: 0
+        visible: !!scene.round
+        width: 40; height: 40
+        x: scene.trainerX() + 34
+        y: scene.height - scene.groundH + 5 - height
+        transform: Translate { x: foe.dx; y: foe.dy }
+        PokeSprite {
+            anchors.fill: parent
+            cache: scene.cache
+            species: scene.round ? scene.round.gym : 0
+            playing: foe.visible
+        }
+    }
+    // a mark per round: ✓ won, ✗ lost, · not yet
+    Row {
+        visible: scene.replaying
+        x: 8; y: 6
+        spacing: 3
+        Repeater {
+            model: scene.battle && scene.battle.rounds ? scene.battle.rounds : []
+            Text {
+                required property var modelData
+                required property int index
+                readonly property bool shown: !!scene.step && (index < scene.step.round
+                    || (index === scene.step.round && (scene.step.phase === "result" || scene.step.phase === "end")))
+                text: !shown ? "·" : modelData.won ? "✓" : "✗"
+                color: !shown ? "#ffffff" : modelData.won ? "#7be07b" : "#ff7a6a"
+                font.pixelSize: 13
+                font.weight: Font.Black
+                style: Text.Outline
+                styleColor: "#20242c"
+            }
+        }
+    }
+    Text {
+        visible: scene.replaying && scene.step.phase === "end"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 8
+        text: !scene.battle ? "" : scene.battle.type === "badge"
+            ? "🏅 " + (Routes.route(scene.battle.route) ? Routes.route(scene.battle.route).name : "") + " Badge!"
+            : (Routes.route(scene.battle.route) ? Routes.route(scene.battle.route).name + " Gym: " : "") + "lost"
+        font.pixelSize: 14
+        font.weight: Font.Black
+        color: "#ffffff"
+        style: Text.Outline
+        styleColor: "#20242c"
     }
 }
