@@ -93,6 +93,9 @@ ProviderBase {
         status = r.status
         state = r.state
         changed()
+        // Shinies whose sprite isn't fetched yet (the fetch skips the ones it has).
+        const shinies = r.state ? r.state.team.concat(r.state.box).filter(m => m.shiny).map(m => m.species) : []
+        if (shinies.length) { shinyProc.command = ["node", fetchScript, "--shiny", shinies.join(",")]; shinyProc.running = true }
     }
     // A broken save is kept aside and the newest backup comes back.
     Process {
@@ -355,7 +358,7 @@ ProviderBase {
         const out = []
         if (prefixed && !q) {
             if (!state) out.push({ id: "party:start", title: "Choose your first Pokémon", subtitle: "Start your party",
-                                   glyph: String.fromCodePoint(0xF0A5E), score: 1, face: "party", faceArg: "dex" })
+                                   glyph: String.fromCodePoint(0xF041D), score: 1, face: "party", faceArg: "dex" })
             else state.team.forEach((m, i) => out.push(memberRow(m, i, 1 - i * 0.01)))
             publish(queryKey, out)
             return

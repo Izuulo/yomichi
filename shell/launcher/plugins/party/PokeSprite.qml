@@ -28,7 +28,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: img.status !== Image.Ready
-        text: String.fromCodePoint(0xF0A5E)
+        text: String.fromCodePoint(0xF041D)
         font.family: sp.glyphFont
         font.pixelSize: Math.max(8, Math.min(sp.width, sp.height) * 0.45)
         color: sp.glyphColor

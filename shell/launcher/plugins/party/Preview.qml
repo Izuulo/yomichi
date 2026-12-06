@@ -15,6 +15,7 @@ Item {
     readonly property int species: member ? member.species : entry && entry.species ? entry.species : 0
     readonly property var info: species && dex[species] ? dex[species] : null
     readonly property string font: api ? api.font : ""
+    property string joinHint: "Ctrl+Enter adds it"   // the face says "Enter"
 
     function lineText() {
         const stages = Dex.line(dex, species)
@@ -34,7 +35,7 @@ Item {
         }
         if (!species) return party.state ? "" : "Enter: choose your first Pokémon. GitHub contributions give it XP."
         const w = party.where(species)
-        return w ? w.charAt(0).toUpperCase() + w.slice(1) + (w === "can join" && party.state ? " · Ctrl+Enter adds it" : "") : ""
+        return w ? w.charAt(0).toUpperCase() + w.slice(1) + (w === "can join" ? " · " + joinHint : "") : ""
     }
 
     // Spotlight's window keeps its height, so the pane has ~200 px: sprite beside the name, then a few short lines.
