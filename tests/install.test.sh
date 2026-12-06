@@ -21,7 +21,7 @@ touch "$R"/shell/bar/shell.qml "$R"/themes/kde/KittyGlass.colors "$R"/themes/kde
       "$R"/systemd/spotlight-index.service "$R"/systemd/spotlight-index.timer \
       "$R"/local/share/dbus-1/services/org.freedesktop.FileManager1.service "$R"/local/share/applications/nvim.desktop \
       "$R"/home/.Xresources "$R"/systemd/skwd-wallfx.service
-run() { HOME=$H YORU_NO_ACTIONS=1 YORU_BACKUP=$T/backup "$R/install.sh" "$@"; }
+run() { HOME=$H YOMICHI_NO_ACTIONS=1 YOMICHI_BACKUP=$T/backup "$R/install.sh" "$@"; }
 
 # 1. a component becomes a symlink into the repo
 run bar >/dev/null
@@ -64,7 +64,7 @@ run nope >/dev/null 2>&1; check "unknown component fails" '[ $? != 0 ]'
 # 8. a failing action is reported, the rest still runs, and the exit status says something failed
 mkdir -p "$R/external"; printf '#!/usr/bin/env bash\nexit 1\n' > "$R/external/fetch.sh"; chmod +x "$R/external/fetch.sh"
 rm -f "$H/.local/bin/theme-mode"
-out=$(HOME=$H YORU_BACKUP=$T/backup2 "$R/install.sh" external bin 2>&1); st=$?
+out=$(HOME=$H YOMICHI_BACKUP=$T/backup2 "$R/install.sh" external bin 2>&1); st=$?
 check "failed action: bin still linked" '[ "$(readlink "$H/.local/bin/theme-mode")" = "$R/bin/theme-mode" ]'
 check "failed action: reported on stderr" '[[ $out == *"external: action failed, continuing"* ]]'
 check "failed action: exit status non-zero" '[ $st != 0 ]'

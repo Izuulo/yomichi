@@ -32,7 +32,7 @@ It is on the focused monitor only (it drops in from the top when focus moves) an
 Window tops high enough that it would cover the menubar are not walkable. It never takes the keyboard; only its own
 box takes clicks, and a click opens Spotlight at `:`.
 - On/off: Super+Shift+D, the `>` action "Toggle Walking Leader", or `qs -c spotlight ipc call party leader toggle`.
-  Kept in `~/.local/state/yoru/party-leader` (`on`/`off`, `$PARTY_LEADER`), not in the save. On by default.
+  Kept in `~/.local/state/yomichi/party-leader` (`on`/`off`, `$PARTY_LEADER`), not in the save. On by default.
 - `Walker.qml` (a layer window, namespace `party-leader`) polls `hyprctl -j clients`/`monitors` once a second and
   after window events; the rules are in `walker.js` (pure, tested).
 
@@ -169,11 +169,11 @@ the team's total level.
 - Active save: `party-slot` next to the save (`real` or `test`; anything else is real). Test save: `party-test.json`
   (a broken one is kept as `.broken-<time>` and starts empty, never from a real backup). Real-save archives:
   `party-archive/party-<date-time>.json`.
-- Save: `~/.local/state/yoru/party.json` (`$PARTY_STATE`), written atomically. A daily copy goes to
+- Save: `~/.local/state/yomichi/party.json` (`$PARTY_STATE`), written atomically. A daily copy goes to
   `party-backups/` next to it (last 7). An older save is migrated on load and the old file kept as `party.json.old-<time>`. A broken save is kept as `party.json.broken-<time>` and the newest backup is
   restored, with a notification. A save from a newer version opens read-only.
 - Fight logs: `party-fights.json` next to the save (`party-test-fights.json` for the test save).
-- Data: `~/.cache/yoru/pokemon/` (`$PARTY_CACHE`): `dex.json`, `moves.json`, `sprites/<id>.gif` (or `.png`), `shiny/<id>.gif`
+- Data: `~/.cache/yomichi/pokemon/` (`$PARTY_CACHE`): `dex.json`, `moves.json`, `sprites/<id>.gif` (or `.png`), `shiny/<id>.gif`
   (fetched when a shiny joins or evolves).
 
 | file | what |

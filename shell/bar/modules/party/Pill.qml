@@ -1,6 +1,6 @@
 // The Pokémon party's leader: its sprite and level. Click opens Spotlight at `:` (the party bar and the team).
-// Reads the save Spotlight writes (~/.local/state/yoru/party.json, $PARTY_STATE) and follows its changes;
-// hidden until a party exists. Sprites come from ~/.cache/yoru/pokemon ($PARTY_CACHE).
+// Reads the save Spotlight writes (~/.local/state/yomichi/party.json, $PARTY_STATE) and follows its changes;
+// hidden until a party exists. Sprites come from ~/.cache/yomichi/pokemon ($PARTY_CACHE).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -12,13 +12,13 @@ Pill {
     panel: false
     padL: 6
     readonly property string home: Quickshell.env("HOME")
-    readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yoru/pokemon"
+    readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yomichi/pokemon"
     property var leader: null
     shown: !!leader
     onClicked: Quickshell.execDetached(["qs", "-c", "spotlight", "ipc", "call", "spotlight", "open", ":"])
 
     FileView {
-        path: Quickshell.env("PARTY_STATE") || pill.home + "/.local/state/yoru/party.json"
+        path: Quickshell.env("PARTY_STATE") || pill.home + "/.local/state/yomichi/party.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

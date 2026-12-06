@@ -1,6 +1,6 @@
 // Pokémon party: owns the game state for as long as the Spotlight daemon runs (the only writer of the save).
 // The idle game (idle.js) advances it every minute while Spotlight runs; shop.js and gym.js are the face's actions.
-// Loads ~/.local/state/yoru/party.json ($PARTY_STATE), syncs GitHub contributions every 15 min with `gh api graphql`,
+// Loads ~/.local/state/yomichi/party.json ($PARTY_STATE), syncs GitHub contributions every 15 min with `gh api graphql`,
 // saves atomically with a daily backup (last 7), notifies level-ups / evolutions / badges, and publishes Pokédex and
 // team rows. Every rule is in party.js; the face reaches this object through api.provider("party").
 // Two saves: the real one and a test one (party-test.json, with cheats from cheats.js, no GitHub, no backups). The
@@ -26,7 +26,7 @@ import "moves.js" as Moves
 ProviderBase {
     id: party
     readonly property string home: Quickshell.env("HOME")
-    readonly property string realPath: Quickshell.env("PARTY_STATE") || home + "/.local/state/yoru/party.json"
+    readonly property string realPath: Quickshell.env("PARTY_STATE") || home + "/.local/state/yomichi/party.json"
     readonly property string saveDir: realPath.slice(0, realPath.lastIndexOf("/"))
     property string slot: "real"                // real | test (party-slot, read before the first load)
     readonly property bool isTest: slot === "test"
@@ -34,7 +34,7 @@ ProviderBase {
     readonly property string slotPath: saveDir + "/party-slot"
     readonly property string archiveDir: saveDir + "/party-archive"
     readonly property string backupDir: saveDir + "/party-backups"
-    readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yoru/pokemon"
+    readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yomichi/pokemon"
     readonly property string fetchScript: Qt.resolvedUrl("scripts/party-fetch.mjs").toString().replace(/^file:\/\//, "")
 
     property var state: null
