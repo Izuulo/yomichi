@@ -15,7 +15,7 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `!` | the web (Brave Search), or a URL (`! github.com`) | opens the search or site in Brave |
 | `?` | Lumen (if the plugin is installed) | |
 | `:` | the Pokémon party (`plugins/party/README.md`) | opens the face on it; Ctrl+Enter adds a Pokémon |
-| `~` | Tankobon (`plugins/tankobon/README.md`): your library, `~mal …` MyAnimeList, `~>` commands; `~` alone = Continue | opens it in Tankobon; Ctrl+Enter resumes |
+| `~` | Tankobon (`plugins/tankobon/README.md`): your library, `~mal …` MyAnimeList, `~>` commands; `~` alone opens the Tankobon panel | opens it in Tankobon; Ctrl+Enter resumes |
 | `#` | clipboard history (cliphist), newest first; Super+V opens it. Shift+Delete removes the selected entry; the last row clears it all (Enter twice) | copies it back |
 
 ## Guide
@@ -103,6 +103,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `provider` | true | has `Provider.qml` |
 | `preview` | false | has `Preview.qml` |
 | `face` | false | has `Face.qml` |
+| `prefixFace` | false | with `face`: typing the bare prefix into an empty bar opens `Face.qml` instead of the list (Tankobon's `~`); Esc goes back to an empty bar |
 | `bar` | false | has `Bar.qml`: shown around the search field while this plugin's prefix is typed |
 | `icon` / `glyph` / `faceTitle` | | for the face's result row and bar placeholder |
 | `sections` | [] | for faces: parts you can search for directly, shown as a path: `[{ "title": "Appearance/Fonts", "arg": "fonts", "glyph"?, "keywords"? }]` gives "Settings/Appearance/Fonts", which opens the face with that `arg` |

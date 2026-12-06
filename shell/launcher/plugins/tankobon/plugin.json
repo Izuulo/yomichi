@@ -1,4 +1,4 @@
 { "id": "tankobon", "name": "Tankobon", "section": "Tankobon", "prefix": "~", "order": 35, "weight": 0.9,
-  "preview": true, "face": true, "faceTitle": "Tankobon", "icon": "tankobon",
+  "preview": true, "face": true, "prefixFace": true, "faceTitle": "Tankobon", "icon": "tankobon",
   "hint": "Search your library · mal for MyAnimeList · > for commands",
   "keywords": [] }

@@ -7,7 +7,7 @@ Your [Tankobon](https://github.com/Izuulo/tankobon) library in Spotlight.
 | `frieren` (no prefix) | up to 3 library matches, never the Top Hit | open the show page | the panel on it |
 | `~frieren` | up to 8 matches, then "Search MyAnimeList for …" | open the show page | the panel on it |
 | `~frieren s2e3` · `~berserk ch 27` · `~vol 3` | that episode or chapter first | play / read it | the panel on the show |
-| `~` | Continue Watching, then Continue Reading, then "Open the Tankobon panel" | resume | the panel on it |
+| `~` | opens the panel (below); backspacing to `~` lists Continue Watching, then Continue Reading | resume | the panel on it |
 | `~mal frieren` · `~mal manga berserk` | MyAnimeList results ("In library" when you have it) | open the MAL page in Tankobon | open myanimelist.net |
 | `~>` · `~> sync` | Tankobon's commands: Sync now, Check for updates, pages, Settings sections | run / open it | |
 
@@ -20,7 +20,7 @@ selected show on the right (hero art, facts, action chips) over its seasons → 
 folding tree. Typing searches everything (Go to · Library · Commands · MyAnimeList). Keys: ↑/↓ move, Tab or →/← switch
 list ⇄ tree and open/close a group, Enter plays/reads (on a show: into its tree), Ctrl+Enter the show page, Ctrl+O
 the folder, Ctrl+G Get… (Tankobon's Get sheet; nothing downloads from Spotlight), Ctrl+M MyAnimeList. Open it with
-`~` → "Open the Tankobon panel", Ctrl+Enter on a show, "tankobon" in the plain search, or
+`~` (typed into an empty bar), Ctrl+Enter on a show, "tankobon" in the plain search, or
 `qs -c spotlight ipc call spotlight faceWith tankobon anime:<id>`. The tree, library tabs, calendar, hero art and
 folders need Tankobon M209 (`contents`, `library`, `calendar`, `detail` art/folders); without it the tree says so.
 

@@ -20,6 +20,7 @@ function normalize(dir, obj) {
         provider: obj.provider !== false,
         preview: obj.preview === true,
         face: obj.face === true,
+        prefixFace: obj.face === true && obj.prefixFace === true,   // the bare prefix opens Face.qml instead of a list
         bar: obj.bar === true,        // Bar.qml: paints around the search field while its prefix is typed
         icon: obj.icon ? String(obj.icon) : "",
         glyph: obj.glyph ? String(obj.glyph) : "",
@@ -34,6 +35,13 @@ function prefixMap(manifests) {
     const map = {}
     for (const m of manifests) if (m.prefix && !(m.prefix in map)) map[m.prefix] = m.id
     return map
+}
+
+// The face to open when the bar goes from empty to exactly a prefix whose plugin has "prefixFace", else "".
+function prefixFace(manifests, before, text) {
+    if (before !== "" || text.length !== 1) return ""
+    const m = manifests.find(x => x.prefix === text && x.prefixFace)
+    return m ? m.id : ""
 }
 
 const FACE_MIN = 0.5

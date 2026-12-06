@@ -233,7 +233,16 @@ ShellRoot {
         const m = manifestOf(parsed.plugin)
         return m ? m.hint : ""
     }
-    onTextChanged: search()
+    // A bare prefix whose plugin asks for it ("prefixFace": `~` for Tankobon) opens the plugin's face; Esc lands on an
+    // empty bar, not back on the prefix.
+    property string lastText: ""
+    onTextChanged: {
+        const before = lastText
+        lastText = text
+        const pf = face ? "" : Plugins.prefixFace(manifests, before, text)
+        if (pf) { openFace(pf); faceFrom = ""; return }
+        search()
+    }
     function search() {
         parsed = Query.parse(text, prefixes)
         stickyId = ""

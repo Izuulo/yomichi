@@ -43,14 +43,10 @@ ProviderBase {
         if (q.mode === "mal") return T.malRows(res, q.kind)
         return withPanel(T.searchRows(res, q.text, prefixed))
     }
-    // Show rows stay open on activate so Ctrl+Enter can unfold the panel on that show (Face.qml); `~` alone also
-    // lists the panel itself.
+    // Show rows stay open on activate so Ctrl+Enter can unfold the panel on that show (Face.qml). Typing `~` alone
+    // opens the panel itself ("prefixFace" in plugin.json).
     function withPanel(rows) {
-        const out = rows.map(r => r.itemId === undefined ? r : Object.assign({}, r, { keepOpen: true }))
-        if (queryKey.charAt(0) === "\u0001" && !queryKey.slice(1).trim())
-            out.push({ id: "tankobon:panel", title: "Open the Tankobon panel", subtitle: "Library, episodes, calendar",
-                       glyph: "", face: "tankobon", noTop: true, score: 0.05 })
-        return out
+        return rows.map(r => r.itemId === undefined ? r : Object.assign({}, r, { keepOpen: true }))
     }
 
     function activate(item, mods) {

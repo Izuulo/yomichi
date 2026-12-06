@@ -7,7 +7,7 @@ test("normalize fills defaults", () => {
   const r = P.normalize("/p/apps", { id: "apps", name: "Applications" })
   assert.equal(r.ok, true)
   assert.deepStrictEqual(plain(r.manifest), { id: "apps", dir: "/p/apps", name: "Applications", section: "Applications",
-    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, bar: false, icon: "", glyph: "", faceTitle: "Applications", hint: "", sections: [] })
+    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, prefixFace: false, bar: false, icon: "", glyph: "", faceTitle: "Applications", hint: "", sections: [] })
 })
 test("normalize keeps a prefix bar", () => {
   assert.equal(P.normalize("/p/party", { id: "party", prefix: ":", bar: true }).manifest.bar, true)
@@ -75,4 +75,16 @@ test("faceResults: a face's sections show as paths and open the face with their 
   assert.equal(all[0].title, "Spotlight Settings")
   assert.equal(all.length, 4)
   assert.equal(P.faceResults(ms, "zz").length, 0)
+})
+
+test("prefixFace: typing a bare prefix opens that plugin's face, only when the plugin asks", () => {
+  const ms = [P.normalize("/p/t", { id: "tankobon", prefix: "~", face: true, prefixFace: true }).manifest,
+              P.normalize("/p/c", { id: "calc", prefix: "=" }).manifest,
+              P.normalize("/p/x", { id: "party", prefix: ":", prefixFace: true }).manifest]
+  assert.equal(ms[0].prefixFace, true)
+  assert.equal(P.prefixFace(ms, "", "~"), "tankobon")
+  assert.equal(P.prefixFace(ms, "~f", "~"), "")       // backspacing to the prefix keeps the list
+  assert.equal(P.prefixFace(ms, "", "~f"), "")        // pasted text with a term keeps the list
+  assert.equal(P.prefixFace(ms, "", "="), "")         // calc didn't ask
+  assert.equal(P.prefixFace(ms, "", ":"), "")         // no Face.qml, no face
 })
