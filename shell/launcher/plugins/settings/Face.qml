@@ -25,6 +25,16 @@ FocusScope {
         { title: "Web", glyph: 0xF059F, file: "WebTab.qml" }
     ]
     property int tab: 0
+    // Shown first in the guide (Ctrl+/) while this face is open.
+    readonly property var guideKeys: {
+        const app = settings ? settings.keybinds.app : {}
+        const chips = c => { const l = Kb.label(c); return l === "None" ? [] : l.split("  ") }
+        return [
+            { keys: chips(app.nextTab), text: "Next tab" }, { keys: chips(app.prevTab), text: "Previous tab" },
+            { keys: ["↑", "↓"], text: "Move in a tab" }, { keys: ["Enter"], text: "Change the row" },
+            { keys: ["Esc"], text: "Back to the search" }
+        ].filter(r => r.keys.length)
+    }
 
     // Sets one setting by path ("appearance.dim") and saves; the core cleans it and applies it live.
     function set(path, value) {

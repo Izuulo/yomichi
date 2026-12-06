@@ -352,35 +352,35 @@ local function bind(keys, action, flags) hl.bind(keys, action, flags) end
 local exec = hl.dsp.exec_cmd
 local locked, rep = { locked = true }, { repeating = true }
 
--- Apps
+-- ## Apps
 -- Spotlight: its keys come from Settings → Keybinds (spotlight-binds.lua, written by Spotlight); today's keys if that's missing
 if not pcall(dofile, home .. "/.config/hypr/spotlight-binds.lua") then
     bind("SUPER + SUPER_L", exec(scripts .. "spotlight.sh"), { release = true })   -- tap Super: Spotlight (rofi if its daemon is down)
-    bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))
+    bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))   -- Spotlight
 end
-bind("SUPER + T", exec(terminal))
+bind("SUPER + T", exec(terminal))   -- terminal (kitty)
 bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim (LazyVim)
 bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))  -- music visualiser, toggle
 bind("SUPER + ALT + A", exec("kitty --class termfx -e termfx"))  -- terminal animations menu (~/.local/bin/termfx)
-bind("SUPER + W", exec(browser))
-bind("SUPER + C", exec(editor))
-bind("SUPER + E", exec(files))
+bind("SUPER + W", exec(browser))   -- browser
+bind("SUPER + C", exec(editor))   -- editor
+bind("SUPER + E", exec(files))   -- files
 bind("SUPER + SHIFT + T", exec(os.getenv("HOME") .. "/.local/bin/theme-mode toggle"))   -- monochrome <-> wallpaper-coloured theme (~/.local/bin/theme-mode)
-bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))
-bind("CTRL + ALT + V", exec("pwvucontrol"))
+bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))   -- system monitor (btop)
+bind("CTRL + ALT + V", exec("pwvucontrol"))   -- audio mixer (pwvucontrol)
 
--- Session
+-- ## Session
 bind("SUPER + L",          exec(scripts .. "lock.sh"))   -- Quickshell lock screen, hyprlock as fallback
-bind("CTRL + ALT + Delete", exec(scripts .. "powermenu.sh"))
-bind("SUPER + SHIFT + L",  exec("systemctl suspend"))
+bind("CTRL + ALT + Delete", exec(scripts .. "powermenu.sh"))   -- power menu
+bind("SUPER + SHIFT + L",  exec("systemctl suspend"))   -- suspend
 
--- Windows
-bind("SUPER + Q", hl.dsp.window.close())
-bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
-bind("SUPER + ALT + Space", hl.dsp.window.float())
-bind("SUPER + P", hl.dsp.window.pin())
-bind("CTRL + SUPER + Backslash", hl.dsp.window.center())
+-- ## Windows
+bind("SUPER + Q", hl.dsp.window.close())   -- close window
+bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))   -- fullscreen
+bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))   -- maximise
+bind("SUPER + ALT + Space", hl.dsp.window.float())   -- float / tile
+bind("SUPER + P", hl.dsp.window.pin())   -- pin to every workspace
+bind("CTRL + SUPER + Backslash", hl.dsp.window.center())   -- centre window
 
 -- Super+B: float the focused window into the bottom half of the LG (eye level for videos).
 -- Press again on a window that's already there to tile it back.
@@ -410,41 +410,41 @@ function toggle_lg_bottom(w)   -- global so it can be tested via hyprctl repl
     hl.dispatch(hl.dsp.window.resize({ x = cw, y = ch, window = sel }))
     hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = sel }))
 end
-bind("SUPER + B", function() toggle_lg_bottom() end)
-bind("SUPER + J", hl.dsp.layout("togglesplit"))
-bind("ALT + TAB", hl.dsp.window.cycle_next(), rep)
-bind("SHIFT + ALT + TAB", hl.dsp.window.cycle_next({ next = false }), rep)
+bind("SUPER + B", function() toggle_lg_bottom() end)   -- float into the LG's bottom half (again: tile)
+bind("SUPER + J", hl.dsp.layout("togglesplit"))   -- flip the split
+bind("ALT + TAB", hl.dsp.window.cycle_next(), rep)   -- next window
+bind("SHIFT + ALT + TAB", hl.dsp.window.cycle_next({ next = false }), rep)   -- previous window
 for _, d in ipairs({ "left", "right", "up", "down" }) do
-    bind("SUPER + " .. d, hl.dsp.focus({ direction = d }))
-    bind("SUPER + SHIFT + " .. d, hl.dsp.window.move({ direction = d }))
+    bind("SUPER + " .. d, hl.dsp.focus({ direction = d }))   -- focus that way
+    bind("SUPER + SHIFT + " .. d, hl.dsp.window.move({ direction = d }))   -- move window that way
 end
-bind("SUPER + Minus",         hl.dsp.window.resize({ x = -40, y = 0, relative = true }), rep)
-bind("SUPER + Equal",         hl.dsp.window.resize({ x = 40,  y = 0, relative = true }), rep)
-bind("SUPER + SHIFT + Minus", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), rep)
-bind("SUPER + SHIFT + Equal", hl.dsp.window.resize({ x = 0, y = 40,  relative = true }), rep)
-bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+bind("SUPER + Minus",         hl.dsp.window.resize({ x = -40, y = 0, relative = true }), rep)   -- narrower
+bind("SUPER + Equal",         hl.dsp.window.resize({ x = 40,  y = 0, relative = true }), rep)   -- wider
+bind("SUPER + SHIFT + Minus", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), rep)   -- shorter
+bind("SUPER + SHIFT + Equal", hl.dsp.window.resize({ x = 0, y = 40,  relative = true }), rep)   -- taller
+bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })   -- drag a window
+bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })   -- resize a window
 
--- Workspaces
+-- ## Workspaces
 -- Super+1-5: switch both monitors to pair n, focus stays on the monitor you're on.
 -- Super+6-0: jump straight to that LG workspace (the ASUS follows).
 for i = 1, 10 do
     local k = i % 10
     if i <= LINK then
-        bind("SUPER + " .. k,         function() hl.dispatch(hl.dsp.focus({ workspace = pair_ws(i) })) end)
-        bind("SUPER + ALT + " .. k,   function() hl.dispatch(hl.dsp.window.move({ workspace = pair_ws(i) })) end)
-        bind("SUPER + SHIFT + " .. k, function() hl.dispatch(hl.dsp.window.move({ workspace = pair_ws(i), follow = false })) end)
+        bind("SUPER + " .. k,         function() hl.dispatch(hl.dsp.focus({ workspace = pair_ws(i) })) end)   -- go to workspace (1-5: both monitors)
+        bind("SUPER + ALT + " .. k,   function() hl.dispatch(hl.dsp.window.move({ workspace = pair_ws(i) })) end)   -- move window to workspace
+        bind("SUPER + SHIFT + " .. k, function() hl.dispatch(hl.dsp.window.move({ workspace = pair_ws(i), follow = false })) end)   -- move window there, stay here
     else
-        bind("SUPER + " .. k,         hl.dsp.focus({ workspace = i }))
-        bind("SUPER + ALT + " .. k,   hl.dsp.window.move({ workspace = i }))
-        bind("SUPER + SHIFT + " .. k, hl.dsp.window.move({ workspace = i, follow = false }))
+        bind("SUPER + " .. k,         hl.dsp.focus({ workspace = i }))   -- go to workspace (1-5: both monitors)
+        bind("SUPER + ALT + " .. k,   hl.dsp.window.move({ workspace = i }))   -- move window to workspace
+        bind("SUPER + SHIFT + " .. k, hl.dsp.window.move({ workspace = i, follow = false }))   -- move window there, stay here
     end
 end
 bind("SUPER + TAB", hl.dsp.global("quickshell:overview"))   -- Mission Control (qs -c overview daemon; scripts/overview.sh starts it by hand)
 bind("SUPER + K", toggle_link)   -- link / unlink the two monitors' workspaces (toast says which)
 toggle_workspace_link = toggle_link   -- global, so scripts can run: hyprctl eval "toggle_workspace_link()"
-bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))
-bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))
+bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))   -- next workspace
+bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))   -- previous workspace
 -- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor.
 -- No wrap-around: at the first/last workspace the screen does a small macOS-style bounce instead
 -- ("m+1"/"m-1" would wrap). The bounce is drawn by the overview daemon (quickshell EdgeBounce.qml):
@@ -466,46 +466,46 @@ local function step_workspace(dir)
     end
     if target then hl.dispatch(hl.dsp.focus({ workspace = target })) else edge_bounce(m.name, dir) end
 end
-bind("CTRL + SUPER + Right", function() step_workspace(1) end)
-bind("CTRL + SUPER + Left",  function() step_workspace(-1) end)
+bind("CTRL + SUPER + Right", function() step_workspace(1) end)   -- next workspace (bounces at the end)
+bind("CTRL + SUPER + Left",  function() step_workspace(-1) end)   -- previous workspace (bounces at the end)
 -- Super+scroll: same no-wrap stepping (stops + bounces at the first/last workspace)
-bind("SUPER + mouse_down", function() step_workspace(1) end)
-bind("SUPER + mouse_up",   function() step_workspace(-1) end)
-bind("SUPER + S",       hl.dsp.workspace.toggle_special("special"))
-bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special" }))
-bind("SUPER + M",       hl.dsp.workspace.toggle_special("music"))
-bind("SUPER + D",       hl.dsp.workspace.toggle_special("communication"))
+bind("SUPER + mouse_down", function() step_workspace(1) end)   -- next workspace
+bind("SUPER + mouse_up",   function() step_workspace(-1) end)   -- previous workspace
+bind("SUPER + S",       hl.dsp.workspace.toggle_special("special"))   -- scratchpad
+bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special" }))   -- move window to the scratchpad
+bind("SUPER + M",       hl.dsp.workspace.toggle_special("music"))   -- music workspace
+bind("SUPER + D",       hl.dsp.workspace.toggle_special("communication"))   -- chat workspace
 
--- Wallpaper (colours follow)
-bind("SUPER + SHIFT + W", exec(scripts .. "wallpaper.sh --random"))
+-- ## Wallpaper
+bind("SUPER + SHIFT + W", exec(scripts .. "wallpaper.sh --random"))   -- random wallpaper
 bind("SUPER + ALT + W",   exec("skwd wall toggle"))   -- skwd-wall picker
-bind("ALT + X",           exec("skwd wall toggle"))   -- same shortcut as in Plasma
+bind("ALT + X",           exec("skwd wall toggle"))   -- skwd-wall picker (same key as in Plasma)
 
--- Utilities
-bind("SUPER + V",      exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist decode | wl-copy"))
-bind("SUPER + ALT + V", exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist delete"))
-bind("SUPER + Period", exec("plasma-emojier"))
-bind("SUPER + SHIFT + C", exec("hyprpicker -a"))
-bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)
-bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))
-bind("ALT + Print",       exec(scripts .. "screenshot.sh window"))   -- focused window
-bind("SUPER + SHIFT + A", exec(scripts .. "screenshot.sh edit"))     -- region -> Satty annotate
-bind("SUPER + SHIFT + P", exec(scripts .. "screenshot.sh screen"))   -- whole monitor (keyboard has no Print key)
-bind("SUPER + SHIFT + O", exec(scripts .. "screenshot.sh window"))   -- focused window
+-- ## Utilities
+bind("SUPER + V",      exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist decode | wl-copy"))   -- clipboard history
+bind("SUPER + ALT + V", exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist delete"))   -- delete from clipboard history
+bind("SUPER + Period", exec("plasma-emojier"))   -- emoji picker
+bind("SUPER + SHIFT + C", exec("hyprpicker -a"))   -- colour picker
+bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)   -- screenshot: screen
+bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))   -- screenshot: region
+bind("ALT + Print",       exec(scripts .. "screenshot.sh window"))   -- screenshot: focused window
+bind("SUPER + SHIFT + A", exec(scripts .. "screenshot.sh edit"))     -- screenshot: region -> Satty annotate
+bind("SUPER + SHIFT + P", exec(scripts .. "screenshot.sh screen"))   -- screenshot: whole monitor (keyboard has no Print key)
+bind("SUPER + SHIFT + O", exec(scripts .. "screenshot.sh window"))   -- screenshot: focused window
 bind("SUPER + SHIFT + N", exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh notify-restore"))   -- bring back the last notification (mako or menubar)
-bind("CTRL + ALT + C",    exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh notify-dismiss"))
+bind("CTRL + ALT + C",    exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh notify-dismiss"))   -- dismiss notifications
 bind("CTRL + SUPER + R",  exec(os.getenv("HOME") .. "/.config/quickshell/menubar/scripts/bar.sh restart"))          -- restart the bar (waybar or menubar)
 
--- Media / volume
-bind("CTRL + SUPER + Space",  exec("playerctl play-pause"), locked)
-bind("CTRL + SUPER + Equal",  exec("playerctl next"), locked)
-bind("CTRL + SUPER + Minus",  exec("playerctl previous"), locked)
-bind("SUPER + SHIFT + M",     exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)
-bind("XF86AudioPlay",  exec("playerctl play-pause"), locked)
-bind("XF86AudioPause", exec("playerctl play-pause"), locked)
-bind("XF86AudioNext",  exec("playerctl next"), locked)
-bind("XF86AudioPrev",  exec("playerctl previous"), locked)
-bind("XF86AudioMute",  exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)
-bind("XF86AudioMicMute", exec("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked)
-bind("XF86AudioRaiseVolume", exec("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-bind("XF86AudioLowerVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
+-- ## Media
+bind("CTRL + SUPER + Space",  exec("playerctl play-pause"), locked)   -- play / pause
+bind("CTRL + SUPER + Equal",  exec("playerctl next"), locked)   -- next track
+bind("CTRL + SUPER + Minus",  exec("playerctl previous"), locked)   -- previous track
+bind("SUPER + SHIFT + M",     exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)   -- mute
+bind("XF86AudioPlay",  exec("playerctl play-pause"), locked)   -- play / pause
+bind("XF86AudioPause", exec("playerctl play-pause"), locked)   -- play / pause
+bind("XF86AudioNext",  exec("playerctl next"), locked)   -- next track
+bind("XF86AudioPrev",  exec("playerctl previous"), locked)   -- previous track
+bind("XF86AudioMute",  exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)   -- mute
+bind("XF86AudioMicMute", exec("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked)   -- mute the mic
+bind("XF86AudioRaiseVolume", exec("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })   -- volume up
+bind("XF86AudioLowerVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })   -- volume down

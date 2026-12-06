@@ -7,7 +7,7 @@ const D = () => plain(S.defaults())
 
 const KB = {
   global: { tap: true, open: "SUPER + Space" },
-  app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab" },
+  app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab", guide: "Ctrl+slash" },
 }
 test("defaults", () => {
   assert.deepStrictEqual(D(), {
@@ -26,12 +26,12 @@ test("normalize: missing or garbage input gives the defaults", () => {
 test("normalize: keybinds are cleaned and spelled one way", () => {
   const k = plain(S.normalize({ keybinds: {
     global: { tap: "no", open: "super+alt+k" },
-    app: { next: "alt+j", prev: "J", altRun: "", nextTab: "Alt+J", prevTab: "ctrl + shift + tab" },
+    app: { next: "alt+j", prev: "J", altRun: "", nextTab: "Alt+J", prevTab: "ctrl + shift + tab", guide: "alt + slash" },
   } }).keybinds)
   assert.deepStrictEqual(k, {
     global: { tap: true, open: "SUPER + ALT + K" },
     // prev "J" has no Ctrl/Alt -> default; altRun "" stays unbound; nextTab repeats next -> unbound
-    app: { next: "Alt+J", prev: "Ctrl+P", altRun: "", nextTab: "", prevTab: "Ctrl+Shift+Tab" },
+    app: { next: "Alt+J", prev: "Ctrl+P", altRun: "", nextTab: "", prevTab: "Ctrl+Shift+Tab", guide: "Alt+slash" },
   })
 })
 test("normalize: the global key can be off, a bad one falls back", () => {
@@ -102,4 +102,9 @@ test("engineName: preset names, else the host", () => {
   assert.equal(S.engineName("https://duckduckgo.com/?q={query}"), "DuckDuckGo")
   assert.equal(S.engineName("https://search.example.org/s?q={query}"), "search.example.org")
   assert.equal(S.engineName("nonsense"), "the web")
+})
+test("normalize: the guide key loses a clash with an earlier action", () => {
+  const a = plain(S.normalize({ keybinds: { app: { next: "Ctrl+slash" } } }).keybinds.app)
+  assert.equal(a.next, "Ctrl+slash")
+  assert.equal(a.guide, "")
 })

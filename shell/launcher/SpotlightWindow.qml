@@ -1,4 +1,5 @@
-// One monitor's overlay: a transparent full-screen layer (click outside the panel = close) holding the Panel.
+// One monitor's overlay: a transparent full-screen layer (click outside the panel = close) holding the Panel,
+// and the guide card under it (Ctrl+/).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -34,6 +35,20 @@ PanelWindow {
         opacity: win.p
         scale: 0.96 + 0.04 * win.p
         transformOrigin: Item.Top
+    }
+
+    // The guide: 10 px under the panel, as wide, ending by 95 % of the screen height.
+    property real gp: shown && sp.guide ? 1 : 0
+    Behavior on gp { NumberAnimation { duration: win.gp < 0.5 ? 180 : 120; easing.type: Easing.OutCubic } }
+    Guide {
+        sp: win.sp
+        api: win.api
+        visible: win.gp > 0.001
+        x: panel.x
+        width: panel.width
+        y: panel.y + panel.height + 10 - Math.round(8 * (1 - win.gp))
+        maxHeight: Math.round(win.height * 0.95) - (panel.y + panel.height + 10)
+        opacity: win.gp * win.p
     }
 
     // While Spotlight opens, a parked pointer is hidden and ignored: Qt sends hover events when results slide under
