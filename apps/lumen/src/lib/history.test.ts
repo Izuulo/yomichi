@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedLabel, groupByDay, highlight, newConversationId, toTurns, type Conversation, type SavedTurn } from './history';
+import { askedLabel, groupByDay, highlight, loadCollapsed, saveCollapsed, newConversationId, toTurns, type Conversation, type SavedTurn } from './history';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
 const chat = (id: number, updated_at: number): Conversation =>
@@ -83,5 +83,22 @@ describe('askedLabel', () => {
     expect(askedLabel(at(2026, 12, 4, 23), now)).toBe('Yesterday');
     expect(askedLabel(at(2026, 11, 20), now)).toBe('20 Nov');
     expect(askedLabel(at(2025, 3, 2), now)).toBe('2 Mar 2025');
+  });
+});
+
+describe('collapsed day groups', () => {
+  it('round-trips through storage', () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect(loadCollapsed(storage)).toEqual([]);
+    saveCollapsed(['Yesterday', 'Earlier'], storage);
+    expect(loadCollapsed(storage)).toEqual(['Yesterday', 'Earlier']);
+  });
+
+  it('ignores junk and missing storage', () => {
+    expect(loadCollapsed({ getItem: () => '{bad' })).toEqual([]);
+    expect(loadCollapsed({ getItem: () => '[1, "Today"]' })).toEqual(['Today']);
+    expect(loadCollapsed(undefined)).toEqual([]);
+    expect(() => saveCollapsed(['x'], { setItem: () => { throw new Error('full'); } })).not.toThrow();
   });
 });

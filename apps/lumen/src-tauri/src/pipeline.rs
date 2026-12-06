@@ -32,7 +32,7 @@ const REWRITE_RULES: &str = "Rewrite the user's latest question as one standalon
 - Keep the user's intent and language. Don't answer the question.
 - If the user attached files, use them to work out what to search for.
 - Reply with the query only: one line, no quotes, no explanation, under 20 words.
-- If the latest message needs nothing looked up, reply with NO_SEARCH instead. That's small talk (a greeting, thanks, goodbye, or a reaction like \"cool\") and questions about you, the assistant: your feelings, likes or opinions. Anything about real people, places, things or events needs a search.";
+- If the latest message needs nothing looked up, reply with NO_SEARCH instead. That's small talk (a greeting, thanks, goodbye, or a reaction like \"cool\") and questions about you, the assistant: your feelings, likes or opinions. A greeting, thanks or goodbye stays small talk with a name, nickname, teasing or slang word added, like \"hello baka\", \"hey dude\" or \"thanks bro\", unless those words are clearly something to look up, like \"hello kitty\". Anything about real people, places, things or events needs a search.";
 /// What the rewrite replies when the message needs no search.
 const NO_SEARCH: &str = "NO_SEARCH";
 /// How much of each attached file the rewrite sees.
@@ -82,6 +82,29 @@ const SMALL_TALK: &[&str] = &[
 ];
 /// Longer messages are treated as questions even if every word is small talk.
 const SMALL_TALK_WORDS: usize = 12;
+
+/// Small talk that opens a message. A short message starting with one of these but
+/// carrying other words (\"hello baka\", \"hey dude\") goes to the rewrite, which decides
+/// whether it's still small talk or names something to search (\"hello kitty\").
+#[rustfmt::skip]
+const OPENERS: &[&str] = &[
+    "hi", "hello", "hey", "heya", "hiya", "howdy", "yo", "sup", "hallo", "hola", "greetings",
+    "good morning", "good afternoon", "good evening", "good night", "goodnight",
+    "thanks", "thank you", "thx", "ty", "cheers",
+    "bye", "goodbye", "bye bye", "see you", "see ya", "cya",
+];
+/// Openers only count in messages up to this many words.
+const OPENER_WORDS: usize = 5;
+
+/// Whether `message` is short and opens with a greeting, thanks or goodbye.
+pub fn opens_with_small_talk(message: &str) -> bool {
+    let owned = words_of(message);
+    let words: Vec<&str> = owned.iter().map(String::as_str).collect();
+    words.len() <= OPENER_WORDS
+        && OPENERS
+            .iter()
+            .any(|p| words.starts_with(&p.split(' ').collect::<Vec<_>>()))
+}
 
 /// Words that address Lumen directly.
 const ABOUT_YOU: &[&str] = &["you", "your", "yours", "yourself", "u", "ur", "lumen"];
@@ -357,9 +380,12 @@ pub async fn run_turn<S: SearchProvider, A: AnswerProvider>(
     let mut rewrite_usage = None;
     // When the answer request may start; later only if a rewrite request was made.
     let mut answer_at = tokio::time::Instant::now();
-    // A first question is searched as asked, unless it's short and about Lumen itself: then
-    // the rewrite decides whether it needs a search at all.
-    let rewritten = if history.is_empty() && config.files.is_empty() && !asks_about_lumen(question)
+    // A first question is searched as asked, unless it's short and about Lumen itself or
+    // opens with small talk: then the rewrite decides whether it needs a search at all.
+    let rewritten = if history.is_empty()
+        && config.files.is_empty()
+        && !asks_about_lumen(question)
+        && !opens_with_small_talk(question)
     {
         None
     } else {
@@ -598,6 +624,77 @@ pub fn clean_query(text: &str) -> Option<String> {
         .trim_matches(['"', '\'', '`', '“', '”'])
         .trim();
     (!line.is_empty()).then(|| line.chars().take(200).collect())
+}
+
+const TITLE_RULES: &str = "Name this chat with a short heading of 2 to 6 words, like \"Boiling point at altitude\" or \"Rust lifetimes explained\".
+- Say what the chat is about, in the language the user wrote in.
+- For small talk, name what was said, like \"Greeting\" or \"Thanks\".
+- Reply with the title only: no quotes, no label, no ending punctuation.";
+/// How long the title request may take before the chat keeps its first question as title.
+const TITLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// How much of the first answer the title request sees.
+const TITLE_ANSWER_CHARS: usize = 400;
+/// Longest generated title, in characters.
+const TITLE_CHARS: usize = 60;
+
+pub fn title_messages(question: &str, answer: &str) -> Vec<Message> {
+    vec![
+        Message {
+            role: Role::System,
+            content: TITLE_RULES.into(),
+        },
+        Message {
+            role: Role::User,
+            content: format!(
+                "Question: {}\nAnswer: {}",
+                question.trim(),
+                clip(answer.trim(), TITLE_ANSWER_CHARS)
+            ),
+        },
+    ]
+}
+
+/// Asks the model for a short title for a chat from its first question and answer.
+/// `None` if that fails, times out or comes back empty.
+pub async fn make_title<A: AnswerProvider>(
+    answer: &A,
+    model: &str,
+    question: &str,
+    first_answer: &str,
+) -> Option<String> {
+    let messages = title_messages(question, first_answer);
+    let mut text = String::new();
+    let request = AnswerRequest {
+        model,
+        messages: &messages,
+        max_tokens: Some(REWRITE_MAX_TOKENS),
+    };
+    let mut collect = |piece: &str| text.push_str(piece);
+    let call = answer.stream(&request, &mut collect);
+    tokio::time::timeout(TITLE_TIMEOUT, call).await.ok()?.ok()?;
+    clean_title(&text)
+}
+
+/// The model's first non-empty line, without quotes, a "Title:" label, Markdown or an
+/// ending full stop, at most `TITLE_CHARS` characters.
+pub fn clean_title(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let line = line
+        .strip_prefix("Title:")
+        .or_else(|| line.strip_prefix("title:"))
+        .unwrap_or(line)
+        .trim()
+        .trim_matches(['"', '\'', '`', '“', '”', '*', '#', ' '])
+        .trim_end_matches(['.', '。'])
+        .trim();
+    if line.is_empty() {
+        return None;
+    }
+    if line.chars().count() <= TITLE_CHARS {
+        return Some(line.to_string());
+    }
+    let cut: String = line.chars().take(TITLE_CHARS - 1).collect();
+    Some(format!("{}…", cut.trim_end()))
 }
 
 /// Fallback when the rewrite fails: the previous question joined with this one,
@@ -1569,6 +1666,93 @@ mod tests {
         .await;
         assert_eq!(query.as_deref(), Some("Perplexity API rate limits"));
         assert!(r.searched);
+    }
+
+    #[test]
+    fn spots_messages_opening_with_small_talk() {
+        for m in [
+            "hello baka",
+            "Hey dude!",
+            "thanks bro",
+            "good morning sunshine",
+            "hello kitty",
+        ] {
+            assert!(opens_with_small_talk(m), "{m}");
+        }
+        for m in [
+            "",
+            "baka",
+            "history of greetings",
+            "morning routine ideas",
+            "hello world program in rust with cargo",
+            "highway to hell",
+        ] {
+            assert!(!opens_with_small_talk(m), "{m}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_first_greeting_with_a_nickname_can_skip_the_search() {
+        let ((events, query), r) = run_asking(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            Rewriting(FakeAnswer(vec!["Hmph, hello."], Ok(())), "NO_SEARCH"),
+            &[],
+            &[],
+            "hello baka",
+        )
+        .await;
+        assert_eq!(query, None);
+        assert_eq!(events[1], TurnEvent::Sources { sources: vec![] });
+        assert!(!r.searched);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_greeting_naming_a_topic_still_searches() {
+        let ((_, query), r) = run_asking(
+            FakeSearch(Ok(vec![src("https://a.com", "a")]), Mutex::new(None)),
+            Rewriting(FakeAnswer(vec!["ok"], Ok(())), "Hello Kitty"),
+            &[],
+            &[],
+            "hello kitty",
+        )
+        .await;
+        assert_eq!(query.as_deref(), Some("Hello Kitty"));
+        assert!(r.searched);
+    }
+
+    #[test]
+    fn rewrite_rules_keep_greetings_with_nicknames_as_small_talk() {
+        assert!(REWRITE_RULES.contains("hello baka"));
+    }
+
+    #[test]
+    fn cleans_titles() {
+        assert_eq!(
+            clean_title("\n  \"Boiling point at altitude.\"\n"),
+            Some("Boiling point at altitude".into())
+        );
+        assert_eq!(
+            clean_title("Title: **Rust lifetimes**"),
+            Some("Rust lifetimes".into())
+        );
+        assert_eq!(clean_title("   \n "), None);
+        let long = clean_title(&"word ".repeat(30)).unwrap();
+        assert!(long.ends_with('…') && long.chars().count() <= 60, "{long}");
+    }
+
+    #[tokio::test]
+    async fn makes_a_title_from_the_first_turn() {
+        let t = make_title(
+            &FakeAnswer(vec!["Boiling ", "at altitude"], Ok(())),
+            "m",
+            "how hot does water boil at 3000m",
+            "About 90 °C [1].",
+        )
+        .await;
+        assert_eq!(t.as_deref(), Some("Boiling at altitude"));
+        let m = title_messages(" q ", "a");
+        assert!(m[0].content.starts_with(TITLE_RULES));
+        assert_eq!(m[1].content, "Question: q\nAnswer: a");
     }
 
     #[test]

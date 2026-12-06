@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
   import Answer from './lib/Answer.svelte';
   import Composer from './lib/Composer.svelte';
   import Palette from './lib/Palette.svelte';
@@ -63,9 +64,12 @@
       follow();
     });
     const unlaunch = onLaunch(launch);
+    // Lumen named a new chat after its first answer.
+    const untitled = listen('titled', () => conversations.refresh());
     return () => {
       unlisten.then((off) => off());
       unlaunch.then((off) => off());
+      untitled.then((off) => off());
     };
   });
 

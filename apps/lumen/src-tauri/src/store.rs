@@ -411,6 +411,25 @@ pub fn rename_conversation(conn: &Connection, id: i64, title: &str) -> rusqlite:
     Ok(())
 }
 
+/// Gives a chat the title Lumen made for it, unless its title was changed from the
+/// first question meanwhile (renamed by hand). True if the title changed.
+pub fn set_auto_title(
+    conn: &Connection,
+    id: i64,
+    first_question: &str,
+    title: &str,
+) -> rusqlite::Result<bool> {
+    let title = title_from(title);
+    if title.is_empty() {
+        return Ok(false);
+    }
+    let changed = conn.execute(
+        "UPDATE conversations SET title = ?3 WHERE id = ?1 AND title = ?2",
+        params![id, title_from(first_question), title],
+    )?;
+    Ok(changed > 0)
+}
+
 pub fn record(conn: &Connection, row: &UsageRow) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO usage (at, is_follow_up, search_provider, answer_provider, model, searches,
@@ -864,5 +883,26 @@ mod tests {
         rename_conversation(&conn, 1, "  Mountains ").unwrap();
         rename_conversation(&conn, 1, "   ").unwrap();
         assert_eq!(list_conversations(&conn).unwrap()[0].title, "Mountains");
+    }
+
+    #[test]
+    fn auto_title_never_replaces_a_rename() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open(&dir.path().join("db")).unwrap();
+        begin_turn(&mut conn, 1, 0, "how  hot does water boil", 10).unwrap();
+        assert!(set_auto_title(&conn, 1, "how  hot does water boil", "Boiling point").unwrap());
+        assert_eq!(list_conversations(&conn).unwrap()[0].title, "Boiling point");
+
+        begin_turn(&mut conn, 2, 0, "hi", 11).unwrap();
+        rename_conversation(&conn, 2, "Mine").unwrap();
+        assert!(!set_auto_title(&conn, 2, "hi", "Greeting").unwrap());
+        assert!(!set_auto_title(&conn, 3, "hi", "Greeting").unwrap());
+        assert!(!set_auto_title(&conn, 1, "x", "  ").unwrap());
+        let titles: Vec<_> = list_conversations(&conn)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.title)
+            .collect();
+        assert_eq!(titles, ["Mine", "Boiling point"]);
     }
 }

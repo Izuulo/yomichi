@@ -221,6 +221,16 @@ pub fn ask(question: String, conversation: Option<i64>) -> i32 {
             usage.as_ref(),
         );
         lines.saved(saved);
+        // A new chat's first answer: swap its first-question title for a short one.
+        // Spotlight is already done with the turn by now, so this doesn't hold it up.
+        let end = lines.transcript.turn_end();
+        if let (Some(id), Some(c), 0, "done") = (saved, conn.as_ref(), position, end.status) {
+            if let Some(title) = turn::title(&question, &end.answer).await {
+                if let Err(err) = store::set_auto_title(c, id, &question, &title) {
+                    let _ = writeln!(std::io::stderr(), "lumen: couldn't title the chat: {err}");
+                }
+            }
+        }
         0
     })
 }
