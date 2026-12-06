@@ -7,7 +7,8 @@
   import { priceLabel, split } from './models';
   import { prefs } from './prefs.svelte';
   import {
-    ACCEPT, MAX_FILES, MAX_TOTAL_CHARS, readAttachment, sizeLabel, totalChars, type Attachment,
+    MAX_FILES, MAX_TOTAL_CHARS, pickFiles, readAttachment, sizeLabel, totalChars,
+    type Attachment, type PickedFile,
   } from './attachments';
 
   let {
@@ -31,7 +32,6 @@
 
   let value = $state('');
   let input = $state<HTMLTextAreaElement>();
-  let picker = $state<HTMLInputElement>();
   let chips = $state<Chip[]>([]);
   let nextChip = 0;
   const reading = $derived(chips.some((c) => c.state === 'reading'));
@@ -83,7 +83,7 @@
     const why = blocked(name, arg, availability);
     if (why) return showNote(why);
     value = '';
-    if (name === 'attach') return picker?.click();
+    if (name === 'attach') return chooseFiles();
     const asks = (name === 'fast' || name === 'deep') && arg !== '';
     oncommand(name, arg, asks ? ready : []);
     if (asks) chips = [];
@@ -128,7 +128,7 @@
   }
 
   /** Reads files into chips; ones that can't be read show why. */
-  export function addFiles(list: Iterable<File>) {
+  export function addFiles(list: Iterable<File | PickedFile>) {
     for (const file of list) {
       const id = ++nextChip;
       if (chips.length >= MAX_FILES) {
@@ -159,9 +159,15 @@
     input?.focus();
   }
 
-  function onpicked() {
-    if (picker?.files) addFiles([...picker.files]);
-    if (picker) picker.value = '';
+  /** Opens the system file chooser; whatever comes back becomes chips. */
+  async function chooseFiles() {
+    try {
+      const files = await pickFiles();
+      if (files.length) addFiles(files);
+      else input?.focus();
+    } catch (e) {
+      showNote(`Couldn't open the file chooser: ${e}`);
+    }
   }
 
   function onpaste(event: ClipboardEvent) {
@@ -247,10 +253,8 @@
     <div class="note" role="status">{note}</div>
   {/if}
   <div class="row">
-  <input bind:this={picker} type="file" multiple accept={ACCEPT} class="sr-only" tabindex="-1"
-    aria-hidden="true" onchange={onpicked} />
   <button type="button" class="attach" aria-label="Attach files" title="Attach files"
-    onclick={() => picker?.click()}>
+    onclick={chooseFiles}>
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
   </button>
   <label class="sr-only" for="ask">Ask Lumen</label>

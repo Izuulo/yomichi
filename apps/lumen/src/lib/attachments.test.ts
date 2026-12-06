@@ -32,3 +32,21 @@ describe('sizes', () => {
     expect(sizeLabel(41_230)).toBe('41k characters');
   });
 });
+
+describe('picked files', () => {
+  it('asks the backend for the chooser with the supported extensions', async () => {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const { pickFiles, EXTENSIONS } = await import('./attachments');
+    vi.mocked(invoke).mockResolvedValueOnce([{ name: 'a.pdf', path: '/x/a.pdf' }]);
+    expect(await pickFiles()).toEqual([{ name: 'a.pdf', path: '/x/a.pdf' }]);
+    expect(invoke).toHaveBeenLastCalledWith('pick_attachments', { extensions: EXTENSIONS });
+  });
+
+  it('reads a picked file by its path', async () => {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const { readAttachment } = await import('./attachments');
+    vi.mocked(invoke).mockResolvedValueOnce(f('a.pdf', 'hi'));
+    expect(await readAttachment({ name: 'a.pdf', path: '/x/a.pdf' })).toEqual(f('a.pdf', 'hi'));
+    expect(invoke).toHaveBeenLastCalledWith('read_picked', { path: '/x/a.pdf' });
+  });
+});

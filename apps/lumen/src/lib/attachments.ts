@@ -8,18 +8,33 @@ export const MAX_FILES = 8;
 /** Most file text sent with one question, new and earlier files together, in characters. */
 export const MAX_TOTAL_CHARS = 150_000;
 
-/** What the file picker offers; anything else can still be dropped or pasted. */
-export const ACCEPT = [
+/**
+ * What the file chooser filters to first; its "All files" filter, dropping and
+ * pasting take anything else.
+ */
+export const EXTENSIONS = [
   '.pdf', '.docx', '.pptx', '.xlsx', '.xls', '.ods', '.odt', '.odp', '.epub', '.rtf',
   '.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml', '.toml',
   '.xml', '.html', '.htm', '.log', '.ini', '.conf', '.env', '.sql', '.tex', '.srt', '.vtt',
   '.py', '.js', '.ts', '.tsx', '.jsx', '.svelte', '.vue', '.rs', '.go', '.java', '.kt',
   '.c', '.h', '.cpp', '.hpp', '.cs', '.rb', '.php', '.swift', '.sh', '.fish', '.zsh', '.lua',
   '.css', '.scss', '.r', '.dart', '.zig', '.nix', '.ipynb',
-].join(',');
+];
+
+/** A file chosen in the system file chooser, not read yet. */
+export type PickedFile = { name: string; path: string };
+
+/**
+ * Opens the system file chooser (the desktop portal on Linux, so KDE and GNOME
+ * show their own). Empty when the user cancels.
+ */
+export function pickFiles(): Promise<PickedFile[]> {
+  return invoke<PickedFile[]>('pick_attachments', { extensions: EXTENSIONS });
+}
 
 /** Reads a file through the backend, which knows PDFs, Office files and the like. */
-export async function readAttachment(file: File): Promise<Attachment> {
+export async function readAttachment(file: File | PickedFile): Promise<Attachment> {
+  if (!(file instanceof File)) return invoke<Attachment>('read_picked', { path: file.path });
   const bytes = new Uint8Array(await file.arrayBuffer());
   return invoke<Attachment>('read_attachment', bytes, {
     headers: { 'x-name': encodeURIComponent(file.name) },

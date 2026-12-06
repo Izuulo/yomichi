@@ -86,6 +86,93 @@ async fn read_attachment(request: tauri::ipc::Request<'_>) -> Result<files::Extr
         .map_err(|e| e.to_string())?
 }
 
+/// Files the user chose in the system file chooser that haven't been read yet.
+/// `read_picked` only reads paths from here, so the page can't name any other file.
+#[derive(Default)]
+struct Picked(Mutex<std::collections::HashSet<std::path::PathBuf>>);
+
+#[derive(serde::Serialize)]
+struct PickedFile {
+    name: String,
+    path: String,
+}
+
+/// Opens the system file chooser (the XDG desktop portal on Linux, so KDE and GNOME
+/// show their own dialog). `extensions` fill the first filter; "All files" follows.
+/// Returns nothing when the user cancels.
+#[tauri::command]
+async fn pick_attachments(
+    window: tauri::WebviewWindow,
+    picked: tauri::State<'_, Picked>,
+    extensions: Vec<String>,
+) -> Result<Vec<PickedFile>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    // Portal globs are case-sensitive, so offer `PDF` as well as `pdf`.
+    let mut exts: Vec<String> = Vec::with_capacity(extensions.len() * 2);
+    for e in extensions {
+        let e = e.trim_start_matches('.').to_string();
+        let upper = e.to_uppercase();
+        if upper != e {
+            exts.push(upper);
+        }
+        exts.push(e);
+    }
+    let exts: Vec<&str> = exts.iter().map(String::as_str).collect();
+    let dialog = window
+        .dialog()
+        .file()
+        .set_title("Attach files")
+        .set_parent(&window)
+        .add_filter("Supported files", &exts)
+        .add_filter("All files", &["*"]);
+    let chosen = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_files())
+        .await
+        .map_err(|e| e.to_string())?
+        .unwrap_or_default();
+    let mut set = picked.0.lock().unwrap();
+    let mut out = Vec::new();
+    for file in chosen {
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "file".into());
+        out.push(PickedFile {
+            name,
+            path: path.to_string_lossy().into_owned(),
+        });
+        set.insert(path);
+    }
+    Ok(out)
+}
+
+/// Reads a file `pick_attachments` returned, once. Too-big files are turned away
+/// before they're read.
+#[tauri::command]
+async fn read_picked(
+    picked: tauri::State<'_, Picked>,
+    path: String,
+) -> Result<files::Extracted, String> {
+    let path = std::path::PathBuf::from(path);
+    if !picked.0.lock().unwrap().remove(&path) {
+        return Err("That file wasn't picked".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "file".into());
+        let size = std::fs::metadata(&path).map_err(|e| format!("{name}: {e}"))?.len();
+        if size > files::MAX_BYTES as u64 {
+            return Err(format!("{name} is over {} MB", files::MAX_BYTES / 1024 / 1024));
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{name}: {e}"))?;
+        files::extract(&name, &bytes)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Undoes `encodeURIComponent`.
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -365,6 +452,8 @@ pub fn run(launch: Option<cli::Launch>) {
             clear_key,
             get_settings,
             read_attachment,
+            pick_attachments,
+            read_picked,
             set_settings,
             list_models,
             ask,
@@ -378,6 +467,8 @@ pub fn run(launch: Option<cli::Launch>) {
             take_launch
         ])
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Picked::default())
         .manage(Turns::default())
         .manage(turn::PriceCache::default())
         .manage(PendingLaunch(Mutex::new(launch)))
