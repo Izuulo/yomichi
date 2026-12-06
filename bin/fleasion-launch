@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-export FLEASION_USER_HOME="~"
-export PYTHONPATH=~/.local/share/Fleasion/src${PYTHONPATH:+:$PYTHONPATH}
-cd ~/.local/share/Fleasion
-exec ~/.local/share/Fleasion/Fleasion "$@"
+export FLEASION_USER_HOME="$HOME"
+export PYTHONPATH="$HOME/.local/share/Fleasion/src${PYTHONPATH:+:$PYTHONPATH}"
+cd "$HOME/.local/share/Fleasion"
+exec "$HOME/.local/share/Fleasion/Fleasion" "$@"
