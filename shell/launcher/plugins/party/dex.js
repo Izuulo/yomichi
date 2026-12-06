@@ -10,6 +10,20 @@ var TYPE_COLORS = {
     grass: "#7AC74C", electric: "#F7D02C", psychic: "#F95587", ice: "#8AC5D6", dragon: "#6F35FC",
     dark: "#705746", fairy: "#E08FAC"
 }
+// "fire" -> "fire"; "ele" -> "electric" (3+ letters that start exactly one type); anything else -> "".
+function typeOf(term) {
+    const q = String(term || "").trim().toLowerCase()
+    if (TYPE_COLORS.hasOwnProperty(q)) return q
+    if (q.length < 3) return ""
+    const hits = Object.keys(TYPE_COLORS).filter(function (t) { return t.indexOf(q) === 0 })
+    return hits.length === 1 ? hits[0] : ""
+}
+// Species of `type`, in Pokédex order.
+function byType(dex, type, limit) {
+    if (!type) return []
+    return ids(dex).filter(function (id) { return dex[id].types.indexOf(type) >= 0 })
+                   .slice(0, limit || 20).map(function (id) { return { id: id, score: 1 } })
+}
 function typeColor(t) { return TYPE_COLORS[t] || "#888888" }
 
 function ids(dex) {

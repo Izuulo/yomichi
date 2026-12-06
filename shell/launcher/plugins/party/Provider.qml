@@ -370,6 +370,19 @@ ProviderBase {
             publish(queryKey, out)
             return
         }
+        // ":fire": members of that type, then the Pokédex's, before the name matches
+        const type = prefixed ? Dex.typeOf(q) : ""
+        if (type) {
+            if (state) {
+                const has = m => (dex[m.species] ? dex[m.species].types : []).indexOf(type) >= 0
+                state.team.forEach((m, i) => { if (has(m)) out.push(memberRow(m, i, 0.96 - i * 0.001)) })
+                state.box.forEach((m, i) => { if (has(m)) out.push(memberRow(m, -1, 0.95 - i * 0.001)) })
+            }
+            const shownT = out.map(r => r.species)
+            Dex.byType(dex, type, 40).forEach((r, i) => { if (shownT.indexOf(r.id) < 0) out.push(dexRow(r.id, 0.9 - i * 0.001)) })
+            publish(queryKey, out)
+            return
+        }
         if (prefixed && state) {
             state.team.forEach((m, i) => {
                 const s = Match.best(q, [m.nickname, Dex.name(dex, m.species)])

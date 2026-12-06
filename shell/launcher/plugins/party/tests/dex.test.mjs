@@ -52,3 +52,18 @@ test("typeColor knows the 18 types", () => {
   assert.equal(D.typeColor("nope"), "#888888")
   assert.equal(Object.keys(D.TYPE_COLORS).length, 18)
 })
+
+test("typeOf: a type name, or the one type that starts with 3+ typed letters", () => {
+  assert.equal(D.typeOf("fire"), "fire")
+  assert.equal(D.typeOf("Ele"), "electric")
+  assert.equal(D.typeOf("gr"), "")
+  assert.equal(D.typeOf("g"), "")
+  assert.equal(D.typeOf("pikachu"), "")
+  assert.equal(D.typeOf(" water "), "water")
+})
+
+test("byType lists species of a type in id order", () => {
+  assert.deepEqual(plain(D.byType(DEX, "grass", 12)).map(r => r.id), [1, 2, 3])
+  assert.deepEqual(plain(D.byType(DEX, "grass", 2)).map(r => r.id), [1, 2])
+  assert.deepEqual(plain(D.byType(DEX, "", 5)), [])
+})
