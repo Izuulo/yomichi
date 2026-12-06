@@ -132,9 +132,9 @@
     }
   }
 
-  function retry(turn: Turn) {
+  function retry(turn: Turn, depth?: 'fast' | 'deep') {
     const at = turns.indexOf(turn);
-    if (at >= 0 && !busy) run(turn.question, turns.slice(0, at), turn.files);
+    if (at >= 0 && !busy) run(turn.question, turns.slice(0, at), turn.files, depth);
   }
 
   /** Files dropped anywhere on the window go to the question box. */
@@ -280,7 +280,8 @@
   <main class="chat" bind:this={chat} {onscroll}>
     <div class="column">
       {#each turns as turn (turn.id)}
-        <Answer {turn} onretry={() => retry(turn)} onsettings={() => openSettings()} />
+        <Answer {turn} last={turn === current}
+          onretry={(depth) => retry(turn, depth)} onsettings={() => openSettings()} />
       {/each}
     </div>
   </main>

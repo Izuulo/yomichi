@@ -1,11 +1,15 @@
 <script lang="ts">
   import { openUrl } from '@tauri-apps/plugin-opener';
+  import { prefs } from './prefs.svelte';
   import { domain, renderAnswer, withSources } from './render';
   import type { Turn } from './turns';
 
-  let { turn, onretry, onsettings }: {
+  let { turn, last = false, onretry, onsettings }: {
     turn: Turn;
-    onretry: () => void;
+    /** The newest answer; only it can be regenerated, since that replaces what follows. */
+    last?: boolean;
+    /** Asks again; `depth` overrides the default search for this one. */
+    onretry: (depth?: 'fast' | 'deep') => void;
     onsettings: () => void;
   } = $props();
 
@@ -46,11 +50,21 @@
     }
   }
 
+  let copyFailed = $state(false);
   async function copy() {
-    await navigator.clipboard.writeText(withSources(turn.text, turn.sources));
-    copied = true;
-    setTimeout(() => (copied = false), 1400);
+    try {
+      await navigator.clipboard.writeText(withSources(turn.text, turn.sources));
+      copied = true;
+    } catch (e) {
+      console.error('lumen: could not copy', e);
+      copyFailed = true;
+    }
+    setTimeout(() => (copied = copyFailed = false), 1400);
   }
+
+  /** The search this answer didn't default to, offered as a second way to regenerate. */
+  const other = $derived(prefs.settings?.depth === 'deep' ? 'fast' : 'deep');
+  const settled = $derived((turn.phase === 'done' || turn.phase === 'stopped') && !!turn.text.trim());
 </script>
 
 <!-- Clicks come from the links inside, which Enter also activates. -->
@@ -83,7 +97,7 @@
       {#if turn.error.action === 'settings'}
         <button class="pill" onclick={onsettings}>Open settings</button>
       {:else if turn.error.action === 'retry'}
-        <button class="pill" onclick={onretry}>Retry</button>
+        <button class="pill" onclick={() => onretry()}>Retry</button>
       {/if}
     </p>
   {/if}
@@ -100,9 +114,31 @@
     </ol>
   {/if}
 
-  {#if turn.phase === 'done' && turn.text}
-    <div class="tools">
-      <button class="tool" onclick={copy} title="Copy the answer with its source links">{copied ? 'Copied' : 'Copy'}</button>
+  {#if settled}
+    <div class="tools" role="toolbar" aria-label="Answer actions">
+      <button class="tool" onclick={copy} aria-label="Copy"
+        title={copyFailed ? "Couldn't copy" : copied ? 'Copied' : 'Copy the answer with its source links'}>
+        {#if copied}
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        {:else}
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg>
+        {/if}
+      </button>
+      {#if last}
+        <button class="tool" onclick={() => onretry()} aria-label="Regenerate" title="Regenerate">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        </button>
+        <button class="tool" onclick={() => onretry(other)}
+          aria-label="Regenerate with {other === 'deep' ? 'Deep' : 'Fast'} search"
+          title="Regenerate with {other === 'deep' ? 'Deep' : 'Fast'} search">
+          {#if other === 'deep'}
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg>
+          {:else}
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>
+          {/if}
+        </button>
+      {/if}
+      {#if copied || copyFailed}<span class="flash" aria-live="polite">{copyFailed ? "Couldn't copy" : 'Copied'}</span>{/if}
     </div>
   {/if}
 </article>
@@ -171,10 +207,13 @@
   .sources .n { color: var(--link); font-variant-numeric: tabular-nums; }
   .sources .dom { color: var(--text-2); }
 
-  .tools { display: flex; gap: 6px; margin-top: -4px; }
+  .tools { display: flex; align-items: center; gap: 2px; margin: -6px 0 0 -6px; }
   .tool {
-    background: none; border: 0; padding: 2px 8px; margin-left: -8px; border-radius: 6px;
-    font-size: 12.5px; color: var(--muted); cursor: pointer;
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+    background: none; border: 0; border-radius: 7px; color: var(--muted); cursor: pointer;
+    transition: background 120ms var(--ease), color 120ms var(--ease);
   }
   .tool:hover { background: var(--hover); color: var(--fg); }
+  .tool:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .flash { margin-left: 6px; font-size: 12.5px; color: var(--muted); }
 </style>
