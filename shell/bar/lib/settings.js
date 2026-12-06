@@ -2,7 +2,8 @@
 .import "modules.js" as Modules
 // menubar's settings (~/.config/menubar/settings.json): defaults and cleaning a hand-edited file.
 // Pure functions returning new plain objects; nothing here touches files.
-//   bars         : { <monitor connector>: { left: [ids], right: [ids] } } — a monitor has a bar iff it's a key
+//   bars         : { <monitor connector>: { left: [ids], right: [ids] } } — a monitor has a bar iff it's a key;
+//                  ids are modules (once each) or Modules.EXTRAS (spacer / stretch / separator, any number)
 //   trayHidden   : tray item ids that go behind the ⌃ overflow
 //   notifications: { server: own the notification daemon (instead of mako), dnd }
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
@@ -27,7 +28,9 @@ function cleanIds(list, seen) {
     if (!Array.isArray(list)) return out;
     for (var i = 0; i < list.length; i++) {
         var id = list[i];
-        if (typeof id !== "string" || !Modules.byId(id) || seen[id]) continue;
+        if (typeof id !== "string") continue;
+        if (Modules.extra(id)) { out.push(id); continue; }   // spacers may repeat
+        if (!Modules.byId(id) || seen[id]) continue;
         seen[id] = true;
         out.push(id);
     }
@@ -108,5 +111,49 @@ function setBar(s, mon, on) {
     var n = copy(s);
     if (on && !n.bars[mon]) n.bars[mon] = layout();
     if (!on) delete n.bars[mon];
+    return n;
+}
+
+// Bar Settings' module switches: on adds `id` at the end of its default side, off takes it off the bar.
+function setModule(s, mon, id, on) {
+    var m = Modules.byId(id);
+    var n = copy(s);
+    var b = n.bars[mon];
+    if (!m || !b) return n;
+    var there = b.left.indexOf(id) >= 0 || b.right.indexOf(id) >= 0;
+    if (on && !there) (m.side === "left" ? b.left : b.right).push(id);
+    if (!on) return remove(n, mon, id);
+    return n;
+}
+
+// Adds a spacer / stretch / separator at the end of the left group (next to the middle).
+function addExtra(s, mon, id) {
+    var n = copy(s);
+    if (Modules.extra(id) && n.bars[mon]) n.bars[mon].left.push(id);
+    return n;
+}
+
+function removeAt(s, mon, side, index) {
+    var n = copy(s);
+    var b = n.bars[mon];
+    if (b && (side === "left" || side === "right") && index >= 0 && index < b[side].length) b[side].splice(index, 1);
+    return n;
+}
+
+// Moves the slot at side/index one step (delta -1 / +1) through left, the middle, then right:
+// the last slot on the left steps over the middle to become the first on the right, and back.
+function move(s, mon, side, index, delta) {
+    var n = copy(s);
+    var b = n.bars[mon];
+    if (!b || (side !== "left" && side !== "right") || index < 0 || index >= b[side].length) return n;
+    var MID = {};
+    var flat = b.left.concat([MID], b.right);
+    var i = side === "left" ? index : b.left.length + 1 + index;
+    var j = i + (delta < 0 ? -1 : 1);
+    if (j < 0 || j >= flat.length) return n;
+    var t = flat[i]; flat[i] = flat[j]; flat[j] = t;
+    var m = flat.indexOf(MID);
+    b.left = flat.slice(0, m);
+    b.right = flat.slice(m + 1);
     return n;
 }

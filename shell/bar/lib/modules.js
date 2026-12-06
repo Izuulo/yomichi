@@ -19,6 +19,18 @@ var LIST = [
     { id: "power",         name: "Power",         side: "right", on: false, glyph: 0x23FB, note: "session and power profile", sample: "" }
 ];
 
+// Layout pieces that aren't modules; a bar can have any number of each (KDE's panel spacers).
+//   spacer: a fixed gap · stretch: an equal share of the free space (with any on the bar, the middle stops growing) · separator: a thin line
+var EXTRAS = [
+    { id: "spacer",    name: "Spacer",          note: "a fixed gap" },
+    { id: "stretch",   name: "Flexible spacer", note: "shares the free space with other flexible spacers" },
+    { id: "separator", name: "Separator",       note: "a thin vertical line" }
+];
+function extra(id) {
+    for (var i = 0; i < EXTRAS.length; i++) if (EXTRAS[i].id === id) return EXTRAS[i];
+    return null;
+}
+
 function byId(id) {
     for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i];
     return null;
