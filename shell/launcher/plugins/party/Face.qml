@@ -1,14 +1,17 @@
-// The party face: Team (six cards), Box and Pokédex tabs, the trainer's rank, badges and streak on top, the sync
-// status below. Every change goes through the Provider (api.provider("party")), which owns and saves the state.
-// Keys (docs/superpowers/specs/2026-12-05-party-design.md): arrows move, Shift+←/→ moves a card, L leader,
-// N nickname, B box, X Exp. Share, R sync, Enter evolve / bring back / join, Ctrl+Tab switches tabs, Esc closes.
-// arg: "box", "dex", "dex:<id>", "team:<uid>", "box:<uid>".
+// The party face: Team, Box, Bag, Dex, Map, Battle and Log tabs, the trainer's rank, badges and streak on top, the
+// sync status below. Every change goes through the Provider (api.provider("party")), which owns and saves the state.
+// Keys (docs/specs/2026-12-05-party-idle-design.md): arrows move, Shift+←/→ moves a card, L leader, N nickname,
+// B box, X Exp. Share, C Rare Candy, D release (twice), R sync, Enter evolve / bring back / buy, Ctrl+Tab or
+// Ctrl+1..7 switch tabs, Esc closes. Bag, Map, Battle and Log keep their own keys (BagTab.qml …).
+// arg: a tab name ("bag", "map", "battle", "log", "box", "dex"), "dex:<id>", "team:<uid>", "box:<uid>".
 import QtQuick
 import Quickshell.Io
 import "../../core"
 import "../../lib/keys.js" as Kb
 import "party.js" as Party
 import "dex.js" as Dex
+import "shop.js" as Shop
+import "idle.js" as Idle
 
 FocusScope {
     id: face
@@ -25,24 +28,29 @@ FocusScope {
     implicitHeight: 520
     focus: true
 
-    readonly property var tabs: ["Team", "Box", "Pokédex"]
+    readonly property var tabs: ["Team", "Box", "Bag", "Dex", "Map", "Battle", "Log"]
     property int tab: 0
+    readonly property string tn: tabs[tab]
+    readonly property int dexTab: 3
+    property int releasing: 0                  // uid asked to release once (D again confirms)
     property int sel: 0                        // the card on Team / Box
     property int renaming: 0                   // uid being renamed, 0 = none
     property var chooser: null                 // { uid, options: [{ to, level, how }], i } while picking an evolution
     property string flash: ""                  // an error from the last action, shown for a few seconds
     property string filter: ""                 // the Pokédex filter (from the bar)
 
-    readonly property var list: !st ? [] : tab === 0 ? st.team : tab === 1 ? st.box : []
+    readonly property var list: !st ? [] : tn === "Team" ? st.team : tn === "Box" ? st.box : []
     readonly property var cur: sel >= 0 && sel < list.length ? list[sel] : null
     readonly property bool choosing: !st                    // no save yet: pick the first Pokémon
 
     Component.onCompleted: {
-        const a = arg || ""
-        if (!st || a.indexOf("dex") === 0) {
-            tab = 2
+        const a = (arg || "").toLowerCase()
+        const name = a.split(":")[0]
+        const named = tabs.findIndex(t => t.toLowerCase() === name || (name === "pokedex" && t === "Dex"))
+        if (!st || name === "dex") {
+            tab = dexTab
             if (a.indexOf("dex:") === 0) dexList.startAt = Number(a.slice(4))
-        } else if (a.indexOf("box") === 0) tab = 1
+        } else if (named >= 0) tab = named
         const uid = Number(a.split(":")[1])
         if (st && uid && tab < 2) sel = Math.max(0, list.findIndex(m => m.uid === uid))
         if (pv) pv.onFaceOpened()
@@ -56,11 +64,12 @@ FocusScope {
     Timer { id: flashTimer; interval: 4000; onTriggered: face.flash = "" }
     function setTab(t) {
         tab = (t + tabs.length) % tabs.length
-        if (!st) tab = 2
+        if (!st) tab = dexTab
         sel = 0
         renaming = 0
+        releasing = 0
         chooser = null
-        if (tab !== 2) face.forceActiveFocus()
+        if (tab !== dexTab) face.forceActiveFocus()
     }
     function pick(species) {
         if (!species || !pv) return
@@ -69,25 +78,29 @@ FocusScope {
             say(e && e.from ? Dex.name(dex, species) + " evolves from " + Dex.name(dex, e.from) : "Unknown Pokémon")
             return
         }
-        say(pv.state ? pv.join(species) : pv.start(species) || "Starting…")
+        if (!pv.state) { say(pv.start(species) || "Starting…"); return }
+        const price = Shop.speciesPrice(dex, species)
+        const err = pv.act("buySpecies", species)
+        say(err || "Bought " + Dex.name(dex, species) + " for " + pv.money(price))
     }
     // Enter on the current card: choose an evolution, bring a boxed one back.
     function enter() {
-        if (tab === 2) { pick(dexList.current); return }
+        if (tab === dexTab) { pick(dexList.current); return }
         if (!cur) return
-        if (tab === 1) { say(pv.act("fromBox", cur.uid)); return }
-        const options = Party.choices(cur, dex)
-        if (cur.waiting && options.length) chooser = { uid: cur.uid, options: options, i: 0 }
+        if (tn === "Box") { say(pv.act("fromBox", cur.uid)); return }
+        const options = Party.choices(cur, dex, st.bag)
+        if (options.length) chooser = { uid: cur.uid, options: options, i: 0 }
+        else say(Party.displayName(cur, dex) + " can't evolve yet")
     }
 
     // ---- the search bar: nickname while renaming, a filter on the Pokédex ----
     readonly property string barHint: renaming ? "Nickname for " + Party.displayName(memberOf(renaming) || { species: 0, nickname: "" }, dex)
                                                  + " (Enter on empty clears it)"
-                                     : tab === 2 && hasDex ? (choosing ? "Choose your first Pokémon: a name, then Enter" : "Find a Pokémon: a name, then Enter") : ""
+                                     : tab === dexTab && hasDex ? (choosing ? "Choose your first Pokémon: a name, then Enter" : "Find a Pokémon: a name, then Enter") : ""
     function memberOf(uid) { const f = st ? Party.find(st, uid) : null; return f ? st[f.where][f.index] : null }
     function barSubmit(text) {
         if (renaming) { say(pv.act("rename", renaming, text)); renaming = 0; face.forceActiveFocus(); return true }
-        if (tab === 2) {
+        if (tab === dexTab) {
             // the same text again (the filter already applied): join the one selected
             if (text.trim() === filter.trim()) pick(dexList.current)
             else filter = text
@@ -106,6 +119,7 @@ FocusScope {
         const enterKey = k === Qt.Key_Return || k === Qt.Key_Enter
         if (Kb.matches(app.nextTab, e)) { setTab(tab + 1); return true }
         if (Kb.matches(app.prevTab, e)) { setTab(tab - 1); return true }
+        if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_7 && st) { setTab(k - Qt.Key_1); return true }
 
         if (chooser) {
             const n = chooser.options.length
@@ -124,7 +138,11 @@ FocusScope {
             if (enterKey && pv) { pv.fetchData(); return true }
             return false
         }
-        if (tab === 2) {
+        if (tn === "Bag") return plain || shift ? bagTab.handleKey(k, shift) : false
+        if (tn === "Map") return mapTab.handleKey(k, shift, plain)
+        if (tn === "Battle") return plain ? battleTab.handleKey(k) : false
+        if (tn === "Log") return plain ? logTab.handleKey(k) : false
+        if (tab === dexTab) {
             if (k === Qt.Key_Up) { dexList.move(-1); return true }
             if (k === Qt.Key_Down) { dexList.move(1); return true }
             if (k === Qt.Key_PageUp) { dexList.move(-8); return true }
@@ -132,7 +150,7 @@ FocusScope {
             if (enterKey) { pick(dexList.current); return true }
             return false                                  // letters filter
         }
-        const cols = tab === 0 ? 3 : 4
+        const cols = tn === "Team" ? 3 : 4
         const n = list.length
         if (!shift && k === Qt.Key_Left) { sel = Math.max(0, sel - 1); return true }
         if (!shift && k === Qt.Key_Right) { sel = Math.min(n - 1, sel + 1); return true }
@@ -140,7 +158,7 @@ FocusScope {
         if (k === Qt.Key_Down) { if (sel + cols < n) sel += cols; return true }
         if (enterKey) { enter(); return true }
         if (!cur) return false
-        if (tab === 0 && shift && (k === Qt.Key_Left || k === Qt.Key_Right)) {
+        if (tn === "Team" && shift && (k === Qt.Key_Left || k === Qt.Key_Right)) {
             const d = k === Qt.Key_Left ? -1 : 1
             const err = pv.act("moveSlot", cur.uid, d)
             if (!err) sel = Math.max(0, Math.min(n - 1, sel + d))
@@ -148,9 +166,23 @@ FocusScope {
             return true
         }
         if (!plain) return false
-        if (k === Qt.Key_L && tab === 0) { say(pv.act("makeLeader", cur.uid)); sel = 0; return true }
+        if (k !== Qt.Key_D) releasing = 0
+        if (k === Qt.Key_L && tn === "Team") { say(pv.act("makeLeader", cur.uid)); sel = 0; return true }
         if (k === Qt.Key_N) { renaming = cur.uid; return true }
-        if (k === Qt.Key_B) { say(pv.act(tab === 0 ? "toBox" : "fromBox", cur.uid)); return true }
+        if (k === Qt.Key_B) { say(pv.act(tn === "Team" ? "toBox" : "fromBox", cur.uid)); return true }
+        if (k === Qt.Key_C) {
+            const err = pv.act("candy", cur.uid)
+            say(err || Party.displayName(memberOf(cur.uid) || cur, dex) + " ate a Rare Candy")
+            return true
+        }
+        if (k === Qt.Key_D) {
+            if (releasing !== cur.uid) { releasing = cur.uid; say("D again lets " + Party.displayName(cur, dex) + " go for " + pv.money(cur.level * 10)); return true }
+            releasing = 0
+            const nm = Party.displayName(cur, dex)
+            const err = pv.act("release", cur.uid)
+            say(err || nm + " was let go. Bye, " + nm + "!")
+            return true
+        }
         if (k === Qt.Key_X) { say(pv.act("setExpShare", !st.expShare)); return true }
         if (k === Qt.Key_R) { pv.syncNow(); return true }
         return false
@@ -190,13 +222,14 @@ FocusScope {
                     required property string modelData
                     required property int index
                     readonly property bool on: face.tab === index
-                    visible: face.st || index === 2
-                    width: tl.implicitWidth + 24; height: 28; radius: 14
+                    visible: face.st || index === face.dexTab
+                    width: tl.implicitWidth + 18; height: 28; radius: 14
                     color: on ? Qt.alpha(face.c.primary || "#aec9eb", 0.22) : tp.containsMouse ? Qt.alpha(face.c.surface_container_high || "#272a2f", 0.9) : "transparent"
                     Text {
                         id: tl
                         anchors.centerIn: parent
-                        text: modelData === "Box" && face.st && face.st.box.length ? "Box " + face.st.box.length : modelData
+                        text: modelData === "Box" && face.st && face.st.box.length ? "Box " + face.st.box.length
+                              : modelData === "Log" && face.st && Idle.summary(face.st) ? "Log •" : modelData
                         font.family: face.font
                         font.pixelSize: 13
                         font.weight: parent.on ? Font.DemiBold : Font.Normal
@@ -281,7 +314,7 @@ FocusScope {
         // Team: 3 × 2, empty slots dashed.
         Grid {
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: face.hasDex && face.tab === 0 && !!face.st
+            visible: face.hasDex && face.tn === "Team" && !!face.st
             columns: 3
             spacing: 10
             Repeater {
@@ -326,12 +359,12 @@ FocusScope {
         GridView {
             id: boxView
             anchors.fill: parent
-            visible: face.hasDex && face.tab === 1
+            visible: face.hasDex && face.tn === "Box"
             clip: true
             cellWidth: width / 4
             cellHeight: 150
             model: face.st ? face.st.box : []
-            currentIndex: face.tab === 1 ? face.sel : -1
+            currentIndex: face.tn === "Box" ? face.sel : -1
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
                 required property var modelData
@@ -362,12 +395,60 @@ FocusScope {
         DexList {
             id: dexList
             anchors.fill: parent
-            visible: face.hasDex && face.tab === 2
+            visible: face.hasDex && face.tab === face.dexTab
             api: face.api
             party: face.pv
             filter: face.filter
             joinableOnly: face.choosing
+            price: id => Shop.speciesPrice(face.dex, id)
             onActivated: species => face.pick(species)
+        }
+        BagTab {
+            id: bagTab
+            anchors.fill: parent
+            visible: face.hasDex && face.tn === "Bag" && !!face.st
+            api: face.api
+            pv: face.pv
+            onSaid: err => face.say(err)
+        }
+        MapTab {
+            id: mapTab
+            anchors.fill: parent
+            visible: face.hasDex && face.tn === "Map" && !!face.st
+            api: face.api
+            pv: face.pv
+            onSaid: err => face.say(err)
+        }
+        BattleTab {
+            id: battleTab
+            anchors.fill: parent
+            visible: face.hasDex && face.tn === "Battle" && !!face.st
+            api: face.api
+            pv: face.pv
+            onSaid: err => face.say(err)
+        }
+        LogTab {
+            id: logTab
+            anchors.fill: parent
+            visible: face.hasDex && face.tn === "Log" && !!face.st
+            api: face.api
+            pv: face.pv
+        }
+        // An old Pokédex without catch rates: routes and buying wait for the top-up.
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 30
+            radius: 10
+            visible: !!face.pv && face.pv.needsTopUp && face.hasDex
+            color: Qt.alpha(face.c.error_container || "#93000a", 0.85)
+            Text {
+                anchors.centerIn: parent
+                text: face.pv.fetching ? face.pv.fetchLine : "The Pokédex needs catch rates for walking and buying. Click to top it up"
+                font.family: face.font
+                font.pixelSize: 12
+                color: face.c.on_error_container || "#ffdad6"
+            }
+            Press { onClicked: face.pv.fetchData() }
         }
 
         // Picking one of several evolutions (Eevee).
@@ -462,8 +543,13 @@ FocusScope {
         Text {
             id: hints
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: !face.hasDex ? "" : face.tab === 0 ? "⇧←→ move · L leader · N name · B box · X share · R sync"
-                  : face.tab === 1 ? "Enter bring back · N name" : face.choosing ? "Enter chooses" : "Enter adds"
+            text: !face.hasDex ? "" : face.tn === "Team" ? "⇧←→ move · L leader · N name · C candy · B box · X share · Enter evolve"
+                  : face.tn === "Box" ? "Enter bring back · N name · C candy · D release"
+                  : face.tn === "Bag" ? "Enter buy · ⇧Enter buy 5"
+                  : face.tn === "Map" ? "Enter walk here · R catch rule"
+                  : face.tn === "Battle" ? "Enter fight"
+                  : face.tn === "Log" ? "↑↓ scroll"
+                  : face.choosing ? "Enter chooses" : "Enter buys"
             font.family: face.font
             font.pixelSize: 11
             color: Qt.alpha(face.c.on_surface_variant || "#c3c6cf", 0.7)
