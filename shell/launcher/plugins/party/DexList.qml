@@ -126,10 +126,7 @@ Item {
         visible: !dl.current || dl.known(dl.current)
         api: dl.api
         entry: dl.current ? { species: dl.current } : null
-        joinHint: !dl.playing ? "Enter adds it"
-                : dl.price(dl.current) ? "Enter buys it for ₽ " + dl.price(dl.current).toLocaleString(Qt.locale("en_US"), "f", 0)
-                : dl.dex[dl.current] && (dl.dex[dl.current].legendary || dl.dex[dl.current].mythical) ? "Legendary: only met on the Summit"
-                : "Can't be bought"
+        joinHint: dl.playing ? "Enter buys it" : "Enter adds it"
     }
     Text {
         x: list.width + 24

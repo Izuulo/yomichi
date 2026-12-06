@@ -1,5 +1,5 @@
 // Preview of a party row: the sprite, number and name, types, genus, Pokédex text and the evolution line,
-// then the member's level and nature or where the species stands (can join, in your box, evolves from ...).
+// then the member's level and nature or where the species stands (can join, in your box, can buy for ₽ …, not seen yet).
 import QtQuick
 import "dex.js" as Dex
 import "party.js" as Party
@@ -15,7 +15,7 @@ Item {
     readonly property int species: member ? member.species : entry && entry.species ? entry.species : 0
     readonly property var info: species && dex[species] ? dex[species] : null
     readonly property string font: api ? api.font : ""
-    property string joinHint: "Ctrl+Enter adds it"   // the face says "Enter"
+    property string joinHint: "Ctrl+Enter gets it"   // the face says "Enter"
 
     function lineText() {
         const stages = Dex.line(dex, species)
@@ -35,7 +35,7 @@ Item {
         }
         if (!species) return party.state ? "" : "Enter: choose your first Pokémon. GitHub contributions give it XP."
         const w = party.where(species)
-        return w ? w.charAt(0).toUpperCase() + w.slice(1) + (w === "can join" ? " · " + joinHint : "") : ""
+        return w ? w.charAt(0).toUpperCase() + w.slice(1) + (w === "can join" || w.indexOf("can buy") === 0 ? " · " + joinHint : "") : ""
     }
 
     // Spotlight's window keeps its height, so the pane has ~200 px: sprite beside the name, then a few short lines.

@@ -446,9 +446,9 @@ ProviderBase {
         if (!state) return Dex.canJoin(dex, id) ? "can join" : ""
         if (state.team.some(m => m.species === id)) return "in your team"
         if (state.box.some(m => m.species === id)) return "in your box"
-        const e = dex[id]
-        if (e && e.from) return "evolves from " + Dex.name(dex, e.from)
-        return "can join"
+        if (state.seen.indexOf(id) < 0) return "not seen yet"
+        const price = Shop.speciesPrice(dex, id)
+        return price ? "can buy for " + money(price) : "can't be bought"
     }
     function typesText(id) {
         const e = dex[id]
