@@ -132,7 +132,7 @@ ProviderBase {
             return
         }
         // A save from before the idle game: keep the v1 file next to it before the first v2 write replaces it.
-        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 2 (the old one is kept)" }
+        if (r.migrated) { keepV1.running = true; notice = "Save moved to version 3 (the old one is kept)" }
         status = r.status
         state = r.state
         changed()
@@ -143,7 +143,7 @@ ProviderBase {
     }
     Process {
         id: keepV1
-        command: ["sh", "-c", 'cp -n -- "$1" "$1.v1-$(date +%s)"', "sh", party.savePath]
+        command: ["sh", "-c", 'cp -n -- "$1" "$1.old-$(date +%s)"', "sh", party.savePath]
     }
     Process {
         id: testBroken
