@@ -189,9 +189,50 @@ function encounter(s, r, dex, ms, day, rand, events) {
     tryCatch(s, species, level, dex, ms, day, rand, events)
 }
 
-// Eggs: placeholders until the eggs milestone.
-function findEgg(s, r, dex, ms, rand, events) {}
-function walkEggs(s, steps, dex, ms, day, rand, events) {}
+// ---- eggs ----
+// Steps an egg of `species` needs: 7200 for the commonest, up to 4× for the rarest (2–8 h at pace 1).
+function eggNeed(dex, species) {
+    return IDLE.eggSteps * (1 + Math.floor((255 - captureRate(dex, species)) / 64))
+}
+// A new egg from the base forms of the routes `routeIds` (weighted by capture rate), or null when there are none.
+// Takes the next egg id from `s`. Also for the shop's egg (base forms of every unlocked route).
+function newEgg(s, dex, rand, routeIds) {
+    const seen = {}, list = []
+    for (const id of routeIds)
+        for (const p of Routes.pool(dex, id))
+            if (!dex[p.id].from && !seen[p.id]) { seen[p.id] = true; list.push(p) }
+    if (!list.length) return null
+    list.sort(function (a, b) { return a.id - b.id })
+    const species = pickWeighted(list, rand)
+    return { id: s.nextEgg++, species: species, steps: 0, need: eggNeed(dex, species) }
+}
+// After a win: an egg 1 in 40. Up to 3 are carried; a find beyond that pays ₽ 500 instead.
+function findEgg(s, r, dex, ms, rand, events) {
+    if (rand() >= 1 / IDLE.eggOdds) return
+    if (s.eggs.length >= IDLE.eggMax) {
+        s.wallet += IDLE.eggExtra
+        note(s, events, { t: ms, type: "egg", kept: false, money: IDLE.eggExtra })
+        return
+    }
+    const egg = newEgg(s, dex, rand, [r.id])
+    if (!egg) return
+    s.eggs.push(egg)
+    note(s, events, { t: ms, type: "egg", kept: true, id: egg.id, species: egg.species })
+}
+// Every egg walks `steps`; one that reaches its need hatches at Lv 5 (shiny 1 in 128) into the team or the box.
+function walkEggs(s, steps, dex, ms, day, rand, events) {
+    if (!s.eggs.length) return
+    const left = []
+    for (const egg of s.eggs) {
+        egg.steps = Math.min(egg.need, egg.steps + steps)
+        if (egg.steps < egg.need) { left.push(egg); continue }
+        const m = Party.member(s.nextUid++, egg.species, { shiny: rand() < 1 / IDLE.eggShiny, nature: pickNature(rand) }, day)
+        const where = place(s, m)
+        Party.addCaught(s, egg.species)
+        note(s, events, { t: ms, type: "hatched", egg: egg.id, uid: m.uid, species: egg.species, shiny: m.shiny, where: where })
+    }
+    s.eggs = left
+}
 
 // Simulates the whole minutes from state.lastTick to nowMs (at most 24 h). Returns the new state, the events (also
 // appended to state.journal, which keeps the last 200) and how many minutes ran.
@@ -208,7 +249,7 @@ function advance(state, nowMs, dex, tzOffsetMin) {
         const ms = t * IDLE.tickMs
         const day = dayOf(ms, tzOffsetMin)
         const rand = rng(s.seed, t)
-        walkEggs(s, pace(s, day) * 60, dex, ms, day, rand, events)
+        walkEggs(s, Math.round(pace(s, day) * 60), dex, ms, day, rand, events)
         if (go && rand() < encounterChance(s, ms, day)) encounter(s, r, dex, ms, day, rand, events)
     }
     s.lastTick = nowMs

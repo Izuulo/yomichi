@@ -183,7 +183,7 @@ test("caught Pokémon come at the wild level, go to the team, then the box", () 
   assert.deepEqual(caught.slice(0, 5).map(e => e.where), ["team", "team", "team", "team", "team"])
   assert.ok(caught.slice(5).every(e => e.where === "box"))
   assert.equal(r.state.team.length, 6)
-  assert.equal(r.state.box.length, caught.length - 5)
+  assert.equal(r.state.box.length, caught.length + of(r.events, "hatched").length - 5)
   for (const e of caught) {
     const m = r.state.team.concat(r.state.box).find(x => x.uid === e.uid)
     assert.ok(m, "member " + e.uid)
