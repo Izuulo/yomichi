@@ -87,7 +87,7 @@ PanelWindow {
         width: win.wantW
         height: Math.min(win.wantH, win.height - y - 12)
         radius: 24
-        color: Qt.alpha(Config.colors.surface, 0.82)   // kitty's background_opacity
+        color: Qt.alpha(Config.colors.surface, 0.40)   // glass like Spotlight's backdrop (35% dim + blur); stays above the blur rule's ignore_alpha 0.3
         border.width: 1
         border.color: Qt.alpha(Config.colors.on_surface, 0.12)
         clip: true
