@@ -1,8 +1,10 @@
 // The party face: Team, Box, Bag, Dex, Map, Battle, Log and Saves tabs, the trainer's rank, badges and streak on top, the
 // sync status below. Every change goes through the Provider (api.provider("party")), which owns and saves the state.
 // Keys (docs/specs/2026-12-05-party-idle-design.md): arrows move, Shift+←/→ moves a card, L leader, N nickname,
-// B box, X Exp. Share, C Rare Candy, D release (twice), R sync, Enter evolve / bring back / buy, Ctrl+Tab or
-// Ctrl+1..8 switch tabs, Esc closes. Bag, Map, Battle, Log and Saves keep their own keys (BagTab.qml …).
+// B box, X Exp. Share, C Rare Candy, D release (twice), R sync, S summary, Enter evolve / buy, Ctrl+Tab or
+// Ctrl+1..8 switch tabs, Esc closes. The Box tab (BoxTab.qml) gets keys first: arrows, Enter pick up / place,
+// Ctrl+←/→ box, W wallpaper (docs/specs/2026-12-06-party-box-design.md). Team cards drag to reorder.
+// While the summary (Summary.qml) is open it gets every key. Bag, Map, Battle, Log and Saves keep their own keys.
 // Without a team only Dex and Saves open (an empty test save can always switch back).
 // arg: a tab name ("bag", "map", "battle", "log", "box", "dex", "saves"), "dex:<id>", "team:<uid>", "box:<uid>".
 import QtQuick
@@ -10,6 +12,7 @@ import Quickshell.Io
 import "../../core"
 import "../../lib/keys.js" as Kb
 import "party.js" as Party
+import "box.js" as Box
 import "dex.js" as Dex
 import "shop.js" as Shop
 import "idle.js" as Idle
@@ -41,8 +44,8 @@ FocusScope {
     property string flash: ""                  // an error from the last action, shown for a few seconds
     property string filter: ""                 // the Pokédex filter (from the bar)
 
-    readonly property var list: !st ? [] : tn === "Team" ? st.team : tn === "Box" ? st.box : []
-    readonly property var cur: sel >= 0 && sel < list.length ? list[sel] : null
+    readonly property var list: !st ? [] : tn === "Team" ? st.team : tn === "Box" ? Box.members(st) : []
+    readonly property var cur: tn === "Box" ? boxTab.current : sel >= 0 && sel < list.length ? list[sel] : null
     readonly property bool choosing: !st                    // no save yet: pick the first Pokémon
 
     Component.onCompleted: {
@@ -55,10 +58,14 @@ FocusScope {
             if (a.indexOf("dex:") === 0) dexList.startAt = Number(a.slice(4))
         } else if (named >= 0) tab = named
         const uid = Number(a.split(":")[1])
-        if (st && uid && tab < 2) sel = Math.max(0, list.findIndex(m => m.uid === uid))
+        if (st && uid && tn === "Team") sel = Math.max(0, list.findIndex(m => m.uid === uid))
+        if (st && uid && tn === "Box") {
+            const f = Party.find(st, uid)
+            if (f && f.where === "box") { boxTab.box = f.box; boxTab.area = "box"; boxTab.slot = f.slot }
+        }
         if (pv) pv.onFaceOpened()
     }
-    onListChanged: if (sel >= list.length) sel = Math.max(0, list.length - 1)
+    onListChanged: if (tn === "Team" && sel >= list.length) sel = Math.max(0, list.length - 1)
     // The first Pokémon just joined: show the team.
     property bool hadState: !!st
     // A save went away (reset, or a switch to an empty one): only Dex and Saves stay open.
@@ -68,6 +75,30 @@ FocusScope {
     }
 
     function say(err) { if (err) { flash = err; flashTimer.restart() } }
+
+    // Team drag to reorder: points in `content` coordinates; dragGrab is where the card was grabbed.
+    property int dragUid: 0
+    property point dragPt: Qt.point(0, 0)
+    property point dragGrab: Qt.point(0, 0)
+    function teamDragStart(m, i, p, grab) {
+        if (!m) return
+        sel = i; dragUid = m.uid; dragPt = p; dragGrab = grab
+        face.forceActiveFocus()
+    }
+    function teamDragEnd(p) {
+        const uid = dragUid
+        dragUid = 0
+        if (!uid || !st) return
+        const q = teamGrid.mapFromItem(content, p.x, p.y)
+        const cell = teamGrid.childAt(q.x, q.y)
+        if (!cell || cell.index === undefined) return
+        const j = Math.min(cell.index, st.team.length - 1)
+        const f = Party.find(st, uid)
+        if (!f || f.where !== "team" || f.index === j) return
+        const err = pv.act("move", uid, { where: "team", index: j })
+        if (!err) sel = j
+        say(err)
+    }
     Timer { id: flashTimer; interval: 4000; onTriggered: face.flash = "" }
     function setTab(t) {
         tab = (t + tabs.length) % tabs.length
@@ -76,7 +107,21 @@ FocusScope {
         renaming = 0
         releasing = 0
         chooser = null
+        boxTab.carrying = 0
         if (tab !== dexTab) face.forceActiveFocus()
+    }
+    // The summary page over the face, on `l` (the team, or every boxed member in box order) at `uid`.
+    function openSummary(l, uid) {
+        if (!l || !l.length) return
+        summary.list = l
+        summary.index = Math.max(0, l.findIndex(m => m.uid === uid))
+        summary.page = 0
+        summary.visible = true
+        face.forceActiveFocus()
+    }
+    function closeSummary() {
+        summary.visible = false
+        if (tn === "Box") boxTab.forceActiveFocus(); else face.forceActiveFocus()
     }
     function pick(species) {
         if (!species || !pv) return
@@ -90,11 +135,10 @@ FocusScope {
         const err = pv.act("buySpecies", species)
         say(err || "Bought " + Dex.name(dex, species) + " for " + pv.money(price))
     }
-    // Enter on the current card: choose an evolution, bring a boxed one back.
+    // Enter on the current card: choose an evolution (on the Box tab BoxTab picks up and places).
     function enter() {
         if (tab === dexTab) { pick(dexList.current); return }
-        if (!cur) return
-        if (tn === "Box") { say(pv.act("fromBox", cur.uid)); return }
+        if (!cur || tn !== "Team") return
         const options = Party.choices(cur, dex, st.bag)
         if (options.length) chooser = { uid: cur.uid, options: options, i: 0 }
         else say(Party.displayName(cur, dex) + " can't evolve yet")
@@ -105,7 +149,7 @@ FocusScope {
                                      : renaming ? "Nickname for " + Party.displayName(memberOf(renaming) || { species: 0, nickname: "" }, dex)
                                                  + " (Enter on empty clears it)"
                                      : tab === dexTab && hasDex ? (choosing ? "Choose your first Pokémon: a name, then Enter" : "Find a Pokémon: a name, then Enter") : ""
-    function memberOf(uid) { const f = st ? Party.find(st, uid) : null; return f ? st[f.where][f.index] : null }
+    function memberOf(uid) { return st ? Party.at(st, Party.find(st, uid)) : null }
     function barSubmit(text) {
         if (renaming) { say(pv.act("rename", renaming, text)); renaming = 0; face.forceActiveFocus(); return true }
         if (tn === "Saves") return savesTabItem.submit(text)
@@ -126,6 +170,7 @@ FocusScope {
         const shift = e.modifiers & Qt.ShiftModifier
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
         const enterKey = k === Qt.Key_Return || k === Qt.Key_Enter
+        if (summary.visible) return summary.handleKey(e)
         if (Kb.matches(app.nextTab, e)) { setTab(tab + 1); return true }
         if (Kb.matches(app.prevTab, e)) { setTab(tab - 1); return true }
         if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_8 && (st || k === Qt.Key_4 || k === Qt.Key_8)) { setTab(k - Qt.Key_1); return true }
@@ -163,13 +208,18 @@ FocusScope {
             if (enterKey) { pick(dexList.current); return true }
             return false                                  // letters filter
         }
-        const cols = tn === "Team" ? 3 : 4
         const n = list.length
-        if (!shift && k === Qt.Key_Left) { sel = Math.max(0, sel - 1); return true }
-        if (!shift && k === Qt.Key_Right) { sel = Math.min(n - 1, sel + 1); return true }
-        if (k === Qt.Key_Up) { if (sel - cols >= 0) sel -= cols; return true }
-        if (k === Qt.Key_Down) { if (sel + cols < n) sel += cols; return true }
-        if (enterKey) { enter(); return true }
+        if (tn === "Box") {
+            if (boxTab.handleKey(e)) { releasing = 0; return true }
+            if (enterKey) return true                     // Enter on an empty slot: nothing to pick up
+        } else {
+            const cols = 3
+            if (!shift && k === Qt.Key_Left) { sel = Math.max(0, sel - 1); return true }
+            if (!shift && k === Qt.Key_Right) { sel = Math.min(n - 1, sel + 1); return true }
+            if (k === Qt.Key_Up) { if (sel - cols >= 0) sel -= cols; return true }
+            if (k === Qt.Key_Down) { if (sel + cols < n) sel += cols; return true }
+            if (enterKey) { enter(); return true }
+        }
         if (!cur) return false
         if (tn === "Team" && shift && (k === Qt.Key_Left || k === Qt.Key_Right)) {
             const d = k === Qt.Key_Left ? -1 : 1
@@ -182,7 +232,8 @@ FocusScope {
         if (k !== Qt.Key_D) releasing = 0
         if (k === Qt.Key_L && tn === "Team") { say(pv.act("makeLeader", cur.uid)); sel = 0; return true }
         if (k === Qt.Key_N) { renaming = cur.uid; return true }
-        if (k === Qt.Key_B) { say(pv.act(tn === "Team" ? "toBox" : "fromBox", cur.uid)); return true }
+        if (k === Qt.Key_B) { say(tn === "Team" ? pv.act("toBox", cur.uid, boxTab.box) : pv.act("fromBox", cur.uid)); return true }
+        if (k === Qt.Key_S && tn === "Team") { openSummary(st.team, cur.uid); return true }
         if (k === Qt.Key_C) {
             const err = pv.act("candy", cur.uid)
             say(err || Party.displayName(memberOf(cur.uid) || cur, dex) + " ate a Rare Candy")
@@ -215,6 +266,9 @@ FocusScope {
             const code = named[k] !== undefined ? named[k] : k.toUpperCase().charCodeAt(0)
             const used = face.handleKey({ key: code, modifiers: mods, text: k.length === 1 ? k : "" }, false)
             return JSON.stringify({ used: used, tab: face.tab, sel: face.sel, renaming: face.renaming, flash: face.flash,
+                                    box: boxTab.box, area: boxTab.area, slot: boxTab.slot, carrying: boxTab.carrying,
+                                    current: face.cur ? face.cur.uid : 0,
+                                    summary: summary.visible ? { page: summary.page, uid: summary.member ? summary.member.uid : 0 } : null,
                                     chooser: face.chooser ? face.chooser.options.map(o => o.to)[face.chooser.i] : null,
                                     team: face.st ? face.st.team.map(m => face.pv.name(m)) : [] })
         }
@@ -241,7 +295,7 @@ FocusScope {
                     Text {
                         id: tl
                         anchors.centerIn: parent
-                        text: modelData === "Box" && face.st && face.st.box.length ? "Box " + face.st.box.length
+                        text: modelData === "Box" && face.st && Box.count(face.st) ? "Box " + Box.count(face.st)
                               : modelData === "Log" && face.st && Idle.summary(face.st) ? "Log •" : modelData
                         font.family: face.font
                         font.pixelSize: 13
@@ -342,8 +396,9 @@ FocusScope {
             }
         }
 
-        // Team: 3 × 2, empty slots dashed.
+        // Team: 3 × 2, empty slots dashed. A card drags onto another to take its place.
         Grid {
+            id: teamGrid
             anchors.horizontalCenter: parent.horizontalCenter
             visible: face.hasDex && face.tn === "Team" && !!face.st
             columns: 3
@@ -364,8 +419,13 @@ FocusScope {
                         cache: face.pv ? face.pv.cache : ""
                         leader: parent.index === 0
                         selected: face.sel === parent.index
+                        opacity: face.dragUid && face.dragUid === (parent.m ? parent.m.uid : -1) ? 0.35 : 1
                         onClicked: { face.sel = parent.index; face.forceActiveFocus() }
-                        onActivated: { face.sel = parent.index; face.enter() }
+                        onActivated: { face.sel = parent.index; face.openSummary(face.st.team, parent.m.uid) }
+                        onDragStarted: (x, y) => face.teamDragStart(parent.m, parent.index, mapToItem(content, x, y), Qt.point(x, y))
+                        onDragMoved: (x, y) => face.dragPt = mapToItem(content, x, y)
+                        onDragEnded: (x, y) => face.teamDragEnd(mapToItem(content, x, y))
+                        onDragCanceled: face.dragUid = 0
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -386,41 +446,37 @@ FocusScope {
             }
         }
 
-        // Box: 4 columns.
-        GridView {
-            id: boxView
+        // the faded copy of a team card being dragged
+        MemberCard {
+            visible: !!face.dragUid
+            enabled: false
+            z: 5
+            width: (content.width - 20) / 3
+            height: (content.height - 10) / 2
+            x: face.dragPt.x - face.dragGrab.x
+            y: face.dragPt.y - face.dragGrab.y
+            opacity: 0.7
+            api: face.api
+            member: face.dragUid ? face.memberOf(face.dragUid) : null
+            dex: face.dex
+            cache: face.pv ? face.pv.cache : ""
+            selected: true
+        }
+
+        // Box: 32 boxes of 30 like the games' PC, the team strip below; drag and drop or Enter to move.
+        BoxTab {
+            id: boxTab
             anchors.fill: parent
-            visible: face.hasDex && face.tn === "Box"
-            clip: true
-            cellWidth: width / 4
-            cellHeight: 150
-            model: face.st ? face.st.box : []
-            currentIndex: face.tn === "Box" ? face.sel : -1
-            boundsBehavior: Flickable.StopAtBounds
-            delegate: Item {
-                required property var modelData
-                required property int index
-                width: boxView.cellWidth; height: boxView.cellHeight
-                MemberCard {
-                    anchors { fill: parent; margins: 5 }
-                    compact: true
-                    api: face.api
-                    member: parent.modelData
-                    dex: face.dex
-                    cache: face.pv ? face.pv.cache : ""
-                    selected: face.sel === parent.index
-                    onClicked: { face.sel = parent.index; face.forceActiveFocus() }
-                    onActivated: { face.sel = parent.index; face.enter() }
-                }
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: boxView.count === 0
-                text: "The box is empty. B on the team sends a Pokémon here; a seventh one joins here."
-                font.family: face.font
-                font.pixelSize: 13
-                color: face.c.on_surface_variant || "#c3c6cf"
-            }
+            visible: face.hasDex && face.tn === "Box" && !!face.st
+            api: face.api
+            state: face.st
+            dex: face.dex
+            cache: face.pv ? face.pv.cache : ""
+            c: face.c
+            font: face.font
+            onMoveRequested: (uid, target) => face.say(face.pv.act("move", uid, target))
+            onWallRequested: (box, wall) => face.say(face.pv.act("wall", box, wall))
+            onSummaryRequested: uid => face.openSummary(Box.members(face.st), uid)
         }
 
         DexList {
@@ -572,7 +628,7 @@ FocusScope {
         height: 22
         Text {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: parent.width - hints.implicitWidth - 16
+            width: parent.width - (hints.visible ? hints.implicitWidth + 16 : 0)
             elide: Text.ElideRight
             text: face.flash || (face.pv ? face.pv.syncText : "") || (face.choosing && face.hasDex && face.tn !== "Saves" ? "Your first Pokémon gets XP from your GitHub contributions, starting now" : "")
             font.family: face.font
@@ -582,8 +638,9 @@ FocusScope {
         Text {
             id: hints
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: !face.hasDex ? "" : face.tn === "Team" ? "⇧←→ move · L leader · N name · C candy · B box · X share · Enter evolve"
-                  : face.tn === "Box" ? "Enter bring back · N name · C candy · D release"
+            visible: !face.flash                      // the long Box hint makes room for an error
+            text: !face.hasDex ? "" : face.tn === "Team" ? "⇧←→ move · L leader · N name · C candy · B box · X share · Enter evolve · S summary · drag to reorder"
+                  : face.tn === "Box" ? "Enter pick up / place · drag to move · ←→ past the edge or Ctrl+←→ box · W wallpaper · S summary · N name · C candy · D release"
                   : face.tn === "Bag" ? "Enter buy · ⇧Enter buy 5"
                   : face.tn === "Map" ? "Enter walk here · R catch rule"
                   : face.tn === "Battle" ? "Enter fight"
@@ -594,5 +651,16 @@ FocusScope {
             font.pixelSize: 11
             color: Qt.alpha(face.c.on_surface_variant || "#c3c6cf", 0.7)
         }
+    }
+
+    // ---- the summary page, over everything (S, or a double click) ----
+    Summary {
+        id: summary
+        visible: false
+        z: 10
+        api: face.api
+        dex: face.dex
+        cache: face.pv ? face.pv.cache : ""
+        onClosed: face.closeSummary()
     }
 }

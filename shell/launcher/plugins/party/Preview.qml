@@ -12,6 +12,8 @@ Item {
     readonly property var party: api ? api.provider("party") : null
     readonly property var dex: party ? party.dex : ({})
     readonly property var member: party && entry && entry.uid ? party.memberByUid(entry.uid) : null
+    readonly property var place: member ? Party.find(party.state, member.uid) : null
+    readonly property int boxNo: place && place.where === "box" ? place.box + 1 : 0   // 1-based, 0 on the team
     readonly property int species: member ? member.species : entry && entry.species ? entry.species : 0
     readonly property var info: species && dex[species] ? dex[species] : null
     readonly property string font: api ? api.font : ""
@@ -31,7 +33,7 @@ Item {
         if (member) {
             const need = Party.levelCost(member.level)
             return "Lv " + member.level + (member.level < 100 ? " · " + member.xp + " / " + need + " XP" : "") + " · " + member.nature
-                   + (member.waiting ? " · ready to evolve" : "")
+                   + (boxNo ? " · Box " + boxNo : "") + (member.waiting ? " · ready to evolve" : "")
         }
         if (!species) return party.state ? "" : "Enter: choose your first Pokémon. GitHub contributions give it XP."
         const w = party.where(species)
