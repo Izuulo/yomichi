@@ -204,7 +204,7 @@ FocusScope {
         }
         if (tn === "Bag") return plain || shift ? bagTab.handleKey(k, shift) : false
         if (tn === "Map") return mapTab.handleKey(k, shift, plain)
-        if (tn === "Battle") return plain ? battleTab.handleKey(k) : false
+        if (tn === "Battle") return plain || shift ? battleTab.handleKey(k, shift) : false
         if (tn === "Log") return plain ? logTab.handleKey(k) : false
         if (tn === "Saves") {
             if (k === Qt.Key_Escape && savesTabItem.confirm) { savesTabItem.confirm = ""; return true }
@@ -657,7 +657,7 @@ FocusScope {
                   : face.tn === "Box" ? "Enter pick up / place · drag to move · ←→ past the edge or Ctrl+←→ box · W wallpaper · S summary · N name · C candy · D release"
                   : face.tn === "Bag" ? "Enter buy · ⇧Enter buy 5"
                   : face.tn === "Map" ? "Enter walk here · R catch rule"
-                  : face.tn === "Battle" ? "Enter fight"
+                  : face.tn === "Battle" ? (battleTab.view === "gyms" ? "Enter pre-match · T tactics · W watch the last fight" : "Esc back")
                   : face.tn === "Log" ? "↑↓ scroll"
                   : face.tn === "Saves" ? "Enter choose · type then Enter for cheats"
                   : face.choosing ? "Enter chooses · ⇧Enter details" : "Enter buys · ⇧Enter details"
