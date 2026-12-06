@@ -113,15 +113,25 @@ FocusScope {
     // The summary page over the face, on `l` (the team, or every boxed member in box order) at `uid`.
     function openSummary(l, uid) {
         if (!l || !l.length) return
+        summary.dexMode = false
         summary.list = l
         summary.index = Math.max(0, l.findIndex(m => m.uid === uid))
         summary.page = 0
         summary.visible = true
         face.forceActiveFocus()
     }
+    // The same page for a Pokédex species (Shift+Enter in the Dex tab): base stats, catch rate, its entry.
+    function openDexSummary(ids, species) {
+        if (!ids || !ids.length || !species) return
+        summary.dexMode = true
+        summary.list = ids
+        summary.index = Math.max(0, ids.indexOf(species))
+        summary.page = 2
+        summary.visible = true
+    }
     function closeSummary() {
         summary.visible = false
-        if (tn === "Box") boxTab.forceActiveFocus(); else face.forceActiveFocus()
+        if (tn === "Box") boxTab.forceActiveFocus(); else if (tab !== dexTab) face.forceActiveFocus()
     }
     function pick(species) {
         if (!species || !pv) return
@@ -205,6 +215,7 @@ FocusScope {
             if (k === Qt.Key_Down) { dexList.move(1); return true }
             if (k === Qt.Key_PageUp) { dexList.move(-8); return true }
             if (k === Qt.Key_PageDown) { dexList.move(8); return true }
+            if (enterKey && shift) { openDexSummary(dexList.ids, dexList.current); return true }
             if (enterKey) { pick(dexList.current); return true }
             return false                                  // letters filter
         }
@@ -646,7 +657,7 @@ FocusScope {
                   : face.tn === "Battle" ? "Enter fight"
                   : face.tn === "Log" ? "↑↓ scroll"
                   : face.tn === "Saves" ? "Enter choose · type then Enter for cheats"
-                  : face.choosing ? "Enter chooses" : "Enter buys"
+                  : face.choosing ? "Enter chooses · ⇧Enter details" : "Enter buys · ⇧Enter details"
             font.family: face.font
             font.pixelSize: 11
             color: Qt.alpha(face.c.on_surface_variant || "#c3c6cf", 0.7)
@@ -661,6 +672,8 @@ FocusScope {
         api: face.api
         dex: face.dex
         cache: face.pv ? face.pv.cache : ""
+        caught: face.st ? face.st.caught : []
+        seen: face.st ? face.st.seen : []
         onClosed: face.closeSummary()
     }
 }

@@ -68,7 +68,10 @@ Spec `docs/specs/2026-12-06-party-box-design.md`.
 - **Summary** (S, or double-click): opens over the face, which grows to 860 × 580 meanwhile. Laid out like the games:
   info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on a platform with its name plate in
   the middle, a stat hexagon on the right (nature ▲ red, ▼ blue), the evolution line at the bottom. Tab flips the
-  hexagon between the stats and IVs · EVs; ← → the previous / next Pokémon. Moves come with milestone B. Tab / Shift+Tab switch
+  hexagon between the stats, IVs · EVs and the species' base stats; ← → the previous / next Pokémon. Moves come with
+  milestone B.
+- **Pokédex details** (Shift+Enter on a Dex row): the same page for any species, in the Dex list's order: base stats on
+  the hexagon, category, catch rate (legendary / mythical), EV yield, caught / seen, its Pokédex entry, evolutions. Tab / Shift+Tab switch
   pages, ← → the previous / next Pokémon, Esc closes.
 
 ## Stats
@@ -104,6 +107,7 @@ nickname first, then goes back to the search. The face opens on a tab with `face
 | ← → ↑ ↓ | move between cards | move the cursor (box and team strip; past an edge flips the box) | ↑ ↓ the list |
 | Ctrl+← / → | | previous / next box | |
 | Enter | evolve (choices by level, or a stone in the bag) | pick up / put down (Esc drops it back) | buy a seen species (the first Pokémon is free) |
+| Shift+Enter | | | details: base stats, catch rate, entry |
 | S | summary | summary | |
 | W | | next wallpaper for this box | |
 | Shift+← / → | move the card (slot 1 is the leader) | | |

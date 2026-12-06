@@ -1,8 +1,10 @@
 // The summary page of one Pokémon, over the whole face (the window grows a little while it's open), laid out like
 // the games' summary in our own style: info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on
 // a platform in the middle with its name plate, the stat hexagon on the right, the evolution line at the bottom.
-// The hexagon has two views like the games: the stats (page 0) and IVs/EVs (page 1). Moves come with milestone B.
-// Keys (Face calls handleKey): Tab / Shift+Tab the hexagon view, ←/→ the previous/next Pokémon of `list`, Esc closes.
+// The hexagon has three views: the stats (page 0), IVs/EVs (page 1) and the species' base stats (page 2). Moves come
+// with milestone B. Pokédex mode (`dexMode`, Shift+Enter in the Dex tab): `list` holds species ids, not members; the
+// page shows the species (base stats, catch rate, EV yield, its Pokédex entry) and only the Base view.
+// Keys (Face calls handleKey): Tab / Shift+Tab the hexagon view, ←/→ the previous/next of `list`, Esc closes.
 // See docs/specs/2026-12-06-party-box-design.md, "Summary" and "Met".
 import QtQuick
 import "dex.js" as Dex
@@ -20,10 +22,15 @@ FocusScope {
     property string font: api ? api.font : ""
     property var list: []              // the members it was opened on (team, or a box in slot order without gaps)
     property int index: 0
-    property int page: 0               // the hexagon: 0 stats, 1 IVs and EVs
-    readonly property int pages: 2
-    readonly property var member: list && index >= 0 && index < list.length ? list[index] : null
-    readonly property int species: member ? member.species : 0
+    property bool dexMode: false       // list holds species ids (the Dex tab)
+    property var caught: []            // species ids, for the Pokédex mode's status row
+    property var seen: []
+    property int page: 0               // the hexagon: 0 stats, 1 IVs and EVs, 2 base stats
+    readonly property int pages: 3
+    readonly property var current: list && index >= 0 && index < list.length ? list[index] : null
+    readonly property var member: dexMode ? null : current
+    readonly property int species: dexMode ? (current || 0) : member ? member.species : 0
+    readonly property bool shown: dexMode ? species > 0 : !!member
     readonly property var info: species && dex && dex[species] ? dex[species] : null
     readonly property var stats: member ? Stats.all(member, dex) : null
     // the hexagon's corners, clockwise from the top like the games
@@ -45,9 +52,10 @@ FocusScope {
     function handleKey(event) {
         const k = event.key
         if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
-            page = (page + pages - 1) % pages; return true
+            if (!dexMode) page = (page + pages - 1) % pages
+            return true
         }
-        if (k === Qt.Key_Tab) { page = (page + 1) % pages; return true }
+        if (k === Qt.Key_Tab) { if (!dexMode) page = (page + 1) % pages; return true }
         if (k === Qt.Key_Left || k === Qt.Key_Right) {
             const n = list ? list.length : 0
             if (n > 0) index = (index + (k === Qt.Key_Left ? n - 1 : 1)) % n
@@ -108,22 +116,38 @@ FocusScope {
         if (!stats || !member) return []
         return hexKeys.map(k => stats[k] / Math.max(1, Stats.stat(k, 180, Stats.IV_MAX, 252, member.level, "Hardy")))
     }
+    function baseOf(k) { return info && Array.isArray(info.stats) ? info.stats[Stats.KEYS.indexOf(k)] || 0 : 0 }
+    function baseFracs() { return info && Array.isArray(info.stats) ? hexKeys.map(k => baseOf(k) / 200) : [] }
+    function baseTotal() { return info && Array.isArray(info.stats) ? info.stats.reduce((a, b) => a + b, 0) : 0 }
+    function evYieldText() {
+        const y = info && info.evYield
+        if (!y) return ""
+        const parts = Stats.KEYS.filter(k => y[k]).map(k => y[k] + " " + Stats.SHORT[k])
+        return parts.length ? parts.join(", ") : "none"
+    }
+    function statusText() {
+        if (caught.indexOf(species) >= 0) return "Caught"
+        if (seen.indexOf(species) >= 0) return "Seen"
+        return "Not seen yet"
+    }
     function ivFracs() { return member ? hexKeys.map(k => ((member.ivs && member.ivs[k]) || 0) / Stats.IV_MAX) : [] }
     function evFracs() { return member ? hexKeys.map(k => ((member.evs && member.evs[k]) || 0) / 252) : [] }
     function hexNumbers() {
-        if (!member) return []
+        if (!shown) return []
+        if (page === 2 || dexMode) return info && Array.isArray(info.stats) ? hexKeys.map(k => String(baseOf(k))) : hexKeys.map(() => "")
         if (page === 1) return hexKeys.map(k => ((member.ivs && member.ivs[k]) || 0) + " · " + ((member.evs && member.evs[k]) || 0))
         if (!stats) return hexKeys.map(() => "")
         return hexKeys.map(k => k === "hp" ? stats.hp + " / " + stats.hp : String(stats[k]))
     }
     function hexColors() {
-        return hexKeys.map(k => page === 0 && k === effect.up ? cUp : page === 0 && k === effect.down ? cDown : cOn)
+        return hexKeys.map(k => !dexMode && page === 0 && k === effect.up ? cUp : !dexMode && page === 0 && k === effect.down ? cDown : cOn)
     }
 
     // quick fade and a growing hexagon when the Pokémon changes
     onIndexChanged: { fade.restart(); hexChart.restart() }
     onListChanged: { fade.restart(); hexChart.restart() }
     onPageChanged: hexChart.restart()
+    onDexModeChanged: page = dexMode ? 2 : 0
     onVisibleChanged: if (visible) { fade.restart(); hexChart.restart() }
     NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutQuad }
 
@@ -153,7 +177,7 @@ FocusScope {
         height: 26
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Summary" + (sum.list && sum.list.length > 1 ? "   " + (sum.index + 1) + " / " + sum.list.length : "")
+            text: (sum.dexMode ? "Pokédex" : "Summary") + (sum.list && sum.list.length > 1 ? "   " + (sum.index + 1) + " / " + sum.list.length : "")
             font.family: sum.font
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -161,7 +185,7 @@ FocusScope {
         }
         Text {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: "←/→ Pokémon · Tab stats / IVs·EVs · Esc back"
+            text: sum.dexMode ? "←/→ Pokémon · Esc back" : "←/→ Pokémon · Tab stats / IVs·EVs / base · Esc back"
             font.family: sum.font
             font.pixelSize: 11
             color: sum.cSub
@@ -176,7 +200,7 @@ FocusScope {
 
         Text {
             anchors.centerIn: parent
-            visible: !sum.member
+            visible: !sum.shown
             text: "No Pokémon here"
             font.family: sum.font
             font.pixelSize: 13
@@ -186,7 +210,7 @@ FocusScope {
         // ---- left: info rows ----
         Column {
             id: infoCol
-            visible: !!sum.member
+            visible: sum.shown
             width: 270
             anchors { left: parent.left; top: parent.top }
             spacing: 6
@@ -249,8 +273,8 @@ FocusScope {
                 }
             }
 
-            InfoRow { label: "Pokédex No."; value: sum.member ? Dex.number(sum.species).slice(1) : "" }
-            InfoRow { label: "Name"; value: sum.member ? Dex.name(sum.dex, sum.species) : "" }
+            InfoRow { label: "Pokédex No."; value: sum.shown ? Dex.number(sum.species).slice(1) : "" }
+            InfoRow { label: "Name"; value: sum.shown ? Dex.name(sum.dex, sum.species) : "" }
             InfoRow {
                 label: "Type"
                 TypePills {
@@ -260,11 +284,17 @@ FocusScope {
                     size: 11
                 }
             }
-            InfoRow { label: "Nature"; height: 40; value: sum.member ? sum.member.nature : ""; note: sum.member ? sum.natureNote() : "" }
-            InfoRow { label: "Met"; height: 40; value: sum.metText().split(" · ").slice(0, -1).join(" · "); note: sum.metText().split(" · ").slice(-1)[0] }
-            Item { width: 1; height: 4 }
-            InfoRow { label: "Exp. Points"; value: sum.member ? String(sum.member.xp) : "" }
+            InfoRow { visible: sum.dexMode; label: "Category"; value: sum.info && sum.info.genus ? sum.info.genus.replace(/ Pokémon$/, "") : "—" }
+            InfoRow { visible: sum.dexMode; label: "Catch rate"; value: sum.info && typeof sum.info.captureRate === "number" ? String(sum.info.captureRate) : "—"
+                      note: sum.info && (sum.info.legendary || sum.info.mythical) ? (sum.info.mythical ? "Mythical" : "Legendary") : "" }
+            InfoRow { visible: sum.dexMode; label: "EV yield"; value: sum.evYieldText() || "—" }
+            InfoRow { visible: sum.dexMode; label: "Status"; value: sum.statusText() }
+            InfoRow { visible: !sum.dexMode; label: "Nature"; height: 40; value: sum.member ? sum.member.nature : ""; note: sum.member ? sum.natureNote() : "" }
+            InfoRow { visible: !sum.dexMode; label: "Met"; height: 40; value: sum.metText().split(" · ").slice(0, -1).join(" · "); note: sum.metText().split(" · ").slice(-1)[0] }
+            Item { width: 1; height: 4; visible: !sum.dexMode }
+            InfoRow { visible: !sum.dexMode; label: "Exp. Points"; value: sum.member ? String(sum.member.xp) : "" }
             InfoRow {
+                visible: !sum.dexMode
                 label: "To Next Lv."
                 height: 44
                 value: sum.member ? (sum.member.level >= 100 ? "Top level" : String(sum.toNext())) : ""
@@ -278,10 +308,30 @@ FocusScope {
             }
         }
 
+        // the Pokédex entry, under the info rows
+        Rectangle {
+            visible: sum.shown && !!sum.info && !!sum.info.text
+            anchors { left: infoCol.left; right: infoCol.right; top: infoCol.bottom; topMargin: 10 }
+            height: Math.min(entry.implicitHeight + 20, body.height - infoCol.height - 10)
+            radius: 10
+            color: Qt.alpha(sum.cRow, 0.7)
+            clip: true
+            Text {
+                id: entry
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                wrapMode: Text.Wrap
+                text: sum.info && sum.info.text ? sum.info.text : ""
+                font.family: sum.font
+                font.pixelSize: 11
+                lineHeight: 1.15
+                color: sum.cSub
+            }
+        }
+
         // ---- right: the hexagon ----
         Item {
             id: hexSide
-            visible: !!sum.member
+            visible: sum.shown
             width: 290
             anchors { right: parent.right; top: parent.top; bottom: evoStrip.top; bottomMargin: 10 }
             Row {
@@ -289,11 +339,11 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 6
                 Repeater {
-                    model: ["Stats", "IVs · EVs"]
+                    model: sum.dexMode ? ["Base stats"] : ["Stats", "IVs · EVs", "Base"]
                     Rectangle {
                         required property string modelData
                         required property int index
-                        readonly property bool on: index === sum.page
+                        readonly property bool on: sum.dexMode || index === sum.page
                         width: tl.implicitWidth + 20
                         height: 24
                         radius: 12
@@ -307,19 +357,19 @@ FocusScope {
                             font.weight: parent.on ? Font.DemiBold : Font.Normal
                             color: parent.on ? sum.cPrimary : sum.cSub
                         }
-                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: sum.page = parent.index }
+                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: if (!sum.dexMode) sum.page = parent.index }
                     }
                 }
             }
             HexChart {
                 id: hexChart
                 anchors { left: parent.left; right: parent.right; top: hexTabs.bottom; bottom: hexFoot.top; topMargin: 4 }
-                values: sum.page === 0 ? sum.statFracs() : sum.ivFracs()
+                values: sum.dexMode || sum.page === 2 ? sum.baseFracs() : sum.page === 0 ? sum.statFracs() : sum.ivFracs()
                 values2: sum.page === 1 ? sum.evFracs() : []
                 labels: sum.hexKeys.map(k => sum.hexNames[k])
                 numbers: sum.hexNumbers()
                 labelColors: sum.hexColors()
-                fill: sum.page === 0 ? sum.cType : sum.cPrimary
+                fill: sum.page === 1 && !sum.dexMode ? sum.cPrimary : sum.cType
                 fill2: sum.cType
                 ring: sum.cSub
                 textColor: sum.cOn
@@ -329,7 +379,7 @@ FocusScope {
             Text {
                 anchors.centerIn: hexChart
                 width: 150
-                visible: sum.page === 0 && !sum.stats
+                visible: (sum.page !== 1 || sum.dexMode) && !(sum.info && Array.isArray(sum.info.stats))
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: "Stats need a Pokédex update: click the red bar at the bottom of the party"
@@ -340,14 +390,15 @@ FocusScope {
             Text {
                 id: hexFoot
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                text: !sum.member ? ""
+                text: !sum.shown ? ""
+                      : sum.dexMode || sum.page === 2 ? (sum.baseTotal() ? "Base total " + sum.baseTotal() : "")
                       : sum.page === 0 ? (sum.stats ? "Total " + sum.total(sum.stats) : "")
                       : "IVs " + sum.total(sum.member.ivs) + " / " + (Stats.IV_MAX * 6) + "   ·   EVs " + Stats.evTotal(sum.member.evs) + " / " + Stats.EV_TOTAL
                 font.family: sum.font
                 font.pixelSize: 12
                 color: sum.cSub
                 Row {   // legend for the IV/EV view
-                    visible: sum.page === 1
+                    visible: sum.page === 1 && !sum.dexMode
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 2 }
                     spacing: 10
                     Repeater {
@@ -366,7 +417,7 @@ FocusScope {
         // ---- middle: sprite on a platform, the name plate ----
         Item {
             id: stage
-            visible: !!sum.member
+            visible: sum.shown
             anchors { left: infoCol.right; right: hexSide.left; top: parent.top; bottom: evoStrip.top; leftMargin: 10; rightMargin: 10; bottomMargin: 10 }
             Rectangle {   // the platform
                 id: platform
@@ -401,7 +452,8 @@ FocusScope {
                     Text {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: sum.member ? (sum.member.shiny ? "✨ " : "") + Party.displayName(sum.member, sum.dex) : ""
+                        text: sum.dexMode ? Dex.name(sum.dex, sum.species)
+                              : sum.member ? (sum.member.shiny ? "✨ " : "") + Party.displayName(sum.member, sum.dex) : ""
                         font.family: sum.font
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
@@ -422,7 +474,7 @@ FocusScope {
                 Text {
                     id: lvText
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: sum.member ? "Lv " + sum.member.level : ""
+                    text: sum.dexMode ? Dex.number(sum.species) : sum.member ? "Lv " + sum.member.level : ""
                     font.family: sum.font
                     font.pixelSize: 16
                     font.weight: Font.Bold
@@ -434,7 +486,7 @@ FocusScope {
         // ---- bottom: the evolution line ----
         Rectangle {
             id: evoStrip
-            visible: !!sum.member
+            visible: sum.shown
             anchors { left: infoCol.right; right: parent.right; bottom: parent.bottom; leftMargin: 10 }
             height: 34
             radius: 10
