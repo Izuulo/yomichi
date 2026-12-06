@@ -31,6 +31,17 @@ Item {
         battle: bar.pv ? bar.pv.lastBattle : null
     }
 
+    // the test save is active
+    Text {
+        x: 14; y: 9
+        visible: !!bar.pv && bar.pv.isTest
+        text: "TEST"
+        font.family: bar.api ? bar.api.font : ""
+        font.pixelSize: 10
+        font.weight: Font.DemiBold
+        color: bar.api ? bar.api.colors.tertiary : "#d8bde3"
+    }
+
     Menu {
         id: menu
         api: bar.api
