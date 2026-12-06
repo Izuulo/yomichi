@@ -5,6 +5,7 @@ import { load, plain } from "../../../tests/load.mjs"
 
 const P = load(new URL("../party.js", import.meta.url).pathname)
 const S = load(new URL("../shop.js", import.meta.url).pathname)
+const St = load(new URL("../stats.js", import.meta.url).pathname)
 
 const DEX = {
   1: { name: "Bulbasaur", types: ["grass", "poison"], from: null, captureRate: 45, evolves: [{ to: 2, level: 16, how: "level" }] },
@@ -113,7 +114,9 @@ test("buySpecies: only seen species, at max(5, evolve level), team then box", ()
   const t = plain(r.state)
   assert.equal(t.wallet, 100000 - 8900)
   assert.deepEqual(t.team[1], { uid: 2, species: 2, nickname: "", level: 16, xp: 0, shiny: true, nature: "Jolly",
-                                joined: "2026-12-06", waiting: false })
+                                joined: "2026-12-06", waiting: false, ivs: plain(St.ivs(7, 2)),
+                                evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+                                met: { how: "bought", route: "", level: 16, date: "2026-12-06" } })
   assert.deepEqual(plain(r.events), [{ type: "joined", uid: 2, species: 2, shiny: true, where: "team", price: 8900 }])
   assert.ok(t.caught.includes(2))
   const pid = plain(S.buySpecies(t, 16, DEX, HARDY, "2026-12-06").state)
@@ -122,8 +125,15 @@ test("buySpecies: only seen species, at max(5, evolve level), team then box", ()
   for (let i = 0; i < 3; i++) full = plain(S.buySpecies(full, 16, DEX, HARDY, "2026-12-06").state)
   assert.equal(full.team.length, 6)
   const box = S.buySpecies(full, 11, DEX, HARDY, "2026-12-06")
-  assert.equal(box.state.box[0].level, 7)
+  assert.equal(box.state.boxes[0][0].level, 7)
+  assert.equal(box.state.boxes[0][0].met.level, 7)
   assert.equal(plain(box.events)[0].where, "box")
+  assert.equal(plain(box.events)[0].box, 0)
+  assert.equal(S.BOX_MAX, undefined)
+  const packed = plain(box.state)
+  packed.boxes = packed.boxes.map((b, k) => b.map((_, i) => ({ ...packed.team[1], uid: 100 + k * 30 + i })))
+  packed.nextUid = 2000
+  assert.equal(S.buySpecies(packed, 11, DEX, HARDY, "2026-12-06").error, "The boxes are full")
 })
 
 test("Rare Candy: one level, uses the candy, settles evolutions", () => {
@@ -144,6 +154,9 @@ test("Rare Candy: one level, uses the candy, settles evolutions", () => {
   assert.equal(u.team[0].level, 17)
   assert.equal(u.bag.candy, undefined)
   assert.equal(S.useCandy(s, 9, DEX).error, "No such Pokémon")
+  const boxed = plain(P.join(t, 132, DEX, HARDY, "2026-12-05").state)
+  const inBox = plain(P.move(boxed, 2, { where: "box", box: 1, slot: 2 }).state)
+  assert.equal(plain(S.useCandy(inBox, 2, DEX).state).boxes[1][2].level, 6)
   s.team[0].level = 100
   assert.equal(S.useCandy(s, 1, DEX).error, "Bulbasaur is at the top level")
 })
@@ -158,8 +171,12 @@ test("release pays level × 10 and keeps the last team member", () => {
   assert.deepEqual(plain(r.state.team).map(m => m.uid), [1])
   assert.deepEqual(plain(r.events), [{ type: "released", uid: 2, species: 132, level: 23, money: 230 }])
   assert.ok(r.state.caught.includes(132))           // the Pokédex remembers
-  s.box.push(s.team.pop())
-  assert.equal(S.release(s, 2).state.box.length, 0)
+  s = plain(P.toBox(s, 2, 3).state)
+  assert.equal(s.boxes[3][0].uid, 2)
+  const out = plain(S.release(s, 2).state)
+  assert.equal(out.boxes[3][0], null)
+  assert.equal(out.boxes.length, 32)
+  assert.equal(P.find(out, 2), null)
   assert.equal(S.release(s, 7).error, "No such Pokémon")
 })
 

@@ -3,11 +3,11 @@
 // time and dice are arguments; every change returns { state, events } or { error } and never touches its input.
 // See docs/specs/2026-12-05-party-idle-design.md ("Economy").
 .import "party.js" as Party
+.import "box.js" as Box
 
 var LURE_MS = 3600000       // one Lure: an hour of twice the encounters
 var EGG_MAX = 3             // eggs carried at once
 var EGG_STEPS = 7200        // an egg's base steps; slower to catch = slower to hatch
-var BOX_MAX = 120
 
 function stone(name) { return { name: name, price: 2000, kind: "stone" } }
 
@@ -100,7 +100,7 @@ function speciesPrice(dex, id) {
     return round100(500 + (255 - e.captureRate) * 40)
 }
 
-// Buys a seen species: it joins the team (or the box) at max(5, the level it evolves at). `dice` is Party.roll's
+// Buys a seen species: it joins the team (or the first free box slot) at max(5, the level it evolves at). `dice` is Party.roll's
 // { shiny, nature }.
 function buySpecies(state, id, dex, dice, today) {
     const e = dex ? dex[id] : null
@@ -109,15 +109,16 @@ function buySpecies(state, id, dex, dice, today) {
     if (!price) return { error: e.name + " can't be bought" }
     if (state.seen.indexOf(id) < 0) return { error: "You haven't seen " + e.name + " yet" }
     if ((state.wallet || 0) < price) return { error: "Not enough money: " + money(price) + " needed" }
-    const where = state.team.length < Party.PACE.teamSize ? "team" : "box"
-    if (where === "box" && state.box.length >= BOX_MAX) return { error: "The box is full" }
     const s = clone(state)
-    const m = Party.member(s.nextUid++, id, dice, today)
-    m.level = Math.max(Party.PACE.joinLevel, evolveLevel(dex, id))
-    s[where].push(m)
+    const level = Math.max(Party.PACE.joinLevel, evolveLevel(dex, id))
+    const m = Party.member(s.nextUid++, id, dice, today, { how: "bought", route: "", level: level, date: today }, s.seed)
+    m.level = level
+    const p = Party.place(s, m)
+    if (!p) return { error: "The boxes are full" }
     s.wallet -= price
     Party.addCaught(s, id)
-    return { state: s, events: [{ type: "joined", uid: m.uid, species: id, shiny: m.shiny, where: where, price: price }] }
+    return { state: s, events: [Object.assign({ type: "joined", uid: m.uid, species: id, shiny: m.shiny }, p,
+                                              { price: price })] }
 }
 
 function dropItem(s, itemId) {
@@ -130,11 +131,11 @@ function useCandy(state, uid, dex) {
     const f = Party.find(state, uid)
     if (!f) return { error: "No such Pokémon" }
     if (!((state.bag || {}).candy > 0)) return { error: "No Rare Candy" }
-    const m0 = state[f.where][f.index]
+    const m0 = Party.at(state, f)
     if (m0.level >= Party.PACE.maxLevel) return { error: Party.displayName(m0, dex) + " is at the top level" }
     const s = clone(state)
     dropItem(s, "candy")
-    const m = s[f.where][f.index]
+    const m = Party.at(s, f)
     m.level++
     const events = [{ type: "level", uid: uid, species: m.species, from: m.level - 1, to: m.level }]
     Party.settle(s, m, dex, events)
@@ -147,7 +148,7 @@ function release(state, uid) {
     if (!f) return { error: "No such Pokémon" }
     if (f.where === "team" && state.team.length <= 1) return { error: "The team needs one Pokémon" }
     const s = clone(state)
-    const m = s[f.where].splice(f.index, 1)[0]
+    const m = Box.take(s, f)
     const pay = m.level * 10
     s.wallet = (s.wallet || 0) + pay
     return { state: s, events: [{ type: "released", uid: uid, species: m.species, level: m.level, money: pay }] }

@@ -3,6 +3,8 @@
 // arguments, so `node --test plugins/party/tests` covers all of it. State changes return { state, events } (or
 // { error }) and never touch their input. See docs/superpowers/specs/2026-12-05-party-design.md.
 // Ideas from pocket-dots' poke-team (github.com/diegoMalagrida/pocket-dots); our own code.
+.import "stats.js" as Stats
+.import "box.js" as Box
 
 // ---- pace: one place to tune it ----
 var PACE = {
@@ -22,16 +24,8 @@ var PACE = {
     teamSize: 6
 }
 
-// The 25 natures as learning speed, by the stat they raise: Speed 1.1, Attack / Sp. Atk 1.05,
-// Defense / Sp. Def 0.95, neutral 1.
-var NATURES = {
-    Hardy: 1, Docile: 1, Serious: 1, Bashful: 1, Quirky: 1,
-    Timid: 1.1, Hasty: 1.1, Jolly: 1.1, Naive: 1.1,
-    Lonely: 1.05, Adamant: 1.05, Naughty: 1.05, Brave: 1.05,
-    Modest: 1.05, Mild: 1.05, Rash: 1.05, Quiet: 1.05,
-    Bold: 0.95, Impish: 0.95, Lax: 0.95, Relaxed: 0.95,
-    Calm: 0.95, Gentle: 0.95, Careful: 0.95, Sassy: 0.95
-}
+// The 25 natures, in roll order: each raises one stat by 10 % and lowers another (stats.js). XP is the same for all.
+var NATURES = Stats.NATURES
 
 // The team's total level -> trainer rank.
 var RANKS = [[0, "Rookie"], [60, "Trainer"], [150, "Ace Trainer"], [300, "Veteran"], [450, "Elite"], [550, "Champion"]]
@@ -46,7 +40,6 @@ function streakMult(streak) {
 }
 function dayXp(c, streak) { return c > 0 ? PACE.xpPer * effective(c) * streakMult(streak) : 0 }
 function levelCost(n) { return PACE.costBase + PACE.costStep * n }
-function natureMultiplier(name) { return NATURES.hasOwnProperty(name) ? NATURES[name] : 1 }
 
 // ---- dates: "YYYY-MM-DD" strings, compared as text ----
 function addDays(date, n) {
@@ -118,9 +111,21 @@ function addCaught(state, species) {
     if (state.caught.indexOf(species) < 0) state.caught.push(species)
 }
 
-function member(uid, species, dice, today) {
-    return { uid: uid, species: species, nickname: "", level: PACE.joinLevel, xp: 0, shiny: !!dice.shiny,
-             nature: dice.nature, joined: today, waiting: false }
+// A new member. `met` ({ how, route, level, date }) is where and when it was met; `seed` (the save's) gives its IVs.
+function member(uid, species, dice, today, met, seed) {
+    const m = { uid: uid, species: species, nickname: "", level: PACE.joinLevel, xp: 0, shiny: !!dice.shiny,
+                nature: dice.nature, joined: today, waiting: false, ivs: Stats.ivs((seed || 0) >>> 0, uid),
+                evs: Stats.zeroEvs() }
+    if (met) m.met = met
+    return m
+}
+
+// Puts a new member in the team while it has room, else in the first free box slot (in place). Returns the
+// event's place ({ where: "team" } or { where: "box", box }), or null when the boxes are full.
+function place(s, m, fromBox) {
+    if (s.team.length < PACE.teamSize) { s.team.push(m); return { where: "team" } }
+    const f = Box.put(s, m, fromBox)
+    return f ? { where: "box", box: f.box } : null
 }
 
 // The idle game's fields (save v2) and what a new or migrated save starts with. `contributions` already counted
@@ -136,10 +141,12 @@ function newGame(today, baseline, species, dice, dex, nowMs, seed) {
     const err = joinError(species, dex)
     if (err) return { error: err }
     const state = Object.assign({
-        version: 2, start: today, baseline: Math.max(0, baseline || 0),
+        version: 3, start: today, baseline: Math.max(0, baseline || 0),
         xpHanded: 0, contributions: 0, expShare: false, nextUid: 2,
         lastSync: "", lastError: "",
-        team: [member(1, species, dice, today)], box: []
+        team: [member(1, species, dice, today, { how: "starter", route: "", level: PACE.joinLevel, date: today },
+                     seed)],
+        boxes: Box.emptyBoxes()
     }, v2Defaults(nowMs, seed, 0))
     addCaught(state, species)
     return { state: state, events: [{ type: "joined", uid: 1, species: species, shiny: !!dice.shiny, where: "team" }] }
@@ -149,11 +156,12 @@ function join(state, species, dex, dice, today) {
     const err = joinError(species, dex)
     if (err) return { error: err }
     const s = clone(state)
-    const m = member(s.nextUid++, species, dice, today)
-    const where = s.team.length < PACE.teamSize ? "team" : "box"
-    s[where].push(m)
+    const m = member(s.nextUid++, species, dice, today,
+                     { how: "joined", route: "", level: PACE.joinLevel, date: today }, s.seed)
+    const p = place(s, m)
+    if (!p) return { error: "The boxes are full" }
     addCaught(s, species)
-    return { state: s, events: [{ type: "joined", uid: m.uid, species: species, shiny: m.shiny, where: where }] }
+    return { state: s, events: [Object.assign({ type: "joined", uid: m.uid, species: species, shiny: m.shiny }, p)] }
 }
 
 // Adds XP, levelling up as far as it goes. Returns the new member and its old level.
@@ -209,7 +217,7 @@ function share(xp, team, expShare) {
         const rest = xp * (1 - PACE.leaderShare) / (team.length - 1)
         parts = team.map(function (m, i) { return i === 0 ? xp * PACE.leaderShare : rest })
     }
-    return parts.map(function (p, i) { return Math.floor(p * natureMultiplier(team[i].nature) + 1e-9) })
+    return parts.map(function (p) { return Math.floor(p + 1e-9) })
 }
 
 // One sync: `days` is the contribution calendar ({ date: count }) from the start day on. Hands out the XP and ₽
@@ -251,20 +259,21 @@ function sync(state, days, dex, today) {
 }
 
 // ---- management: each returns { state, events } or { error } ----
-function find(state, uid) {
-    for (const where of ["team", "box"]) {
-        const i = state[where].findIndex(function (m) { return m.uid === uid })
-        if (i >= 0) return { where: where, index: i }
-    }
-    return null
-}
+// Where a member is: { where: "team", index } or { where: "box", box, slot }, or null. at() reads that place.
+function find(state, uid) { return Box.find(state, uid) }
+function at(state, f) { return Box.at(state, f) }
+// Every member: the team, then the boxes in order.
+function members(state) { return (state.team || []).concat(Box.members(state)) }
+// Drag and drop: to { where: "team", index } or { where: "box", box, slot } (see box.js).
+function move(state, uid, target) { return Box.move(state, uid, target, PACE.teamSize) }
+function setWall(state, box, wall) { return Box.setWall(state, box, wall) }
 
 // Takes one of choices(m, dex, state.bag); a stone evolution uses the stone.
 function evolve(state, uid, to, dex) {
     const f = find(state, uid)
     if (!f) return { error: "No such Pokémon" }
     const s = clone(state)
-    const m = s[f.where][f.index]
+    const m = at(s, f)
     const c = choices(m, dex, s.bag).filter(function (c) { return c.to === to })[0]
     if (!c) return { error: speciesName(dex, m.species) + " can't evolve into that" }
     if (isStone(c.how)) {
@@ -295,12 +304,14 @@ function makeLeader(state, uid) {
     return moveSlot(state, uid, -f.index)
 }
 
-function toBox(state, uid) {
+// A team member to the first free box slot from `fromBox` on (the box shown; 0 when left out).
+function toBox(state, uid, fromBox) {
     const f = find(state, uid)
     if (!f || f.where !== "team") return { error: "No such Pokémon" }
     if (state.team.length <= 1) return { error: "The team needs one Pokémon" }
     const s = clone(state)
-    s.box.push(s.team.splice(f.index, 1)[0])
+    const m = Box.take(s, f)
+    if (!Box.put(s, m, fromBox || 0)) return { error: "The boxes are full" }
     return { state: s, events: [] }
 }
 
@@ -309,7 +320,7 @@ function fromBox(state, uid) {
     if (!f || f.where !== "box") return { error: "No such Pokémon" }
     if (state.team.length >= PACE.teamSize) return { error: "The team is full" }
     const s = clone(state)
-    s.team.push(s.box.splice(f.index, 1)[0])
+    s.team.push(Box.take(s, f))
     return { state: s, events: [] }
 }
 
@@ -317,7 +328,7 @@ function rename(state, uid, name) {
     const f = find(state, uid)
     if (!f) return { error: "No such Pokémon" }
     const s = clone(state)
-    s[f.where][f.index].nickname = String(name || "").trim().slice(0, PACE.nickMax)
+    at(s, f).nickname = String(name || "").trim().slice(0, PACE.nickMax)
     return { state: s, events: [] }
 }
 
@@ -365,11 +376,26 @@ function validMember(m) {
     return m && typeof m === "object" && Number.isInteger(m.uid) && Number.isInteger(m.species) && m.species > 0
         && Number.isInteger(m.level) && m.level >= 1 && m.level <= PACE.maxLevel && typeof m.xp === "number"
 }
-function fillMember(m) {
-    return { uid: m.uid, species: m.species, nickname: typeof m.nickname === "string" ? m.nickname : "",
-             level: m.level, xp: Math.max(0, m.xp), shiny: !!m.shiny,
-             nature: NATURES.hasOwnProperty(m.nature) ? m.nature : "Hardy",
-             joined: typeof m.joined === "string" ? m.joined : "", waiting: !!m.waiting }
+var MET_HOW = ["starter", "caught", "hatched", "bought", "joined", "cheat"]
+function sixInts(o, max) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return false
+    return Stats.KEYS.every(function (k) { return Number.isInteger(o[k]) && o[k] >= 0 && o[k] <= max })
+}
+function pick6(o) { const out = {}; for (const k of Stats.KEYS) out[k] = o[k]; return out }
+function validMet(x) {
+    return x && typeof x === "object" && MET_HOW.indexOf(x.how) >= 0 && typeof x.route === "string"
+        && Number.isInteger(x.level) && typeof x.date === "string"
+}
+// A checked member from a save: good IVs and EVs are kept, bad ones are rolled from `seed` / zeroed; bad `met` goes.
+function fillMember(m, seed) {
+    const out = { uid: m.uid, species: m.species, nickname: typeof m.nickname === "string" ? m.nickname : "",
+                  level: m.level, xp: Math.max(0, m.xp), shiny: !!m.shiny,
+                  nature: NATURES.hasOwnProperty(m.nature) ? m.nature : "Hardy",
+                  joined: typeof m.joined === "string" ? m.joined : "", waiting: !!m.waiting,
+                  ivs: sixInts(m.ivs, Stats.IV_MAX) ? pick6(m.ivs) : Stats.ivs((seed || 0) >>> 0, m.uid),
+                  evs: sixInts(m.evs, Stats.EV_MAX) && Stats.evTotal(m.evs) <= Stats.EV_TOTAL ? pick6(m.evs) : Stats.zeroEvs() }
+    if (validMet(m.met)) out.met = { how: m.met.how, route: m.met.route, level: m.met.level, date: m.met.date }
+    return out
 }
 
 function ints(a) { return Array.isArray(a) ? a.filter(function (x) { return Number.isInteger(x) && x > 0 }) : [] }
@@ -407,8 +433,9 @@ function readV2(raw, d) {
 }
 
 // The save's text -> { status, state, migrated }. status: "empty" (no game yet), "ok", "newer" (a later version
-// wrote it: show it, never write it) or "broken" (state null). `today` clamps a start date in the future. A v1 save
-// is migrated to v2 (`migrated` true): `nowMs` starts the idle clock (no backlog), `seed` the dice.
+// wrote it: show it, never write it) or "broken" (state null). `today` clamps a start date in the future. A
+// v1 or v2 save is migrated to v3 (`migrated` true): its `box` list fills the 32 boxes in order. A v1 save also gets
+// the v2 fields: `nowMs` starts the idle clock (no backlog), `seed` the dice.
 function fromText(text, today, nowMs, seed) {
     if (!text || !String(text).trim()) return { status: "empty", state: null, migrated: false }
     let raw
@@ -417,27 +444,41 @@ function fromText(text, today, nowMs, seed) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.start || "")) return { status: "broken", state: null }
     if (!Array.isArray(raw.team) || !raw.team.length || !raw.team.every(validMember)) return { status: "broken", state: null }
     const version = Number(raw.version) || 1
-    const box = Array.isArray(raw.box) ? raw.box.filter(validMember) : []
-    const team = raw.team.map(fillMember)
-    const all = team.concat(box.map(fillMember))
     const contributions = Math.max(0, Number(raw.contributions) || 0)
     const s = {
-        version: 2, start: today && raw.start > today ? today : raw.start,
+        version: 3, start: today && raw.start > today ? today : raw.start,
         baseline: Math.max(0, Number(raw.baseline) || 0),
         xpHanded: Math.max(0, Number(raw.xpHanded) || 0),
         contributions: contributions,
         expShare: !!raw.expShare,
-        nextUid: Math.max(Number(raw.nextUid) || 0, 1 + Math.max.apply(null, all.map(function (m) { return m.uid }))),
+        nextUid: 1,
         lastSync: typeof raw.lastSync === "string" ? raw.lastSync : "",
-        lastError: typeof raw.lastError === "string" ? raw.lastError : "",
-        team: team, box: box.map(fillMember)
+        lastError: typeof raw.lastError === "string" ? raw.lastError : ""
     }
     const d = v2Defaults(nowMs, seed, contributions)
     Object.assign(s, version >= 2 ? readV2(raw, d) : d)
+    // Members after the seed: a member without IVs gets them from the save's own seed, so every load agrees.
+    const fill = function (m) { return fillMember(m, s.seed) }
+    s.team = raw.team.map(fill)
+    const seen = {}
+    for (const m of s.team) seen[m.uid] = true
+    if (version >= 3) {
+        s.boxes = Box.read(raw.boxes, validMember, fill, seen)
+    } else {
+        const list = []
+        for (const m of Array.isArray(raw.box) ? raw.box : [])
+            if (validMember(m) && !seen[m.uid]) { seen[m.uid] = true; list.push(fill(m)) }
+        s.boxes = Box.fromList(list)
+    }
+    if (Array.isArray(raw.boxWalls) && raw.boxWalls.length === Box.BOXES && raw.boxWalls.every(function (w) {
+            return Number.isInteger(w) && w >= 0 && w < Box.WALLS }))
+        s.boxWalls = raw.boxWalls.slice()
+    const all = members(s)
+    s.nextUid = Math.max(Number(raw.nextUid) || 0, 1 + Math.max.apply(null, all.map(function (m) { return m.uid })))
     if (version < 2) for (const id of ints(raw.owned)) addCaught(s, id)
     for (const id of s.caught.slice()) addSeen(s, id)
     for (const m of all) addCaught(s, m.species)
-    return { status: version > 2 ? "newer" : "ok", state: s, migrated: version < 2 }
+    return { status: version > 3 ? "newer" : "ok", state: s, migrated: version < 3 }
 }
 
 // The active save (the party-slot file's text): only "test" means the test save, anything else the real one.

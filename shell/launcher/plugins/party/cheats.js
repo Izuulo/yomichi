@@ -54,17 +54,18 @@ function skip(state, slot, minutes, nowMs, dex, tz) {
     return { state: r.state, events: r.events }
 }
 
-// Any species joins at the join level, evolved forms too: into the team while it has room, else the box.
+// Any species joins at the join level, evolved forms too: into the team while it has room, else the first free box slot.
 function give(state, slot, species, shiny, dex, today) {
     if (slot !== "test") return { error: REFUSE }
     species = Number(species)
     if (!dex || !dex[species]) return { error: "Unknown Pokémon" }
     const s = Party.clone(state)
-    const m = Party.member(s.nextUid++, species, { shiny: !!shiny, nature: "Hardy" }, today)
-    const where = s.team.length < Party.PACE.teamSize ? "team" : "box"
-    s[where].push(m)
+    const m = Party.member(s.nextUid++, species, { shiny: !!shiny, nature: "Hardy" }, today,
+                           { how: "cheat", route: "", level: Party.PACE.joinLevel, date: today }, s.seed)
+    const p = Party.place(s, m)
+    if (!p) return { error: "The boxes are full" }
     Party.addCaught(s, species)
-    return { state: s, events: [{ type: "joined", uid: m.uid, species: species, shiny: m.shiny, where: where }] }
+    return { state: s, events: [Object.assign({ type: "joined", uid: m.uid, species: species, shiny: m.shiny }, p)] }
 }
 
 // Sets a member's level (XP back to 0); single-way evolutions it reached then happen as after a sync.
@@ -74,7 +75,7 @@ function level(state, slot, uid, lvl, dex) {
     if (!f) return { error: "No such Pokémon" }
     if (!int(lvl) || lvl < 1 || lvl > Party.PACE.maxLevel) return { error: "Level: 1 to " + Party.PACE.maxLevel }
     const s = Party.clone(state)
-    const m = s[f.where][f.index]
+    const m = Party.at(s, f)
     const from = m.level
     m.level = lvl
     m.xp = 0
@@ -114,10 +115,10 @@ function words(text) {
     return t ? t.split(/\s+/) : []
 }
 
-// The member called `name` (nickname or species name, any case): team before box, an exact name before a prefix.
+// The member called `name` (nickname or species name, any case): team before the boxes, an exact name before a prefix.
 function named(state, name, dex) {
     const q = name.toLowerCase()
-    const all = (state.team || []).concat(state.box || [])
+    const all = Party.members(state)
     const label = function (m) { return Party.displayName(m, dex).toLowerCase() }
     const species = function (m) { return Party.speciesName(dex, m.species).toLowerCase() }
     for (const m of all) if (label(m) === q || species(m) === q) return m

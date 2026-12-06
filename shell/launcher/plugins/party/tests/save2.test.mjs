@@ -5,6 +5,7 @@ import fs from "node:fs"
 import { load, plain } from "../../../tests/load.mjs"
 
 const P = load(new URL("../party.js", import.meta.url).pathname)
+const St = load(new URL("../stats.js", import.meta.url).pathname)
 const DEX = JSON.parse(fs.readFileSync(new URL("./fixtures/dex.json", import.meta.url), "utf8"))
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0)
 
@@ -13,13 +14,16 @@ const V1 = { version: 1, start: "2026-12-05", baseline: 334, xpHanded: 10, contr
   lastSync: "2026-12-06T02:38:25.554Z", lastError: "", team: [{ uid: 1, species: 147, nickname: "", level: 5, xp: 10,
   shiny: false, nature: "Quiet", joined: "2026-12-05", waiting: false }], box: [], owned: [147] }
 
-test("a v1 save migrates to v2 without losing anything", () => {
+test("a v1 save migrates to v3 without losing anything", () => {
   const r = P.fromText(JSON.stringify(V1), "2026-12-06", NOW, 42)
   assert.equal(r.status, "ok")
   assert.equal(r.migrated, true)
   const s = plain(r.state)
-  assert.equal(s.version, 2)
-  assert.deepEqual(s.team, V1.team)
+  assert.equal(s.version, 3)
+  assert.deepEqual(s.team.map(({ ivs, evs, ...core }) => core), V1.team)
+  assert.deepEqual(s.team[0].ivs, plain(St.ivs(42, 1)))
+  assert.equal(s.box, undefined)
+  assert.equal(s.boxes.length, 32)
   assert.equal(s.xpHanded, 10)
   assert.equal(s.contributions, 1)
   assert.equal(s.owned, undefined)
@@ -41,7 +45,7 @@ test("a v1 save migrates to v2 without losing anything", () => {
   assert.equal(s.lureUntil, 0)
 })
 
-test("a v2 save round-trips unchanged", () => {
+test("a v3 save round-trips unchanged", () => {
   const s = plain(P.fromText(JSON.stringify(V1), "2026-12-06", NOW, 42).state)
   s.wallet = 1234; s.bag = { poke: 2, great: 1 }; s.route = "woods"; s.badges = ["meadow"]
   s.eggs = [{ id: 1, species: 1, steps: 10, need: 7200 }]; s.journal = [{ t: NOW, type: "encounter", species: 1 }]
@@ -66,13 +70,13 @@ test("v2 fields that are junk get their defaults; seen includes caught", () => {
   assert.deepEqual(r.eggs, [])
 })
 
-test("a save from v3 opens read-only", () => {
-  assert.equal(P.fromText(JSON.stringify({ ...V1, version: 3 }), "2026-12-06", NOW, 1).status, "newer")
+test("a save from v4 opens read-only", () => {
+  assert.equal(P.fromText(JSON.stringify({ ...V1, version: 4 }), "2026-12-06", NOW, 1).status, "newer")
 })
 
-test("newGame is v2 with the starter seen and caught", () => {
+test("newGame is v3 with the starter seen and caught", () => {
   const s = plain(P.newGame("2026-12-06", 0, 1, { shiny: false, nature: "Hardy" }, DEX, NOW, 9).state)
-  assert.equal(s.version, 2)
+  assert.equal(s.version, 3)
   assert.deepEqual(s.seen, [1])
   assert.deepEqual(s.caught, [1])
   assert.equal(s.wallet, 1000)
