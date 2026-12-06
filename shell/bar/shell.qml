@@ -1,6 +1,6 @@
 // menubar: a Quickshell bar replacing waybar, with Plasma-style dropdowns under every pill.
 // Daemon: `qs -c menubar -d -n` (scripts/start.sh). Settings: ~/.config/menubar/settings.json (Spotlight: "bar settings").
-// IPC: qs -c menubar ipc call menubar open <module> | close | toggle <module> | refresh | restoreNotification | dismissNotifications
+// IPC: qs -c menubar ipc call menubar open <module> | close | toggle <module> | refresh | restoreNotification | dismissNotifications | testNotification
 // MENUBAR_DEV=1: no exclusive zone, no focus grab, own namespaces (for testing next to the real bar).
 //@ pragma UseQApplication
 import QtQuick
@@ -46,6 +46,8 @@ ShellRoot {
         function refresh(): void { Hypr.refresh() }
         function restoreNotification(): void { Notifs.restore() }
         function dismissNotifications(): void { Notifs.dismissAll() }
+        // a sample notification for checking the look, e.g. `testNotification Firefox "Download done" "song.mp3" false`
+        function testNotification(app: string, summary: string, body: string, critical: bool): void { Notifs.fake(app, summary, body, critical) }
         function state(): string { return JSON.stringify({ net: { iface: Net.iface, ip: Net.ip, active: Net.active ? Net.active.name : null, down: Net.down }, open: Ui.openId, tray: SystemTray.items.values.map(i => i.id), screen: Ui.screen, unlinked: Hypr.unlinked, spaces: Hypr.spaces, settings: Config.settings }) }
     }
     // the pill's position is only known to the pill; without one (module off), open at the right edge

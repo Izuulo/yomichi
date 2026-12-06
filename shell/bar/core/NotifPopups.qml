@@ -1,5 +1,5 @@
 // Notification popups, top right of the ASUS under the bar (only when menubar is the notification server).
-// Each fades out after its timeout (5 s default, critical ones stay); click = default action or close, x = close.
+// Each slides in and goes after its timeout (6 s default, paused on hover; critical ones stay); click = default action or close, x = close.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -10,22 +10,25 @@ import qs.services
 PanelWindow {
     id: w
     screen: Quickshell.screens.find(s => s.name === Hypr.main) || null
-    visible: Notifs.server && Notifs.popups.length > 0
+    visible: Notifs.shows && Notifs.popups.length > 0
     color: "transparent"
     anchors { top: true; right: true }
-    margins { top: Config.dev ? Config.barHeight + 6 : 6; right: 11 }
+    // the window is wider and taller than the cards: the extra is room for their shadows
+    margins { top: Config.dev ? Config.barHeight : 0; right: 0 }
     exclusiveZone: 0
-    implicitWidth: 380
-    implicitHeight: col.implicitHeight + 4
+    implicitWidth: 14 + 380 + 11
+    implicitHeight: 6 + col.implicitHeight + 20
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "menubar-notify"
 
     Column {
         id: col
-        width: parent.width
-        spacing: 8
+        x: 14; y: 6
+        width: 380
+        spacing: 10
         Repeater {
-            model: Notifs.popups
+            // a ScriptModel keeps the cards already showing (their timers, no replayed slide-in) when one arrives
+            model: ScriptModel { values: Notifs.popups }
             NotifCard {
                 required property var modelData
                 width: col.width

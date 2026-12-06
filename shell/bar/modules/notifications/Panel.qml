@@ -26,7 +26,7 @@ Item {
             IconBtn { glyph: Notifs.dnd ? 0xF009B : 0xF009A; checked: Notifs.dnd; tip: Notifs.dnd ? "Do Not Disturb is on" : "Do Not Disturb"; onClicked: Notifs.setDnd(!Notifs.dnd) }
         }
         Rectangle {
-            visible: !Notifs.server
+            visible: !Notifs.shows
             width: parent.width; height: 70; radius: 12
             color: Qt.alpha(root.c.on_surface, 0.06)
             Column {
@@ -37,7 +37,7 @@ Item {
             }
         }
         Flickable {
-            visible: Notifs.server
+            visible: Notifs.shows
             width: parent.width
             height: Math.min(list.implicitHeight, 560)
             contentHeight: list.implicitHeight
@@ -48,13 +48,13 @@ Item {
                 width: parent.width
                 spacing: 6
                 Repeater {
-                    model: Notifs.history
+                    model: ScriptModel { values: Notifs.history }
                     NotifCard { required property var modelData; width: list.width; entry: modelData }
                 }
             }
         }
         Item {
-            visible: Notifs.server && Notifs.history.length === 0
+            visible: Notifs.shows && Notifs.history.length === 0
             width: parent.width; height: 90
             Column {
                 anchors.centerIn: parent
