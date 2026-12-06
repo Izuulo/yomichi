@@ -3,6 +3,7 @@
 #   bar.sh start            login: start the chosen bar (+ mako unless menubar owns notifications)
 #   bar.sh use menubar|waybar   switch now and remember it (~/.config/menubar/bar)
 #   bar.sh restart          restart the current bar
+#   bar.sh edit             bar edit mode ("bar settings" in Spotlight); switches to menubar first if needed
 #   bar.sh notify-restore | notify-dismiss   Super+Shift+N / Ctrl+Alt+C, for whichever shows notifications
 # If menubar doesn't come up within 4 s, waybar starts instead so there's always a bar.
 conf="$HOME/.config/menubar"
@@ -43,6 +44,12 @@ case "$1" in
         mkdir -p "$conf"; echo "$2" > "$conf/bar"; choice=$2
         if [ "$2" = menubar ]; then start_menubar; else start_waybar; fi
         mako_if_needed ;;
+    edit)
+        if ! running_menubar; then
+            mkdir -p "$conf"; echo menubar > "$conf/bar"; choice=menubar
+            start_menubar; mako_if_needed
+        fi
+        qs -c menubar ipc call menubar edit ;;
     notify-restore)
         if [ "$choice" = menubar ] && [ "$server" = true ]; then qs -c menubar ipc call menubar restoreNotification; else makoctl restore; fi ;;
     notify-dismiss)

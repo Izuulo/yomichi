@@ -47,6 +47,13 @@ Singleton {
         o[Hypr.main] = k ? settings.bars[k] : { left: [], right: [] }
         return o
     }
+    // The `bars` key a screen's bar is stored under. The dev copy draws the first configured layout on its own
+    // monitor (see `bars`), so edits there go to that first key.
+    function keyFor(mon) {
+        if (!dev) return mon
+        const k = Object.keys(settings.bars)[0]
+        return k || mon
+    }
     FileView {
         id: settingsFile
         path: root.settingsPath

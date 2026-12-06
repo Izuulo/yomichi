@@ -1,6 +1,6 @@
 // menubar: a Quickshell bar replacing waybar, with Plasma-style dropdowns under every pill.
 // Daemon: `qs -c menubar -d -n` (scripts/start.sh). Settings: ~/.config/menubar/settings.json (Spotlight: "bar settings").
-// IPC: qs -c menubar ipc call menubar open <module> | close | toggle <module> | refresh | restoreNotification | dismissNotifications | testNotification
+// IPC: qs -c menubar ipc call menubar open <module> | close | edit | done | toggle <module> | refresh | restoreNotification | dismissNotifications | testNotification
 // MENUBAR_DEV=1: no exclusive zone, no focus grab, own namespaces (for testing next to the real bar).
 //@ pragma UseQApplication
 import QtQuick
@@ -27,6 +27,8 @@ ShellRoot {
     }
     // clicks on the other monitor close the dropdown too
     Variants { model: Quickshell.screens; delegate: Component { ClickCatcher {} } }
+    // bar edit mode: a full-screen layer per monitor (only while editing)
+    Variants { model: Quickshell.screens; delegate: Component { EditOverlay {} } }
     NotifPopups {}
 
     IpcHandler {
@@ -43,6 +45,9 @@ ShellRoot {
             Ui.open(id, mon, at.x, p.width, arg)
         }
         function close(): void { Ui.close() }
+        // bar edit mode on every monitor; the add panel opens on the focused one ("bar settings" in Spotlight)
+        function edit(): void { Edit.start("") }
+        function done(): void { Edit.done() }
         function refresh(): void { Hypr.refresh() }
         function restoreNotification(): void { Notifs.restore() }
         function dismissNotifications(): void { Notifs.dismissAll() }

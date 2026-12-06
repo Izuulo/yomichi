@@ -1,6 +1,6 @@
 .pragma library
-// The bar's modules: id, name shown in Settings, default side and whether it's on by default.
-// glyph = Nerd Font codepoint (String.fromCodePoint). sample = text the Bar Settings preview shows after it ("CLOCK" = the time). The order here is the default order (waybar's). Each id has modules/<id>/Pill.qml and maybe Panel.qml.
+// The bar's modules: id, name and note shown in the edit mode's add panel, default side and whether it's on by default.
+// glyph = Nerd Font codepoint (String.fromCodePoint). sample = placeholder text for a pill preview (unused since the old Bar Settings face went; nothing reads it now). The order here is the default order (waybar's). Each id has modules/<id>/Pill.qml and maybe Panel.qml.
 
 var LIST = [
     { id: "workspaces",    name: "Workspaces",    side: "left",  on: true,  glyph: 0xF056E, note: "desktops of this monitor", sample: "●  ●  ○  ○  ○" },

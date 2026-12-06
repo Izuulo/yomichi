@@ -116,3 +116,10 @@ test("move steps one slot and crosses the middle between left and right", () => 
   s = S.move(s, "m", "right", 1, 1)   // already last: unchanged
   assert.deepStrictEqual(plain(s).bars.m, { left: ["cpu", "workspaces"], right: ["clock", "power"] })
 })
+
+test("edit.wiggle defaults on and only a stored false turns it off", () => {
+  assert.equal(plain(S.defaults("m")).edit.wiggle, true)
+  assert.equal(plain(S.normalize({ bars: {} }, "m")).edit.wiggle, true)
+  assert.equal(plain(S.normalize({ bars: {}, edit: { wiggle: "no" } }, "m")).edit.wiggle, true)
+  assert.equal(plain(S.normalize({ bars: {}, edit: { wiggle: false } }, "m")).edit.wiggle, false)
+})

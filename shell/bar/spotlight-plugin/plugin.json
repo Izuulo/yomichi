@@ -1,2 +1,2 @@
-{ "id": "menubar", "name": "Bar Settings", "faceTitle": "Bar Settings", "provider": false, "face": true,
-  "icon": "preferences-desktop", "keywords": ["bar", "menubar", "waybar", "panel", "modules", "bar settings", "top bar"] }
+{ "id": "menubar", "name": "Bar", "section": "Settings", "order": 40, "weight": 1.1,
+  "icon": "preferences-desktop" }
