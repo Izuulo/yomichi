@@ -61,10 +61,13 @@ Item {
             y: (thumb.from.y - thumb.to.y) * (1 - thumb.p)
         }
     ]
+    // The close x hangs half outside the thumb (top-left corner), where the thumb's own HoverHandler doesn't
+    // reach: count the x as part of the thumb, or reaching for it drops the hover and the x vanishes.
+    readonly property bool hovered: hover.hovered || closeHover.hovered
     // hover / drag highlight, animated on its own so it never lags the motion
-    property real hl: (hover.hovered && thumb.win.ov.open) || thumb.dragging || dropHot ? 1 : 0
+    property real hl: (thumb.hovered && thumb.win.ov.open) || thumb.dragging || dropHot ? 1 : 0
     Behavior on hl { NumberAnimation { duration: 120 } }
-    z: thumb.dragging ? 10 : hover.hovered ? 2 : 1
+    z: thumb.dragging ? 10 : thumb.hovered ? 2 : 1
 
     // ---- dragging ----
     // Pick it up and it shrinks toward the pointer (so it ends up centred under it), follows 1:1, and on release
@@ -142,7 +145,7 @@ Item {
         Behavior on y { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         // hover zoom is multiplied by p, so while closing it melts away with the motion and the thumb
         // lands at exactly the real window's size (no 3% snap at the end)
-        property real hz: hover.hovered && thumb.win.ov.open ? 1 : 0
+        property real hz: thumb.hovered && thumb.win.ov.open ? 1 : 0
         Behavior on hz { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         property real dh: thumb.dropHot ? 1 : 0
         Behavior on dh { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
@@ -239,7 +242,7 @@ Item {
 
         // close window (hover)
         Rectangle {
-            visible: hover.hovered && !thumb.dragging && thumb.p > 0.95
+            visible: thumb.hovered && !thumb.dragging && thumb.p > 0.95
             x: -10; y: -10
             width: 26; height: 26; radius: 13
             color: closeHover.hovered ? thumb.c.error : thumb.c.surface_container_high
@@ -253,7 +256,11 @@ Item {
                 font.pixelSize: 14
             }
             HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: thumb.win.ov.closeWindow(thumb.address) }
+            // exclusive grab on press, so the thumb's MouseArea underneath can't turn a wobbly click into a drag
+            TapHandler {
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: thumb.win.ov.closeWindow(thumb.address)
+            }
         }
     }
 
@@ -263,7 +270,7 @@ Item {
         anchors.top: parent.bottom
         anchors.topMargin: 10
         visible: thumb.p > 0.9 && !thumb.dragging
-        opacity: hover.hovered ? 1 : 0.0
+        opacity: thumb.hovered ? 1 : 0.0
         Behavior on opacity { NumberAnimation { duration: 140 } }
         width: Math.min(titleText.implicitWidth + 24, Math.max(160, thumb.width))
         height: 26
