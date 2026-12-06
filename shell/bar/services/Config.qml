@@ -10,7 +10,17 @@ Singleton {
     id: root
     readonly property string home: Quickshell.env("HOME")
     readonly property bool dev: Quickshell.env("MENUBAR_DEV") === "1"
-    readonly property string font: "JetBrainsMono Nerd Font"
+    // Text font = Spotlight's (Settings → Appearance → Fonts), so the bar and the launcher match. Icons come from
+    // JetBrainsMono Nerd Font Propo through menubar's own fontconfig (fonts/fonts.conf, FONTCONFIG_FILE from bar.sh).
+    readonly property string font: spotlightFont || "JetBrainsMono Nerd Font"
+    property string spotlightFont: ""
+    FileView {
+        path: root.home + "/.config/spotlight/settings.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.spotlightFont = (JSON.parse(text()).appearance || {}).font || "" } catch (e) {} }
+    }
     readonly property int barHeight: 34
 
     property var colors: ({

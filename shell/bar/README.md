@@ -33,7 +33,7 @@ live in `~/.config/menubar/settings.json`, which you can edit by hand; it reload
 good settings.
 
 ## Running
-`~/.config/quickshell/menubar` is a symlink to this folder. Hyprland runs `scripts/bar.sh start` at login.
+`~/.config/quickshell/menubar` is a symlink to this folder. Hyprland runs `scripts/bar.sh start` at login. Text uses Spotlight's font (Settings → Appearance → Fonts); icons fall back to JetBrainsMono Nerd Font Propo through `fonts/fonts.conf`, which bar.sh passes as `FONTCONFIG_FILE` so the rest of the system is untouched.
 - `scripts/bar.sh use menubar` switches to it now and keeps it after a restart. `scripts/bar.sh use waybar` switches back.
 - `scripts/bar.sh restart` restarts the bar (Ctrl+Super+R). If menubar doesn't come up, waybar starts instead.
 - IPC: `qs -c menubar ipc call menubar open <module>` | `toggle <module>` | `openWith tray <item id>` | `close` | `refresh` | `state`.
