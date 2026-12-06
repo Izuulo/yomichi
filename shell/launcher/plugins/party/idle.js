@@ -324,6 +324,7 @@ function advance(state, nowMs, dex, tzOffsetMin, moves) {
     const r = Routes.route(s.route) || Routes.ROUTES[0]
     const go = ready(dex) && s.team.length > 0
     const sim = Battle.ready(dex, moves) ? moves : null
+    if (sim) for (const m of s.team) Moves.catchUp(m, dex, null)   // a migrated or new member gets its moves quietly
     for (let t = start + 1; t <= end; t++) {
         const ms = t * IDLE.tickMs
         const day = dayOf(ms, tzOffsetMin)

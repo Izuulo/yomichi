@@ -96,3 +96,15 @@ test("a lost battle leaves the member fainted and notes it", () => {
   assert.deepEqual(lost[0].fainted, [1])
   assert.equal(lost[0].money, 0)
 })
+
+test("a migrated member without moves gets them on the next tick, before any encounter", () => {
+  const s = game()
+  delete s.team[0].moves
+  delete s.team[0].learnedTo
+  const r = run(s, T0 + MIN, MOVES)
+  assert.ok(r.state.team[0].moves.length > 0)
+  assert.equal(r.state.team[0].learnedTo, 12)
+  assert.equal(of(r.events, "learned").length, 0)
+  const off = run(s, T0 + MIN, undefined)          // without the data nothing changes
+  assert.equal(off.state.team[0].moves, undefined)
+})
