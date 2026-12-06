@@ -1,9 +1,8 @@
 // One notification, used for the popups and the history. Top line: app icon, app name, time, close (on hover).
 // Below: summary, body, and the notification's own image as a thumbnail on the right; action buttons fill the width.
 // Critical ones get an error-red stripe and tint. Popups show their timeout as a thin bar along the bottom that
-// pauses while hovered; click = default action (or close), × = close.
+// pauses while hovered (glass: see-through, the compositor blurs behind it); click = default action (or close), × = close.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
@@ -49,22 +48,14 @@ Item {
         onFinished: Notifs.closePopup(card.entry)
     }
 
-    RectangularShadow {
-        visible: card.popup
-        anchors.fill: bg
-        radius: bg.radius
-        blur: 18; spread: 0
-        offset.y: 4
-        color: Qt.alpha("black", 0.35)
-    }
     Rectangle {
         id: bg
         width: parent.width
         height: content.implicitHeight + 28
         radius: 18
-        color: card.popup ? Qt.alpha(card.c.surface, 0.82) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
+        color: card.popup ? Qt.alpha(card.c.surface, 0.55) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
         border.width: 1
-        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.12 : 0.06)
+        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.16 : 0.06)
         Behavior on color { ColorAnimation { duration: 120 } }
         clip: true
 
