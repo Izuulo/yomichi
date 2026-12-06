@@ -8,6 +8,7 @@ D=/var/lib/qs-greeter
 L="$HOME/.config/quickshell/lockscreen"
 G="$HOME/.config/quickshell/greeter"
 cp -f "$G/shell.qml" "$L/LockSurface.qml" "$L/Cat.qml" "$L/Digit.qml" "$L/MediaCard.qml" "$D/"
+sed -i "s/@GREETER_USER@/$(id -un)/" "$D/shell.qml"   # the login screen logs in as whoever runs sync.sh
 [ -f "$L/colors.json" ] && cp -f "$L/colors.json" "$D/colors.json"
 [ -e "$HOME/.cache/hypr-wallpaper-current" ] && cp -fL "$HOME/.cache/hypr-wallpaper-current" "$D/wallpaper.tmp" && mv -f "$D/wallpaper.tmp" "$D/wallpaper"
 chmod -R a+rX "$D"

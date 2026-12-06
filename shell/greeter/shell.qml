@@ -15,7 +15,7 @@ ShellRoot {
     readonly property bool preview: Quickshell.env("QS_LOCK_PREVIEW") === "1"
     readonly property string fakePam: Quickshell.env("QS_LOCK_PAM") ?? ""
     readonly property string dataDir: Quickshell.env("QS_GREETER_DATA") ?? "/var/lib/qs-greeter"
-    readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "user"
+    readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "@GREETER_USER@"  // sync.sh fills in the user
     readonly property var sessionCmd: ["start-hyprland"]
     readonly property var sessionEnv: ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"]
     // the ASUS; on any other monitor setup fall back to the first screen so the UI is never missing

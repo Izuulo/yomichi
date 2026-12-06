@@ -29,3 +29,10 @@ __pycache__/
 # --- upstream forks, cloned by external/fetch.sh ---
 /external/*
 !/external/fetch.sh
+# --- private repo (Izuulo/yoru-private): cloned at private/, symlinked in by private/link.sh ---
+/private/
+CLAUDE.md
+AGENTS.md
+*prd.md
+docs
+.claude

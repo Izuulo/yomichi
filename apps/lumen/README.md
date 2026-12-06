@@ -4,8 +4,6 @@ A desktop AI search app: ask a question, Lumen searches the web with Perplexity 
 It needs one key: a Perplexity API key, saved in the system keyring or set as `PERPLEXITY_API_KEY`.
 The window is frosted glass that follows your kitty colours live.
 
-Design: `docs/superpowers/specs/2026-12-04-lumen-design.md`
-
 ## Run it
 
 Needs Rust, Node + npm, `cargo install tauri-cli`, and webkit2gtk-4.1.
@@ -22,7 +20,7 @@ Builds a release binary and adds Lumen to your app launcher (`~/.local/bin`, `~/
 scripts/lumen-install
 ```
 
-`scripts/lumen-install --uninstall` removes it. To change the icon, see `docs/icon/nanobanana-prompt.md`, then run `scripts/lumen-icon path/to/icon.png` and install again.
+`scripts/lumen-install --uninstall` removes it. To change the icon, run `scripts/lumen-icon path/to/icon.png` and install again.
 
 ## Spotlight
 
@@ -39,8 +37,7 @@ Other launchers can use the same commands:
 - `lumen ask <question>` prints the answer as JSON lines (`searching`, `sources`, `chunk`, `done` or `error`, then `saved`) and saves the chat.
 - `lumen open <id>`, `lumen open --ask <question>` and `lumen open --settings` show things in the running window.
 
-Spotlight needs two small hooks in its `shell.qml` (`openFace(id, arg)` and Ctrl on activate);
-see `docs/superpowers/specs/2026-12-05-spotlight-integration-design.md` §3.3.
+Spotlight needs two small hooks in its `shell.qml`: `openFace(id, arg)` and Ctrl on activate.
 
 ## Glass check
 

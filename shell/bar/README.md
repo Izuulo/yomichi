@@ -1,7 +1,7 @@
 # menubar
 
 A Quickshell top bar that replaces waybar, with Plasma-style dropdowns under every pill.
-Part of the Hyprland desktop in [Izuulo/yoru-shell](https://github.com/Izuulo/yoru-shell) (`docs/STATE.md` there).
+Part of the Hyprland desktop in [Izuulo/yoru-shell](https://github.com/Izuulo/yoru-shell).
 
 ## Using it
 - **Click a pill** to drop its panel down under it. Click another pill to move the panel there. Click outside it, press Esc
@@ -48,7 +48,6 @@ good settings.
 - `modules/<id>/Pill.qml` and `Panel.qml`. `lib/modules.js` is the registry and `lib/settings.js` handles settings.
 - `spotlight-plugin/` is the Bar Settings face. Spotlight sees it through the symlink `spotlight/plugins/menubar`, which
   `.git/info/exclude` keeps out of git there.
-- The design is in `docs/superpowers/specs/2026-12-05-menubar-design.md`.
 
 ## Testing
 - Run the unit tests with `node --test tests/`.

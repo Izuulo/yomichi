@@ -8,7 +8,7 @@ source /usr/share/cachyos-fish-config/cachyos-config.fish
 
 
 # Added by Antigravity CLI installer
-set -gx PATH "~/.local/bin" $PATH
+set -gx PATH "$HOME/.local/bin" $PATH
 
 # zoxide (smarter cd): z <dir>, zi for interactive
 if command -q zoxide

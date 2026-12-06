@@ -24,7 +24,6 @@ team) shows which is active and switches; so do the `>` action "Switch Party Sav
 - Reset the test save: Enter twice. Reset the real save: type the lead's name in the bar; the save is copied to
   `party-archive/` first and only deleted if the copy worked. The archives are listed in the Saves tab (real slot)
   with Restore, which archives the current real save the same way first. Archives are never pruned.
-  Spec: `docs/specs/2026-12-06-party-saves-design.md`.
 
 ## The walking leader
 The leader also lives on the desktop, shimeji-style: it walks on the tops of windows and along the bottom of the
@@ -35,13 +34,13 @@ box takes clicks, and a click opens Spotlight at `:`.
 - On/off: Super+Shift+D, the `>` action "Toggle Walking Leader", or `qs -c spotlight ipc call party leader toggle`.
   Kept in `~/.local/state/yoru/party-leader` (`on`/`off`, `$PARTY_LEADER`), not in the save. On by default.
 - `Walker.qml` (a layer window, namespace `party-leader`) polls `hyprctl -j clients`/`monitors` once a second and
-  after window events; the rules are in `walker.js` (pure, tested). Spec: `docs/specs/2026-12-06-party-leader-design.md`.
+  after window events; the rules are in `walker.js` (pure, tested).
 
 ## The idle game
 The team walks its route all the time, one minute at a time, also while Spotlight was off (up to 24 h are caught up
 when it starts). Each minute has its own dice from the save's seed, so the same save always plays out the same.
 Rules: `idle.js` (walking, encounters, catching, eggs), `routes.js` (8 routes, type chart), `shop.js` (prices),
-`gym.js` (gyms). Spec: `docs/specs/2026-12-05-party-idle-design.md`.
+`gym.js` (gyms).
 - **Encounters:** chance per minute = pace / 30 (pace 1x–2x from today's contributions; a Lure doubles it). A win
   pays ₽ (level × 3) and XP; it sometimes finds an egg (1 in 40, three carried at most).
 - **Catching:** the catch rule (Map tab, R) is "new species only" (the default), "everything" or "nothing". New species
@@ -76,10 +75,8 @@ while walking; a fainted member sits out until it's back at half. When the whole
   `party-fights.json` next to the save (the newest 50 wild and 20 gym fights).
 - Test save cheats: `heal` (everyone full) and `teach <name> <move>` (replaces the fourth move).
 
-Spec: `docs/specs/2026-12-06-party-battles-design.md`.
 
 ## Boxes and the summary
-Spec `docs/specs/2026-12-06-party-box-design.md`.
 - **Boxes:** 32 boxes of 30 (6 × 5), like the games. New Pokémon join the team, or the first free box slot. With every
   box full, catching stops and eggs wait. Each box has one of 16 wallpapers (W cycles it; our own art).
 - **The Box tab:** the selected Pokémon's details on the left, the box on the right with ◀ Box N ▶ above it, the team

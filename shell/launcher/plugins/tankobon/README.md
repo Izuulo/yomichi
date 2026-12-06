@@ -1,7 +1,6 @@
 # Tankobon plugin
 
-Your [Tankobon](https://github.com/Izuulo/tankobon) library in Spotlight. Design:
-`../../docs/superpowers/specs/2026-12-06-tankobon-design.md`.
+Your [Tankobon](https://github.com/Izuulo/tankobon) library in Spotlight.
 
 | typed | shows | Enter | Ctrl+Enter |
 |---|---|---|---|
