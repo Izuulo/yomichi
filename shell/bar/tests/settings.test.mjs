@@ -72,3 +72,47 @@ test("remove and setBar", () => {
   s = S.setBar(s, "n", true)   // already on: unchanged
   assert.deepStrictEqual(plain(s).bars.n.left, WAYBAR_L)
 })
+
+test("extras (spacer / stretch / separator) survive normalize and may repeat", () => {
+  const n = plain(S.normalize({ bars: { m: { left: ["cpu", "spacer", "spacer", "separator"], right: ["stretch", "clock", "stretch"] } } }, "m"))
+  assert.deepStrictEqual(n.bars.m, { left: ["cpu", "spacer", "spacer", "separator"], right: ["stretch", "clock", "stretch"] })
+  assert.ok(!plain(S.hidden(S.normalize(n, "m"), "m")).includes("spacer"))
+})
+
+test("setModule adds to the module's default side and removes it", () => {
+  let s = S.normalize({ bars: { m: { left: ["cpu"], right: ["clock"] } } }, "m")
+  s = S.setModule(s, "m", "gpu", true)
+  s = S.setModule(s, "m", "power", true)
+  assert.deepStrictEqual(plain(s).bars.m, { left: ["cpu", "gpu"], right: ["clock", "power"] })
+  s = S.setModule(s, "m", "gpu", true)   // already on: unchanged
+  assert.deepStrictEqual(plain(s).bars.m.left, ["cpu", "gpu"])
+  s = S.setModule(s, "m", "cpu", false)
+  assert.deepStrictEqual(plain(s).bars.m.left, ["gpu"])
+  s = S.setModule(s, "m", "spacer", true)   // not a module: ignored
+  assert.deepStrictEqual(plain(s).bars.m.left, ["gpu"])
+})
+
+test("addExtra appends to the end of the left group; removeAt removes one slot", () => {
+  let s = S.normalize({ bars: { m: { left: ["cpu"], right: ["clock"] } } }, "m")
+  s = S.addExtra(s, "m", "spacer")
+  s = S.addExtra(s, "m", "spacer")
+  s = S.addExtra(s, "m", "cpu")   // modules go through setModule
+  assert.deepStrictEqual(plain(s).bars.m.left, ["cpu", "spacer", "spacer"])
+  s = S.removeAt(s, "m", "left", 1)
+  assert.deepStrictEqual(plain(s).bars.m.left, ["cpu", "spacer"])
+  s = S.removeAt(s, "m", "right", 5)   // out of range: unchanged
+  assert.deepStrictEqual(plain(s).bars.m.right, ["clock"])
+})
+
+test("move steps one slot and crosses the middle between left and right", () => {
+  let s = S.normalize({ bars: { m: { left: ["workspaces", "cpu"], right: ["clock", "power"] } } }, "m")
+  s = S.move(s, "m", "left", 0, 1)
+  assert.deepStrictEqual(plain(s).bars.m.left, ["cpu", "workspaces"])
+  s = S.move(s, "m", "left", 1, 1)    // last on the left -> first on the right
+  assert.deepStrictEqual(plain(s).bars.m, { left: ["cpu"], right: ["workspaces", "clock", "power"] })
+  s = S.move(s, "m", "right", 0, -1)  // and back
+  assert.deepStrictEqual(plain(s).bars.m, { left: ["cpu", "workspaces"], right: ["clock", "power"] })
+  s = S.move(s, "m", "left", 0, -1)   // already first: unchanged
+  s = S.move(s, "m", "right", 1, 1)   // already last: unchanged
+  assert.deepStrictEqual(plain(s).bars.m, { left: ["cpu", "workspaces"], right: ["clock", "power"] })
+})

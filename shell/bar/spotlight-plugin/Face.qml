@@ -1,11 +1,13 @@
 // Bar Settings face (menubar's Spotlight plugin; symlinked into spotlight/plugins/menubar). Grows to 70 % of the screen.
-// Left: the selected monitor's desktop (the current wallpaper) with its bar drawn like menubar draws it, and a shelf of
-// the modules that aren't on it. Drag pills along the bar to reorder (the half you drop in = left / right group), from
-// the shelf onto the bar to add, off the bar onto the shelf to remove. Right: every monitor (pick one to edit, switch its
-// bar on / off) and the notification server switch.
+// Left, top: the selected monitor's desktop (the current wallpaper) with its bar drawn like menubar draws it.
+// Left, below: "On this bar" — every slot in order (left group, the middle, right group) with ↑ ↓ to move it (stepping
+// over the middle moves it to the other side) and ✕ to take it off; "Modules" — a switch per module, and buttons that add a
+// spacer, a flexible spacer or a separator (KDE's panel spacers). Right: every monitor (pick one to edit, switch its bar
+// on / off) and the notification server switch.
 // Edits ~/.config/menubar/settings.json (or $MENUBAR_SETTINGS); menubar watches the file and applies it live.
 // The desktop preview is its own layer (`desk`) so widgets can be placed on it later.
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -61,81 +63,18 @@ FocusScope {
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", face.path.replace(/\/[^/]*$/, "")])
     function save(n) { raw = S.normalize(n, mon); fv.setText(JSON.stringify(raw, null, 2) + "\n") }
 
-    // ---- layout of the bar preview and the shelf (stage coordinates) ----
+    // ---- the bar being edited ----
     readonly property var bar: st.bars[mon] || null
-    readonly property real k: Math.min(1, desk.width / monInfo.width * 1.5)   // pill scale: a bit bigger than true size, to stay readable
-    readonly property real pillH: 28 * k
-    readonly property real gapX: 6 * k
-    property var widths: ({})                     // module id -> pill width
-    function w(id) { return id === "__gap" ? (widths[dragId] || 40) : (widths[id] || 40) }
-
-    property string dragId: ""
-    property bool dragFromBar: false
-    property real dragX: 0
-    property real dragY: 0
-    property var target: null                     // { side, index } | "shelf" | null
-    function withGap(list, side) {
-        const l = list.filter(x => x !== dragId)
-        if (dragId && target && target.side === side) l.splice(Math.min(target.index, l.length), 0, "__gap")
-        return l
-    }
-    readonly property var viewLeft: bar ? withGap(bar.left, "left") : []
-    readonly property var viewRight: bar ? withGap(bar.right, "right") : []
-    readonly property var viewShelf: bar ? S.hidden(st, mon).filter(x => x !== dragId) : []
-
-    function pos(id) {
-        let i = viewLeft.indexOf(id)
-        if (i >= 0) {
-            let x = desk.x + 11 * k
-            for (let j = 0; j < i; j++) x += w(viewLeft[j]) + gapX
-            return { x: x, y: desk.y + 6 * k }
-        }
-        i = viewRight.indexOf(id)
-        if (i >= 0) {
-            let x = desk.x + desk.width - 11 * k - w(id)
-            for (let j = viewRight.length - 1; j > i; j--) x -= w(viewRight[j]) + gapX
-            return { x: x, y: desk.y + 6 * k }
-        }
-        i = viewShelf.indexOf(id)
-        if (i >= 0) {
-            const x0 = shelf.x + 16, right = shelf.x + shelf.width - 16
-            let x = x0, y = shelf.y + 40
-            for (let j = 0; j <= i; j++) {
-                if (x + w(viewShelf[j]) > right && x > x0) { x = x0; y += pillH + 10 }
-                if (j === i) return { x: x, y: y }
-                x += w(viewShelf[j]) + 10
-            }
-        }
-        return null
-    }
+    readonly property real k: Math.min(1, desk.width / monInfo.width * 1.5)   // preview scale: a bit bigger than true size, to stay readable
+    // every slot in order, with the middle between the groups: { side, index, id } | { mid: true }
+    readonly property var slots: !bar ? [] : bar.left.map((id, i) => ({ side: "left", index: i, id: id }))
+                                             .concat([{ mid: true }], bar.right.map((id, i) => ({ side: "right", index: i, id: id })))
+    readonly property bool hasStretch: !!bar && (bar.left.indexOf("stretch") >= 0 || bar.right.indexOf("stretch") >= 0)
+    property string hoverKey: ""                  // "left:2" while that row is hovered: its slot lights up in the preview
+    function info(id) { return M.byId(id) || M.extra(id) || ({ id: id || "", name: id || "", note: "" }) }
     function onBar(id) { return !!bar && (bar.left.indexOf(id) >= 0 || bar.right.indexOf(id) >= 0) }
-    function pillAt(x, y) {
-        for (let i = 0; i < M.LIST.length; i++) {
-            const id = M.LIST[i].id, p = pos(id)
-            if (p && x >= p.x && x <= p.x + w(id) && y >= p.y && y <= p.y + pillH) return id
-        }
-        return ""
-    }
-    function targetAt() {
-        const cx = dragX + w(dragId) / 2, cy = dragY + pillH / 2
-        if (bar && cx >= desk.x && cx <= desk.x + desk.width && cy >= desk.y - 30 && cy <= desk.y + desk.height * 0.3) {
-            const side = cx < desk.x + desk.width / 2 ? "left" : "right"
-            const list = (side === "left" ? bar.left : bar.right).filter(x => x !== dragId)
-            let index = 0
-            list.forEach(id => { const p = pos(id); if (p && p.x + w(id) / 2 < cx) index++ })
-            return { side: side, index: index }
-        }
-        if (cx >= shelf.x && cx <= shelf.x + shelf.width && cy >= shelf.y - 20 && cy <= shelf.y + shelf.height + 20) return "shelf"
-        return null
-    }
-    function drop() {
-        if (target === "shelf") { if (dragFromBar) save(S.remove(st, mon, dragId)) }
-        else if (target && target.side) save(S.place(st, mon, dragId, target.side, target.index))
-        dragId = ""
-        target = null
-    }
-    property bool animate: false
-    Timer { interval: 400; running: true; onTriggered: face.animate = true }
+    readonly property var extraGlyph: ({ spacer: "\u2423", stretch: "\u2194", separator: "\u2502" })
+
     property string now: Qt.formatDateTime(new Date(), "ddd dd MMM   HH:mm")
     Timer { interval: 10000; running: true; repeat: true; onTriggered: face.now = Qt.formatDateTime(new Date(), "ddd dd MMM   HH:mm") }
 
@@ -166,8 +105,31 @@ FocusScope {
         font.family: face.font; font.pixelSize: 11; font.letterSpacing: 1.2; font.weight: Font.DemiBold
         color: face.c.on_surface_variant || "grey"
     }
+    // a small round icon button (↑ ↓ ✕)
+    component Tiny: Rectangle {
+        id: tb
+        property int cp: 0
+        property bool enabled: true
+        signal clicked()
+        width: 28; height: 28; radius: 14
+        color: tm.containsMouse && enabled ? Qt.alpha(face.c.on_surface || "white", 0.14) : "transparent"
+        opacity: enabled ? 1 : 0.25
+        Glyph { anchors.centerIn: parent; cp: tb.cp; font.pixelSize: 14 }
+        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; enabled: tb.enabled; cursorShape: Qt.PointingHandCursor; onClicked: tb.clicked() }
+    }
+    // the icon a slot shows in the lists: the module's glyph, or a sign for a spacer / separator
+    component SlotIcon: Item {
+        property string sid: ""
+        width: 22; height: 22
+        Glyph { anchors.centerIn: parent; visible: !!M.byId(parent.sid); cp: M.byId(parent.sid) ? M.byId(parent.sid).glyph : 0 }
+        Text {
+            anchors.centerIn: parent; visible: !!M.extra(parent.sid)
+            text: face.extraGlyph[parent.sid] || ""; font.family: face.font; font.pixelSize: 16; font.weight: Font.Bold
+            color: face.c.primary || "white"
+        }
+    }
 
-    // ---- left: desktop preview + shelf ----
+    // ---- left: desktop preview + lists ----
     Item {
         id: stage
         x: 20; y: 20
@@ -178,7 +140,7 @@ FocusScope {
             id: desk
             readonly property real aspect: face.monInfo.height / face.monInfo.width
             x: Math.round((stage.width - width) / 2)
-            width: Math.min(stage.width, (stage.height - 150 - 16) / aspect)
+            width: Math.min(stage.width, stage.height * 0.42 / aspect)
             height: width * aspect
             radius: 16
             color: Qt.alpha(face.c.on_surface || "white", 0.06)
@@ -192,16 +154,16 @@ FocusScope {
                 cache: false
                 sourceSize.width: 1600
             }
-            // the bar band lights up while a pill is dragged over it
-            Rectangle {
-                width: parent.width; height: 34 * face.k + 10
-                color: Qt.alpha(face.c.primary || "white", face.dragId && face.target && face.target.side ? 0.18 : 0)
-                Behavior on color { ColorAnimation { duration: 120 } }
-            }
-            Rectangle {   // middle of the bar: where left turns into right
-                visible: !!face.dragId && !!face.target && !!face.target.side
-                x: parent.width / 2; width: 1; height: 34 * face.k + 10
-                color: Qt.alpha(face.c.primary || "white", 0.6)
+            // the bar, laid out like core/Bar.qml: left slots, the free space, right slots
+            RowLayout {
+                visible: !!face.bar
+                anchors { left: parent.left; right: parent.right; leftMargin: 11 * face.k; rightMargin: 11 * face.k }
+                y: 6 * face.k
+                height: 28 * face.k
+                spacing: 6 * face.k
+                Repeater { model: face.bar ? face.bar.left : []; PreviewSlot { side: "left" } }
+                Item { Layout.fillWidth: !face.hasStretch; Layout.preferredWidth: 0 }
+                Repeater { model: face.bar ? face.bar.right : []; PreviewSlot { side: "right" } }
             }
             Rectangle {   // a monitor without a bar
                 visible: !face.bar && face.mon !== ""
@@ -223,111 +185,207 @@ FocusScope {
             }
         }
 
+        // ---- "On this bar": the slots in order ----
         Rectangle {
-            id: shelf
+            id: order
+            visible: !!face.bar
             y: desk.height + 16
-            width: Math.max(desk.width, Math.min(stage.width, 640))
-            x: Math.round((stage.width - width) / 2)
+            width: Math.round((stage.width - 16) / 2)
             height: stage.height - y
             radius: 16
-            color: Qt.alpha(face.c.on_surface || "white", face.target === "shelf" ? 0.12 : 0.05)
-            border.width: face.target === "shelf" ? 1 : 0
-            border.color: Qt.alpha(face.c.primary || "white", 0.6)
-            Behavior on color { ColorAnimation { duration: 120 } }
-            Caption {
-                x: 16; y: 14
-                text: !face.bar ? "" : face.viewShelf.length || face.dragFromBar && face.dragId ? "NOT ON THIS BAR  ·  DRAG ONTO THE BAR TO ADD, DOWN HERE TO REMOVE"
-                                                                                                : "EVERY MODULE IS ON THIS BAR  ·  DRAG ONE DOWN HERE TO REMOVE IT"
-            }
-        }
-
-        // the gap a dragged pill would drop into
-        Rectangle {
-            readonly property var p: face.dragId ? (face.pos("__gap")) : null
-            visible: !!p
-            x: p ? p.x : 0; y: p ? p.y : 0
-            width: face.w("__gap"); height: face.pillH; radius: 10 * face.k
-            color: Qt.alpha(face.c.primary || "white", 0.12)
-            border.width: 1; border.color: Qt.alpha(face.c.primary || "white", 0.7)
-        }
-
-        // every module as a pill, wherever it is (bar left / bar right / shelf / under the cursor)
-        Repeater {
-            model: M.LIST
-            Rectangle {
-                id: pill
-                required property var modelData
-                readonly property string mid: modelData.id
-                readonly property bool dragging: face.dragId === mid
-                readonly property bool onShelf: dragging ? !face.dragFromBar : !face.onBar(mid)
-                readonly property var p: dragging ? null : face.pos(mid)
-                visible: dragging || p !== null
-                x: dragging ? face.dragX : p ? p.x : 0
-                y: dragging ? face.dragY : p ? p.y : 0
-                z: dragging ? 10 : 1
-                Behavior on x { enabled: face.animate && !pill.dragging; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                Behavior on y { enabled: face.animate && !pill.dragging; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                scale: dragging ? 1.08 : 1
-                Behavior on scale { NumberAnimation { duration: 140 } }
-                width: content.implicitWidth + 24 * face.k
-                height: face.pillH
-                onWidthChanged: { const o = Object.assign({}, face.widths); o[mid] = width; face.widths = o }
-                radius: 10 * face.k
-                // the bar's pill look (core/Pill.qml): dark base, accent outline
-                color: Qt.alpha(face.c.surface || "black", dragging ? 0.9 : 0.62)
-                border.width: 1
-                border.color: Qt.alpha(face.c.primary || "white", dragging ? 0.9 : 0.45)
-                Row {
-                    id: content
-                    anchors.centerIn: parent
-                    spacing: 7 * face.k
-                    Glyph { cp: pill.modelData.glyph; font.pixelSize: 13 * face.k; anchors.verticalCenter: parent.verticalCenter }
-                    Text {
-                        visible: text !== ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        // on the shelf: the module's name; on the bar: what the pill shows
-                        text: pill.onShelf ? pill.modelData.name : pill.modelData.sample === "CLOCK" ? face.now : pill.modelData.sample || ""
-                        font.family: !pill.onShelf && (pill.modelData.id === "cava" || pill.modelData.id === "workspaces") ? face.mono : face.font
-                        font.pixelSize: 13 * face.k
-                        font.weight: Font.DemiBold
-                        color: face.c.on_surface || "white"
+            color: Qt.alpha(face.c.on_surface || "white", 0.05)
+            Caption { x: 16; y: 14; text: "ON THIS BAR  ·  " + "LEFT TO RIGHT" }
+            ListView {
+                id: orderList
+                x: 8; y: 38
+                width: parent.width - 16; height: parent.height - y - 8
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: face.slots
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property string key: modelData.mid ? "" : modelData.side + ":" + modelData.index
+                    width: orderList.width
+                    height: modelData.mid ? 34 : 44
+                    // the middle: the free space between the left and right groups
+                    Item {
+                        visible: !!row.modelData.mid
+                        anchors.fill: parent
+                        Rectangle { x: 10; width: parent.width - 20; height: 1; anchors.verticalCenter: parent.verticalCenter; color: Qt.alpha(face.c.primary || "white", 0.5) }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: midT.implicitWidth + 20; height: 20; radius: 10
+                            color: face.c.surface_container || face.c.surface || "black"
+                            Text { id: midT; anchors.centerIn: parent; text: (face.hasStretch ? "middle" : "free space") + "  ·  left above, right below"; font.family: face.font; font.pixelSize: 11; color: face.c.primary || "white" }
+                        }
+                    }
+                    Rectangle {
+                        visible: !row.modelData.mid
+                        anchors { fill: parent; topMargin: 2; bottomMargin: 2 }
+                        radius: 12
+                        color: rm.containsMouse ? Qt.alpha(face.c.on_surface || "white", 0.08) : "transparent"
+                        MouseArea {
+                            id: rm; anchors.fill: parent; hoverEnabled: true
+                            onContainsMouseChanged: face.hoverKey = containsMouse ? row.key : face.hoverKey === row.key ? "" : face.hoverKey
+                        }
+                        SlotIcon { id: ic; x: 10; anchors.verticalCenter: parent.verticalCenter; sid: row.modelData.id || "" }
+                        Column {
+                            anchors { left: ic.right; leftMargin: 12; right: btns.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            spacing: 1
+                            Text { width: parent.width; elide: Text.ElideRight; text: face.info(row.modelData.id).name; font.family: face.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: face.c.on_surface || "white" }
+                            Text { width: parent.width; elide: Text.ElideRight; text: face.info(row.modelData.id).note; font.family: face.font; font.pixelSize: 11; color: face.c.on_surface_variant || "grey" }
+                        }
+                        Row {
+                            id: btns
+                            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                            spacing: 2
+                            Tiny { cp: 0xF0143; enabled: row.index > 0
+                                   onClicked: face.save(S.move(face.st, face.mon, row.modelData.side, row.modelData.index, -1)) }
+                            Tiny { cp: 0xF0140; enabled: row.index < face.slots.length - 1
+                                   onClicked: face.save(S.move(face.st, face.mon, row.modelData.side, row.modelData.index, 1)) }
+                            Tiny { cp: 0xF0156
+                                   onClicked: { face.hoverKey = ""; face.save(S.removeAt(face.st, face.mon, row.modelData.side, row.modelData.index)) } }
+                        }
                     }
                 }
             }
         }
 
-        MouseArea {
-            id: dragArea
+        // ---- "Modules": a switch each, and the spacers to add ----
+        Rectangle {
+            id: picker
+            visible: !!face.bar
+            x: order.width + 16
+            y: order.y
+            width: stage.width - x
+            height: order.height
+            radius: 16
+            color: Qt.alpha(face.c.on_surface || "white", 0.05)
+            Caption { x: 16; y: 14; text: "MODULES" }
+            Flickable {
+                x: 8; y: 38
+                width: parent.width - 16; height: parent.height - y - 8
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentHeight: pickCol.implicitHeight
+                Column {
+                    id: pickCol
+                    width: parent.width
+                    Repeater {
+                        model: M.LIST
+                        Item {
+                            id: mrow
+                            required property var modelData
+                            readonly property bool on: face.onBar(modelData.id)
+                            width: pickCol.width; height: 44
+                            Rectangle {
+                                anchors { fill: parent; topMargin: 2; bottomMargin: 2 }
+                                radius: 12
+                                color: mm.containsMouse ? Qt.alpha(face.c.on_surface || "white", 0.08) : "transparent"
+                                MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: face.save(S.setModule(face.st, face.mon, mrow.modelData.id, !mrow.on)) }
+                                SlotIcon { id: mic; x: 10; anchors.verticalCenter: parent.verticalCenter; sid: mrow.modelData.id; opacity: mrow.on ? 1 : 0.5 }
+                                Column {
+                                    anchors { left: mic.right; leftMargin: 12; right: msw.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                    spacing: 1
+                                    Text { width: parent.width; elide: Text.ElideRight; text: mrow.modelData.name; font.family: face.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: face.c.on_surface || "white" }
+                                    Text { width: parent.width; elide: Text.ElideRight; text: mrow.modelData.note; font.family: face.font; font.pixelSize: 11; color: face.c.on_surface_variant || "grey" }
+                                }
+                                Switch {
+                                    id: msw
+                                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                                    checked: mrow.on
+                                    onToggled: face.save(S.setModule(face.st, face.mon, mrow.modelData.id, !mrow.on))
+                                }
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 14 }
+                    Caption { x: 8; text: "ADD" }
+                    Item { width: 1; height: 8 }
+                    Flow {
+                        x: 8; width: parent.width - 16
+                        spacing: 8
+                        Repeater {
+                            model: M.EXTRAS
+                            Rectangle {
+                                id: ab
+                                required property var modelData
+                                width: abRow.implicitWidth + 28; height: 36; radius: 18
+                                color: am.containsMouse ? Qt.alpha(face.c.on_surface || "white", 0.18) : Qt.alpha(face.c.on_surface || "white", 0.10)
+                                Row {
+                                    id: abRow
+                                    anchors.centerIn: parent
+                                    spacing: 8
+                                    SlotIcon { sid: ab.modelData.id; anchors.verticalCenter: parent.verticalCenter }
+                                    Text { anchors.verticalCenter: parent.verticalCenter; text: ab.modelData.name; font.family: face.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: face.c.on_surface || "white" }
+                                }
+                                MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: { face.save(S.addExtra(face.st, face.mon, ab.modelData.id)); orderList.positionViewAtIndex(face.bar.left.length - 1, ListView.Contain) } }
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 8 }
+                    Text {
+                        x: 8; width: parent.width - 16; wrapMode: Text.Wrap
+                        text: "New spacers go at the end of the left group; move them with the arrows. Flexible spacers share the free space (without any, it all sits in the middle): one on each side of a module puts it in the middle of the gap."
+                        font.family: face.font; font.pixelSize: 11; color: face.c.on_surface_variant || "grey"
+                    }
+                    Item { width: 1; height: 8 }
+                }
+            }
+        }
+    }
+
+    // one slot of the preview bar: a pill like core/Pill.qml (glyph + sample text), or a spacer / separator
+    component PreviewSlot: Item {
+        id: ps
+        required property string modelData
+        required property int index
+        property string side: "left"
+        readonly property var m: M.byId(modelData)
+        readonly property bool lit: face.hoverKey === side + ":" + index
+        Layout.alignment: Qt.AlignVCenter
+        Layout.fillWidth: modelData === "stretch"
+        Layout.preferredWidth: m ? content.implicitWidth + 24 * face.k : modelData === "spacer" ? 16 * face.k : modelData === "separator" ? 4 * face.k : 0
+        Layout.preferredHeight: 28 * face.k
+        Rectangle {   // the pill
+            visible: !!ps.m
             anchors.fill: parent
-            z: 20
-            hoverEnabled: true
-            property string pressId: ""
-            property real px: 0
-            property real py: 0
-            property real offX: 0
-            property real offY: 0
-            readonly property string hoverId: containsMouse && !face.dragId ? face.pillAt(mouseX, mouseY) : ""
-            cursorShape: face.dragId ? Qt.ClosedHandCursor : hoverId ? Qt.OpenHandCursor : Qt.ArrowCursor
-            onPressed: m => {
-                const id = face.bar ? face.pillAt(m.x, m.y) : ""
-                if (!id) { m.accepted = false; return }
-                const p = face.pos(id)
-                pressId = id; px = m.x; py = m.y; offX = m.x - p.x; offY = m.y - p.y
-            }
-            onPositionChanged: m => {
-                if (!pressId) return
-                if (!face.dragId && Math.abs(m.x - px) + Math.abs(m.y - py) > 5) {
-                    face.dragFromBar = face.onBar(pressId)
-                    face.dragX = m.x - offX; face.dragY = m.y - offY
-                    face.dragId = pressId
-                }
-                if (face.dragId) {
-                    face.dragX = m.x - offX; face.dragY = m.y - offY
-                    face.target = face.targetAt()
+            radius: 10 * face.k
+            color: Qt.alpha(face.c.surface || "black", 0.62)
+            border.width: ps.lit ? 2 : 1
+            border.color: Qt.alpha(face.c.primary || "white", ps.lit ? 1 : 0.45)
+            Row {
+                id: content
+                anchors.centerIn: parent
+                spacing: 7 * face.k
+                Glyph { cp: ps.m ? ps.m.glyph : 0; font.pixelSize: 13 * face.k; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    visible: text !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: !ps.m ? "" : ps.m.sample === "CLOCK" ? face.now : ps.m.sample || ""
+                    font.family: ps.modelData === "cava" || ps.modelData === "workspaces" ? face.mono : face.font
+                    font.pixelSize: 13 * face.k
+                    font.weight: Font.DemiBold
+                    color: face.c.on_surface || "white"
                 }
             }
-            onReleased: { if (face.dragId) face.drop(); pressId = "" }
-            onCanceled: { face.dragId = ""; face.target = null; pressId = "" }
+        }
+        Rectangle {   // separator
+            visible: ps.modelData === "separator"
+            anchors.centerIn: parent; width: 4 * face.k; height: 18 * face.k; radius: 2 * face.k
+            color: Qt.alpha(face.c.surface || "black", 0.62)
+            border.width: ps.lit ? 2 : 1; border.color: Qt.alpha(face.c.primary || "white", ps.lit ? 1 : 0.45)
+        }
+        Rectangle {   // spacers are invisible on the real bar; here they show up while their row is hovered
+            visible: !ps.m && ps.modelData !== "separator" && ps.lit
+            anchors.fill: parent
+            radius: 6 * face.k
+            color: Qt.alpha(face.c.primary || "white", 0.18)
+            border.width: 1; border.color: Qt.alpha(face.c.primary || "white", 0.8)
         }
     }
 
@@ -341,7 +399,7 @@ FocusScope {
         Text { text: "Bar"; font.family: face.font; font.pixelSize: 22; font.weight: Font.Bold; color: face.c.on_surface || "white" }
         Text {
             width: parent.width; wrapMode: Text.Wrap
-            text: "Pick a monitor to edit its bar. Drag the pills to arrange it."
+            text: "Pick a monitor to edit its bar. Switch modules on and off, order them with the arrows, and add spacers and separators."
             font.family: face.font; font.pixelSize: 12; color: face.c.on_surface_variant || "grey"
         }
         Item { width: 1; height: 6 }
