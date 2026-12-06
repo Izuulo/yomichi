@@ -15,9 +15,9 @@ Shows that only the server holds say "On server". The preview shows the cover, p
 and your status, the airing countdown, genres and the synopsis.
 
 ## The panel (`Face.qml`)
-A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Folders · Recent · Calendar, Ctrl+1…6,
+A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Folders · Calendar, Ctrl+1…5,
 shown as Tankobon's text tabs). Folders lists Tankobon's library folders, each holding its anime and manga (→/Enter opens one,
-←/Esc/Backspace goes back); Anime and Manga list every show, filed or not; Continue and Recent show 5 anime, then 5 manga, under headers. Finished shows are faded with a green tick. The selected show is on the right: hero art, facts and actions,
+←/Esc/Backspace goes back); Anime and Manga list every show, filed or not; Continue shows 5 anime, then 5 manga, under headers. Finished shows are faded with a green tick. The selected show is on the right: hero art, facts and actions,
 then a seasons bar over episode thumbnails (anime) or Tankobon's volume page (manga: read volumes folded into one row,
 then each volume's cover beside its chapters in 3 columns). The keyboard stays in the bar: typing searches everything
 (Go to · Library · Commands · MyAnimeList), and filter words (`tv movie ova ona special manga novel oneshot completed

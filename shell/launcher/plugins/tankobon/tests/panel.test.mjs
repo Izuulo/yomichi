@@ -10,20 +10,17 @@ const json = name => JSON.parse(fs.readFileSync(new URL(`fixtures/${name}`, impo
 test("tabs: each tab's tankobon-query calls", () => {
   assert.deepEqual(plain(P.tabCalls("/b/tq", "continue")), [["/b/tq", "continue", "--limit", "30"]])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "manga")), [["/b/tq", "library", "manga", "--sort", "activity", "--limit", "300"]])
-  assert.deepEqual(plain(P.tabCalls("/b/tq", "recent")), [["/b/tq", "library", "anime", "--sort", "recent", "--limit", "30"],
-                                                         ["/b/tq", "library", "manga", "--sort", "recent", "--limit", "30"]])
+  assert.deepEqual(plain(P.tabCalls("/b/tq", "recent")), [])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "calendar")), [["/b/tq", "calendar", "--days", "7"]])
 })
 
-test("list: Recent is newest first, anime then manga under headers", () => {
-  const rows = P.listRows("recent", [json("library-anime.json"), json("library-manga.json")], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren Specials", "Frieren: Beyond Journey's End", "Your Name", "Manga", "Berserk"])
-  assert.equal(rows[0].header, true)
-  assert.equal(rows[0].selectable, false)
-  assert.equal(rows[5].kind, "manga")
-  assert.equal(rows[5].detailKind, "series")
-  assert.equal(rows[5].note, "Ch. 27 · p. 14")
-  assert.equal(rows[1].note, "0 / 4")
+test("list: library items become shows on Anime and Manga", () => {
+  const rows = P.listRows("manga", [json("library-manga.json")], 0)
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Berserk"])
+  assert.equal(rows[0].kind, "manga")
+  assert.equal(rows[0].detailKind, "series")
+  assert.equal(rows[0].note, "Ch. 27 · p. 14")
+  assert.equal(P.listRows("anime", [json("library-anime.json")], 0)[1].note, "0 / 4")
 })
 
 test("list: Continue puts watching under Anime, reading under Manga", () => {
@@ -33,12 +30,12 @@ test("list: Continue puts watching under Anime, reading under Manga", () => {
   assert.equal(rows[1].selectable, true)
 })
 
-test("list: Continue and Recent show 5 of each kind, and skip an empty kind", () => {
+test("list: Continue shows 5 of each kind, and skips an empty kind", () => {
   const many = n => Array.from({ length: n }, (_, i) => ({ kind: "anime", id: i, title: "A" + i }))
   const rows = P.listRows("continue", [{ v: 1, watching: many(8), reading: [] }], 0)
   assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "A0", "A1", "A2", "A3", "A4"])
-  const rec = P.listRows("recent", [{ error: { kind: "x" } }, { v: 1, items: [{ kind: "manga", id: 1, title: "M" }] }], 0)
-  assert.deepEqual(plain(rec.map(r => r.title)), ["Manga", "M"])
+  const rd = P.listRows("continue", [{ v: 1, watching: [], reading: [{ kind: "manga", id: 1, title: "M" }] }], 0)
+  assert.deepEqual(plain(rd.map(r => r.title)), ["Manga", "M"])
 })
 
 test("list: the calendar groups by day under headers that aren't selectable", () => {

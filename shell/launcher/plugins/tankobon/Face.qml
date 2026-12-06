@@ -1,4 +1,4 @@
-// Tankobon panel: your library on the left (Continue · Anime · Manga · Folders · Recent · Calendar, Folders holding
+// Tankobon panel: your library on the left (Continue · Anime · Manga · Folders · Calendar, Folders holding
 // Tankobon's library folders, or search results while you type in the bar), the selected show on the
 // right: its hero art, facts and actions, then a seasons bar over episode thumbnails (anime) or Tankobon's volume
 // layout with read volumes folded away (manga). Everything is read through `tankobon-query`; everything that acts
@@ -28,7 +28,7 @@ FocusScope {
     readonly property var guideKeys: [
         { keys: ["↑", "↓"], text: "Move" }, { keys: ["Tab"], text: "List ⇄ the show" },
         { keys: ["→", "←"], text: "Open a folder · seasons · chapters" }, { keys: ["Enter"], text: "Play, read, or open" },
-        { keys: ["Ctrl", "Enter"], text: "The show's page in Tankobon" }, { keys: ["Ctrl", "1…6"], text: "Tabs" },
+        { keys: ["Ctrl", "Enter"], text: "The show's page in Tankobon" }, { keys: ["Ctrl", "1…5"], text: "Tabs" },
         { keys: ["Ctrl", "O"], text: "Open the folder on disk" }, { keys: ["Ctrl", "G"], text: "Get… (Tankobon's Get sheet)" },
         { keys: ["Ctrl", "M"], text: "MyAnimeList" }, { keys: ["Esc"], text: "Back" }
     ]
@@ -157,7 +157,7 @@ FocusScope {
         const enterKey = e.key === Qt.Key_Return || e.key === Qt.Key_Enter
         const arrowsOurs = col === "show" || !query      // while typing, ←/→ move the bar's cursor
         if (enterKey) { enter(!!ctrl); return true }
-        if (ctrl && e.key >= Qt.Key_1 && e.key <= Qt.Key_6) { loadTab(P.TABS[e.key - Qt.Key_1].id); return true }
+        if (ctrl && e.key >= Qt.Key_1 && e.key <= Qt.Key_5) { loadTab(P.TABS[e.key - Qt.Key_1].id); return true }
         if (ctrl && e.key === Qt.Key_O) { chip("folder0") || chip("server-folder"); return true }
         if (ctrl && e.key === Qt.Key_G) { chip("get"); return true }
         if (ctrl && e.key === Qt.Key_M) { chip("mal"); return true }

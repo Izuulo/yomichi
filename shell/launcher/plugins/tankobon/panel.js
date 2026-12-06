@@ -9,7 +9,6 @@ const TABS = [
     { id: "anime", title: "Anime" },
     { id: "manga", title: "Manga" },
     { id: "folders", title: "Folders" },
-    { id: "recent", title: "Recent" },
     { id: "calendar", title: "Calendar" }
 ]
 
@@ -18,8 +17,6 @@ function tabCalls(bin, tab) {
     case "continue": return [[bin, "continue", "--limit", "30"]]
     case "anime": case "manga": return [[bin, "library", tab, "--sort", "activity", "--limit", "300"]]
     case "folders": return [[bin, "folders", "anime"], [bin, "folders", "manga"]]
-    case "recent": return [[bin, "library", "anime", "--sort", "recent", "--limit", "30"],
-                           [bin, "library", "manga", "--sort", "recent", "--limit", "30"]]
     case "calendar": return [[bin, "calendar", "--days", "7"]]
     default: return []
     }
@@ -101,11 +98,6 @@ function listRows(tab, answers, now, folder) {
         }
         return fs.map(folderRow)
     }
-    if (tab === "recent") {
-        const newest = a => a && !a.error && Array.isArray(a.items)
-            ? a.items.slice().sort((x, y) => (y.addedAt || 0) - (x.addedAt || 0)) : []
-        return byKind(newest(answers[0]), newest(answers[1]))
-    }
     const ok = answers.filter(a => a && !a.error)
     if (!ok.length) return []
     if (tab === "continue") return byKind(ok[0].watching || [], ok[0].reading || [])
@@ -133,7 +125,7 @@ function listRows(tab, answers, now, folder) {
     return items.map(it => showRow(it))
 }
 
-// Continue and Recent: the first SHORT anime under an "Anime" header, then the manga under "Manga"; an empty kind
+// Continue: the first SHORT anime under an "Anime" header, then the manga under "Manga"; an empty kind
 // gets no header.
 const SHORT = 5
 function byKind(anime, manga) {
