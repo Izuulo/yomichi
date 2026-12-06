@@ -19,7 +19,7 @@ test("a v1 save migrates to v3 without losing anything", () => {
   assert.equal(r.status, "ok")
   assert.equal(r.migrated, true)
   const s = plain(r.state)
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.deepEqual(s.team.map(({ ivs, evs, ...core }) => core), V1.team)
   assert.deepEqual(s.team[0].ivs, plain(St.ivs(42, 1)))
   assert.equal(s.box, undefined)
@@ -71,12 +71,12 @@ test("v2 fields that are junk get their defaults; seen includes caught", () => {
 })
 
 test("a save from v4 opens read-only", () => {
-  assert.equal(P.fromText(JSON.stringify({ ...V1, version: 4 }), "2026-12-06", NOW, 1).status, "newer")
+  assert.equal(P.fromText(JSON.stringify({ ...V1, version: 5 }), "2026-12-06", NOW, 1).status, "newer")
 })
 
-test("newGame is v3 with the starter seen and caught", () => {
+test("newGame is v4 with the starter seen and caught", () => {
   const s = plain(P.newGame("2026-12-06", 0, 1, { shiny: false, nature: "Hardy" }, DEX, NOW, 9).state)
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.deepEqual(s.seen, [1])
   assert.deepEqual(s.caught, [1])
   assert.equal(s.wallet, 1000)

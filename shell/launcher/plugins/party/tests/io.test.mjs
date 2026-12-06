@@ -67,7 +67,7 @@ test("fromText: broken saves are broken, newer ones read-only", () => {
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, start: "yesterday" })).status, "broken")
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, team: [] })).status, "broken")
   assert.equal(P.fromText(JSON.stringify({ ...GOOD, team: [{ uid: 1 }] })).status, "broken")
-  const newer = P.fromText(JSON.stringify({ ...GOOD, version: 4 }))
+  const newer = P.fromText(JSON.stringify({ ...GOOD, version: 5 }))
   assert.equal(newer.status, "newer")
   assert.equal(newer.state.team.length, 1)
 })

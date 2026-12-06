@@ -5,6 +5,8 @@
 // Ideas from pocket-dots' poke-team (github.com/diegoMalagrida/pocket-dots); our own code.
 .import "stats.js" as Stats
 .import "box.js" as Box
+.import "moves.js" as Moves
+.import "tactics.js" as Tactics
 
 // ---- pace: one place to tune it ----
 var PACE = {
@@ -141,7 +143,7 @@ function newGame(today, baseline, species, dice, dex, nowMs, seed) {
     const err = joinError(species, dex)
     if (err) return { error: err }
     const state = Object.assign({
-        version: 3, start: today, baseline: Math.max(0, baseline || 0),
+        version: 4, start: today, baseline: Math.max(0, baseline || 0),
         xpHanded: 0, contributions: 0, expShare: false, nextUid: 2,
         lastSync: "", lastError: "",
         team: [member(1, species, dice, today, { how: "starter", route: "", level: PACE.joinLevel, date: today },
@@ -190,6 +192,7 @@ function choices(m, dex, bag) {
 // branched ones as waiting. Never takes a stone evolution (choices without a bag). Changes `m`, `s.seen` and
 // `s.caught`, pushes events.
 function settle(s, m, dex, events) {
+    Moves.catchUp(m, dex, events)
     for (;;) {
         const e = dex ? dex[m.species] : null
         if (!e || !e.evolves || !e.evolves.length) return
@@ -204,6 +207,7 @@ function settle(s, m, dex, events) {
         m.waiting = false
         addCaught(s, m.species)
         events.push({ type: "evolved", uid: m.uid, from: from, to: m.species })
+        Moves.onEvolve(m, dex, events)
     }
 }
 
@@ -284,6 +288,7 @@ function evolve(state, uid, to, dex) {
     m.species = to
     m.waiting = false
     addCaught(s, to)
+    Moves.onEvolve(m, dex, events)
     settle(s, m, dex, events)
     return { state: s, events: events }
 }
@@ -377,6 +382,25 @@ function validMember(m) {
         && Number.isInteger(m.level) && m.level >= 1 && m.level <= PACE.maxLevel && typeof m.xp === "number"
 }
 var MET_HOW = ["starter", "caught", "hatched", "bought", "joined", "cheat"]
+var STATUSES = ["", "brn", "psn", "tox", "par", "slp", "frz"]
+function isShare(x) { return typeof x === "number" && x >= 0 && x <= 1 }   // (share() is the XP split)
+function validMoves(a) {
+    return Array.isArray(a) && a.length <= 4 && a.every(function (x) {
+        return x && Number.isInteger(x.id) && x.id > 0 && isShare(x.pp) })
+}
+// The battle fields (save v4) that are good; missing means full HP and PP, no status.
+function battleFields(m, out) {
+    if (validMoves(m.moves)) {
+        out.moves = m.moves.map(function (x) { return { id: x.id, pp: x.pp } })
+        if (Number.isInteger(m.learnedTo) && m.learnedTo > 0) out.learnedTo = m.learnedTo
+    }
+    if (isShare(m.hp)) out.hp = m.hp
+    if (STATUSES.indexOf(m.status) > 0) out.status = m.status
+    if (typeof m.statusAt === "number" && m.statusAt > 0) out.statusAt = m.statusAt
+    if (typeof m.hpAt === "number" && m.hpAt > 0) out.hpAt = m.hpAt
+    if (m.fainted === true) out.fainted = true
+    return out
+}
 function sixInts(o, max) {
     if (!o || typeof o !== "object" || Array.isArray(o)) return false
     return Stats.KEYS.every(function (k) { return Number.isInteger(o[k]) && o[k] >= 0 && o[k] <= max })
@@ -395,6 +419,7 @@ function fillMember(m, seed) {
                   ivs: sixInts(m.ivs, Stats.IV_MAX) ? pick6(m.ivs) : Stats.ivs((seed || 0) >>> 0, m.uid),
                   evs: sixInts(m.evs, Stats.EV_MAX) && Stats.evTotal(m.evs) <= Stats.EV_TOTAL ? pick6(m.evs) : Stats.zeroEvs() }
     if (validMet(m.met)) out.met = { how: m.met.how, route: m.met.route, level: m.met.level, date: m.met.date }
+    battleFields(m, out)
     return out
 }
 
@@ -446,7 +471,7 @@ function fromText(text, today, nowMs, seed) {
     const version = Number(raw.version) || 1
     const contributions = Math.max(0, Number(raw.contributions) || 0)
     const s = {
-        version: 3, start: today && raw.start > today ? today : raw.start,
+        version: 4, start: today && raw.start > today ? today : raw.start,
         baseline: Math.max(0, Number(raw.baseline) || 0),
         xpHanded: Math.max(0, Number(raw.xpHanded) || 0),
         contributions: contributions,
@@ -457,6 +482,7 @@ function fromText(text, today, nowMs, seed) {
     }
     const d = v2Defaults(nowMs, seed, contributions)
     Object.assign(s, version >= 2 ? readV2(raw, d) : d)
+    if (raw.tactics !== undefined) s.tactics = Tactics.read(raw.tactics)
     // Members after the seed: a member without IVs gets them from the save's own seed, so every load agrees.
     const fill = function (m) { return fillMember(m, s.seed) }
     s.team = raw.team.map(fill)
@@ -478,7 +504,7 @@ function fromText(text, today, nowMs, seed) {
     if (version < 2) for (const id of ints(raw.owned)) addCaught(s, id)
     for (const id of s.caught.slice()) addSeen(s, id)
     for (const m of all) addCaught(s, m.species)
-    return { status: version > 3 ? "newer" : "ok", state: s, migrated: version < 3 }
+    return { status: version > 4 ? "newer" : "ok", state: s, migrated: version < 4 }
 }
 
 // The active save (the party-slot file's text): only "test" means the test save, anything else the real one.
