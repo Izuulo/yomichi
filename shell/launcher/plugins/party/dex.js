@@ -1,6 +1,6 @@
 .pragma library
 // Lookups over the cached Pokédex (~/.cache/yoru/pokemon/dex.json, built by scripts/party-fetch.mjs):
-// { "25": { name, types, genus, text, from, evolves: [{ to, level, how }] } }.
+// { "25": { name, types, genus, text, from, captureRate, legendary, mythical, evolves: [{ to, level, how }] } }.
 .import "../../lib/match.js" as Match
 
 // The series' usual type colours.
@@ -32,6 +32,11 @@ function ids(dex) {
 function name(dex, id) { return dex && dex[id] ? dex[id].name : "#" + id }
 function number(id) { return "#" + String(id).padStart(3, "0") }
 function canJoin(dex, id) { return !!(dex && dex[id] && !dex[id].from) }
+// True when the dex was built before catch rates and legendary flags (party-fetch.mjs tops it up).
+function needsTopUp(dex) {
+    const keys = Object.keys(dex || {})
+    return keys.length > 0 && keys.some(function (k) { return !dex[k] || typeof dex[k].captureRate !== "number" })
+}
 
 // Best matches for `term` by name, or the one Pokémon when it's a number ("25", "#025").
 // joinable: only species that may join (first of their chain).

@@ -17,6 +17,8 @@ var PACE = {
     joinLevel: 5,
     shinyOdds: 64,
     nickMax: 12,
+    moneyPer: 100,      // ₽ per contribution, handed out at sync like the XP
+    recentDays: 3,      // days of the calendar kept in state.recent (the idle pace reads them)
     teamSize: 6
 }
 
@@ -164,15 +166,21 @@ function addXp(m, xp) {
     return { member: n, from: from }
 }
 
-// The evolutions this member has reached.
-function choices(m, dex) {
+// Stone evolutions ("thunder-stone") don't go by level: with that stone in the bag they're open at any level.
+function isStone(how) { return /-stone$/.test(how || "") }
+
+// The evolutions this member can take: those whose level it reached, and stone ones whose stone is in `bag`.
+function choices(m, dex, bag) {
     const e = dex ? dex[m.species] : null
     if (!e || !e.evolves) return []
-    return e.evolves.filter(function (v) { return m.level >= v.level })
+    return e.evolves.filter(function (v) {
+        return isStone(v.how) ? !!(bag && bag[v.how] > 0) : m.level >= v.level
+    })
 }
 
 // Evolves single-way members that reached the level (again and again: 15 -> 33 passes two stages) and marks
-// branched ones as waiting. Changes `m`, `s.seen` and `s.caught`, pushes events.
+// branched ones as waiting. Never takes a stone evolution (choices without a bag). Changes `m`, `s.seen` and
+// `s.caught`, pushes events.
 function settle(s, m, dex, events) {
     for (;;) {
         const e = dex ? dex[m.species] : null
@@ -204,8 +212,9 @@ function share(xp, team, expShare) {
     return parts.map(function (p, i) { return Math.floor(p * natureMultiplier(team[i].nature) + 1e-9) })
 }
 
-// One sync: `days` is the contribution calendar ({ date: count }) from the start day on. Hands out the XP earned
-// since the last sync, levels up, evolves and reports. Counts only go up, so days that drop hand out nothing.
+// One sync: `days` is the contribution calendar ({ date: count }) from the start day on. Hands out the XP and ₽
+// earned since the last sync, levels up, evolves and reports. Counts only go up, so days that drop hand out nothing.
+// `state.recent` keeps the calendar's last few days for the idle pace.
 function sync(state, days, dex, today) {
     const s = clone(state)
     const events = []
@@ -214,6 +223,19 @@ function sync(state, days, dex, today) {
     s.xpHanded = Math.max(s.xpHanded, e.xp)
     const oldRank = rank(teamLevel(s))
     s.contributions = Math.max(s.contributions, e.contributions)
+
+    const money = e.contributions * PACE.moneyPer
+    const pay = Math.max(0, money - (s.moneyHanded || 0))
+    s.moneyHanded = Math.max(s.moneyHanded || 0, money)
+    if (pay > 0) {
+        s.wallet = (s.wallet || 0) + pay
+        events.push({ type: "money", amount: pay })
+    }
+    s.recent = {}
+    for (let i = PACE.recentDays - 1; i >= 0; i--) {
+        const d = addDays(today, -i)
+        s.recent[d] = Math.max(0, Number(days[d]) || 0)
+    }
 
     const parts = share(gain, s.team, s.expShare)
     s.team = s.team.map(function (m, i) {
@@ -237,13 +259,18 @@ function find(state, uid) {
     return null
 }
 
+// Takes one of choices(m, dex, state.bag); a stone evolution uses the stone.
 function evolve(state, uid, to, dex) {
     const f = find(state, uid)
     if (!f) return { error: "No such Pokémon" }
     const s = clone(state)
     const m = s[f.where][f.index]
-    const ok = choices(m, dex).some(function (c) { return c.to === to })
-    if (!ok) return { error: speciesName(dex, m.species) + " can't evolve into that" }
+    const c = choices(m, dex, s.bag).filter(function (c) { return c.to === to })[0]
+    if (!c) return { error: speciesName(dex, m.species) + " can't evolve into that" }
+    if (isStone(c.how)) {
+        s.bag[c.how]--
+        if (s.bag[c.how] <= 0) delete s.bag[c.how]
+    }
     const events = [{ type: "evolved", uid: uid, from: m.species, to: to }]
     m.species = to
     m.waiting = false

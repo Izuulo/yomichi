@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the Pokémon party's data from PokéAPI into ~/.cache/yoru/pokemon/ ($PARTY_CACHE):
-//   dex.json            { "25": { name, types, genus, text, from, evolves: [{ to, level, how }] } }
+//   dex.json            { "25": { name, types, genus, text, from, captureRate, legendary, mythical,
+//                                 evolves: [{ to, level, how }] } }
 //   sprites/<id>.gif    animated (gen 5, else Showdown); <id>.png when only a still exists
 //   shiny/<id>.gif      only for the ids given to --shiny (the party asks when a shiny joins or evolves)
 //
@@ -8,12 +9,14 @@
 //   party-fetch.mjs --shiny 25,26   just those shiny sprites
 //   party-fetch.mjs --max 151       only the first 151 (trying it out)
 //
+// A complete dex.json from before catch rates (no `captureRate`) gets its species step again, keeping its types and
+// evolutions (a top-up: ~1025 requests, no chains).
 // Resumable: finished files are skipped, partial ones deleted. Progress goes to stdout as "step n/total" lines
 // (the party face shows the last one). Exit 0 when done, 1 when something is still missing.
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
-import { walkChain, speciesEntry, spriteUrls, idFromUrl } from "./fetchlib.mjs"
+import { walkChain, speciesEntry, spriteUrls, idFromUrl, needsTopUp } from "./fetchlib.mjs"
 
 const API = "https://pokeapi.co/api/v2"
 const TYPES = ["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water",
@@ -76,14 +79,17 @@ async function sprite(dir, id, shiny) {
 async function buildDex() {
   const dexFile = path.join(CACHE, "dex.json")
   const partDir = path.join(CACHE, "parts")
-  if (fs.existsSync(dexFile) && Object.keys(JSON.parse(fs.readFileSync(dexFile, "utf8"))).length >= MAX) {
+  const old = fs.existsSync(dexFile) ? JSON.parse(fs.readFileSync(dexFile, "utf8")) : null
+  const topUp = !!old && Object.keys(old).length >= MAX
+  if (topUp && !needsTopUp(old)) {
     say("dex done")
     return true
   }
 
-  // Types: 18 requests cover every Pokémon (/type/fire lists all the fire ones).
+  // Types: 18 requests cover every Pokémon (/type/fire lists all the fire ones). A top-up keeps the old ones.
   const types = {}
-  await pool("types", TYPES, async t => {
+  if (topUp) for (const id in old) types[id] = (old[id].types || []).map((t, i) => [i + 1, t])
+  else await pool("types", TYPES, async t => {
     const j = await getJson(`${API}/type/${t}`)
     for (const p of (j && j.pokemon) || []) {
       const id = idFromUrl(p.pokemon.url)
@@ -91,11 +97,14 @@ async function buildDex() {
     }
   })
 
-  // Species: one request each, kept in parts/ so a second run skips them.
+  // Species: one request each, kept in parts/ so a second run skips them (a part from before catch rates is redone).
+  const done = file => {
+    try { return typeof JSON.parse(fs.readFileSync(file, "utf8")).captureRate === "number" } catch (e) { return false }
+  }
   const ids = Array.from({ length: MAX }, (_, i) => i + 1)
   await pool("species", ids, async id => {
     const file = path.join(partDir, `species-${id}.json`)
-    if (fs.existsSync(file)) return
+    if (done(file)) return
     const s = await getJson(`${API}/pokemon-species/${id}`)
     if (!s) return
     const entry = speciesEntry(s, (types[id] || []).sort((a, b) => a[0] - b[0]).map(x => x[1]))
@@ -107,6 +116,21 @@ async function buildDex() {
   for (const id of ids) {
     const file = path.join(partDir, `species-${id}.json`)
     if (fs.existsSync(file)) dex[id] = JSON.parse(fs.readFileSync(file, "utf8"))
+  }
+
+  // A top-up: the new species fields over the old entries, evolutions kept; entries still missing stay as they were.
+  if (topUp) {
+    for (const id in old) {
+      const part = dex[id]
+      if (part) delete part.chain
+      dex[id] = part && done(path.join(partDir, `species-${id}.json`)) ? { ...old[id], ...part, evolves: old[id].evolves }
+                                                                       : old[id]
+    }
+    writeAtomic(dexFile, JSON.stringify(dex))
+    const complete = !needsTopUp(dex)
+    say(complete ? `dex topped up, ${Object.keys(dex).length} Pokémon` : "dex top-up incomplete")
+    if (complete) fs.rmSync(partDir, { recursive: true, force: true })
+    return complete
   }
   // Types again in case the species part was written by an earlier run without them.
   for (const id in dex) if (!dex[id].types.length && types[id]) dex[id].types = types[id].map(x => x[1])
