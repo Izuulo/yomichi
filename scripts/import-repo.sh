@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Merge another repo into yoru with its history rewritten into a subfolder.
+# Merge another repo into yomichi with its history rewritten into a subfolder.
 #   scripts/import-repo.sh <repo url> <subfolder> <branch prefix> <branch to merge>
 # All of its branches come along as <prefix>/<branch>; <branch to merge> is merged into the current branch.
 set -euo pipefail

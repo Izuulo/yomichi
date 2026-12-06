@@ -1,5 +1,5 @@
 .pragma library
-// Lookups over the cached Pokédex (~/.cache/yoru/pokemon/dex.json, built by scripts/party-fetch.mjs):
+// Lookups over the cached Pokédex (~/.cache/yomichi/pokemon/dex.json, built by scripts/party-fetch.mjs):
 // { "25": { name, types, genus, text, from, captureRate, legendary, mythical, evolves: [{ to, level, how }] } }.
 .import "../../lib/match.js" as Match
 
