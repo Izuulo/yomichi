@@ -10,14 +10,21 @@ Rectangle {
     readonly property bool faceOpen: sp.face !== ""
     readonly property bool hasResults: !faceOpen && !sp.guide && sp.view.items.length > 0   // the guide replaces results
     readonly property bool showPreview: hasResults && sp.selectedItem !== null
-    readonly property int barH: 56
+    // A plugin's Bar.qml (BarHost) can widen the bar on both sides of the text field and make it taller.
+    property int leftInset: barHost.leftW
+    property int rightInset: barHost.rightW
+    Behavior on leftInset { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
+    Behavior on rightInset { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
+    property int barH: Math.max(56, barHost.wantH)
+    Behavior on barH { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     readonly property int listW: 680
     readonly property int previewW: 380
     readonly property int previewMinH: 240   // the preview content is ~190px tall; short lists must not squash it
     readonly property int bodyH: faceOpen ? faceHost.implicitHeight
                                : hasResults ? Math.min(Math.max(results.rowsHeight, showPreview ? previewMinH : 0), 440) : 0
 
-    width: faceOpen ? Math.max(listW, faceHost.implicitWidth) : showPreview ? listW + previewW : listW
+    width: Math.max(faceOpen ? Math.max(listW, faceHost.implicitWidth) : showPreview ? listW + previewW : listW,
+                    listW + leftInset + rightInset)
     height: barH + (bodyH > 0 ? bodyH + 1 : 0)
     Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
@@ -29,7 +36,11 @@ Rectangle {
 
     MouseArea { anchors.fill: parent }   // clicks on the panel must not reach the close-on-click-outside area
 
-    SearchBar { id: bar; sp: panel.sp; api: panel.api; x: 0; y: 0; width: panel.width; height: panel.barH }
+    BarHost { id: barHost; sp: panel.sp; api: panel.api; active: panel.onSpotlightScreen; x: 0; y: 0; width: panel.width; height: panel.barH }
+    SearchBar {
+        id: bar; sp: panel.sp; api: panel.api; x: 0; y: 0; width: panel.width; height: panel.barH
+        leftInset: panel.leftInset; rightInset: panel.rightInset; plugBar: barHost.item
+    }
 
     Rectangle {
         y: panel.barH; width: panel.width; height: 1
@@ -41,14 +52,14 @@ Rectangle {
         id: results
         sp: panel.sp; api: panel.api
         x: 0; y: panel.barH + 1
-        width: panel.listW
+        width: panel.showPreview ? panel.width - panel.previewW : panel.width
         height: Math.max(0, panel.height - panel.barH - 1)
         visible: !panel.faceOpen && !panel.sp.guide
     }
 
     PreviewPane {
         sp: panel.sp; api: panel.api
-        x: panel.listW; y: panel.barH + 1
+        x: panel.width - panel.previewW; y: panel.barH + 1
         width: panel.previewW
         height: Math.max(0, panel.height - panel.barH - 1)
         visible: panel.showPreview

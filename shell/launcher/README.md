@@ -101,6 +101,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `provider` | true | has `Provider.qml` |
 | `preview` | false | has `Preview.qml` |
 | `face` | false | has `Face.qml` |
+| `bar` | false | has `Bar.qml`: shown around the search field while this plugin's prefix is typed |
 | `icon` / `glyph` / `faceTitle` | | for the face's result row and bar placeholder |
 | `sections` | [] | for faces: parts you can search for directly, shown as a path: `[{ "title": "Appearance/Fonts", "arg": "fonts", "glyph"?, "keywords"? }]` gives "Settings/Appearance/Fonts", which opens the face with that `arg` |
 | `hint` | none | grey text shown after the bare prefix (`! Search or enter a URL`) |
@@ -124,6 +125,8 @@ Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle` 
 `activate` needs. For commands, use `core/LatestJob.qml`: `job.request(term, argv)` → `onResult: (term, output) => publish(term, ...)`.
 
 `Preview.qml`: an Item with `property var entry` and `property var api`.
+`Bar.qml`: an Item with `property var api`; set `leftW` / `rightW` (room beside the text field) and `wantH` (bar height,
+≥ 56) and paint those areas yourself; the panel widens to make room. Optional `barKey(event)` → true takes a key first.
 `Face.qml`: an Item/FocusScope with `property var api`; set `implicitWidth` (≥ 680) and `implicitHeight`. Esc folds it back.
 `activate(item, mods)` gets `{ ctrl }`, and an item with `face` plus `faceArg` opens that face with the face's `arg` property set; Ctrl+Enter on it calls `activate` instead.
 Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.

@@ -20,6 +20,7 @@ function normalize(dir, obj) {
         provider: obj.provider !== false,
         preview: obj.preview === true,
         face: obj.face === true,
+        bar: obj.bar === true,        // Bar.qml: paints around the search field while its prefix is typed
         icon: obj.icon ? String(obj.icon) : "",
         glyph: obj.glyph ? String(obj.glyph) : "",
         faceTitle: obj.faceTitle ? String(obj.faceTitle) : name,
