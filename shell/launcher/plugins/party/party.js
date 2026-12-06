@@ -17,6 +17,8 @@ var PACE = {
     joinLevel: 5,
     shinyOdds: 64,
     nickMax: 12,
+    moneyPer: 100,      // ₽ per contribution, handed out at sync like the XP
+    recentDays: 3,      // days of the calendar kept in state.recent (the idle pace reads them)
     teamSize: 6
 }
 
@@ -204,8 +206,9 @@ function share(xp, team, expShare) {
     return parts.map(function (p, i) { return Math.floor(p * natureMultiplier(team[i].nature) + 1e-9) })
 }
 
-// One sync: `days` is the contribution calendar ({ date: count }) from the start day on. Hands out the XP earned
-// since the last sync, levels up, evolves and reports. Counts only go up, so days that drop hand out nothing.
+// One sync: `days` is the contribution calendar ({ date: count }) from the start day on. Hands out the XP and ₽
+// earned since the last sync, levels up, evolves and reports. Counts only go up, so days that drop hand out nothing.
+// `state.recent` keeps the calendar's last few days for the idle pace.
 function sync(state, days, dex, today) {
     const s = clone(state)
     const events = []
@@ -214,6 +217,19 @@ function sync(state, days, dex, today) {
     s.xpHanded = Math.max(s.xpHanded, e.xp)
     const oldRank = rank(teamLevel(s))
     s.contributions = Math.max(s.contributions, e.contributions)
+
+    const money = e.contributions * PACE.moneyPer
+    const pay = Math.max(0, money - (s.moneyHanded || 0))
+    s.moneyHanded = Math.max(s.moneyHanded || 0, money)
+    if (pay > 0) {
+        s.wallet = (s.wallet || 0) + pay
+        events.push({ type: "money", amount: pay })
+    }
+    s.recent = {}
+    for (let i = PACE.recentDays - 1; i >= 0; i--) {
+        const d = addDays(today, -i)
+        s.recent[d] = Math.max(0, Number(days[d]) || 0)
+    }
 
     const parts = share(gain, s.team, s.expShare)
     s.team = s.team.map(function (m, i) {
