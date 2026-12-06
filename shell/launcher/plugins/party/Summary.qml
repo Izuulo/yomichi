@@ -1,6 +1,8 @@
-// The summary page of one Pokémon, over the whole face. Pages: Info (sprite, species, XP, nature, where it was met,
-// the evolution line) and Stats (the six stats with base bar, IVs and EVs). Moves come with milestone B.
-// Keys (Face calls handleKey): Tab / Shift+Tab pages, ←/→ the previous/next Pokémon of `list`, Esc closes.
+// The summary page of one Pokémon, over the whole face (the window grows a little while it's open), laid out like
+// the games' summary in our own style: info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on
+// a platform in the middle with its name plate, the stat hexagon on the right, the evolution line at the bottom.
+// The hexagon has two views like the games: the stats (page 0) and IVs/EVs (page 1). Moves come with milestone B.
+// Keys (Face calls handleKey): Tab / Shift+Tab the hexagon view, ←/→ the previous/next Pokémon of `list`, Esc closes.
 // See docs/specs/2026-12-06-party-box-design.md, "Summary" and "Met".
 import QtQuick
 import "dex.js" as Dex
@@ -18,13 +20,27 @@ FocusScope {
     property string font: api ? api.font : ""
     property var list: []              // the members it was opened on (team, or a box in slot order without gaps)
     property int index: 0
-    property int page: 0               // 0 Info, 1 Stats
+    property int page: 0               // the hexagon: 0 stats, 1 IVs and EVs
     readonly property int pages: 2
     readonly property var member: list && index >= 0 && index < list.length ? list[index] : null
     readonly property int species: member ? member.species : 0
     readonly property var info: species && dex && dex[species] ? dex[species] : null
     readonly property var stats: member ? Stats.all(member, dex) : null
+    // the hexagon's corners, clockwise from the top like the games
+    readonly property var hexKeys: ["hp", "atk", "def", "spe", "spd", "spa"]
+    readonly property var hexNames: ({ hp: "HP", atk: "Attack", def: "Defense", spe: "Speed", spd: "Sp. Def", spa: "Sp. Atk" })
+    readonly property var effect: member ? Stats.natureEffect(member.nature) : ({ up: "", down: "" })
     signal closed()
+
+    // theme
+    readonly property color cOn: c.on_surface || "#e1e2e8"
+    readonly property color cSub: c.on_surface_variant || "#c3c7cf"
+    readonly property color cPrimary: c.primary || "#aec9eb"
+    readonly property color cUp: "#ff8a80"                       // the games mark the raised stat red …
+    readonly property color cDown: "#82b1ff"                     // … and the lowered one blue
+    readonly property color cType: info && info.types && info.types.length ? Dex.typeColor(info.types[0]) : cPrimary
+    readonly property color cRow: c.surface_container_high || "#272a2f"
+    readonly property color cLabel: Qt.tint(cRow, Qt.alpha(cPrimary, 0.14))
 
     function handleKey(event) {
         const k = event.key
@@ -51,25 +67,18 @@ FocusScope {
                           : st.length > 3 ? st.map(s => Dex.name(dex, s.id)).join(", ")
                           : st.map(s => Dex.name(dex, s.id) + " " + Dex.howText(s)).join(" / ")).join("  →  ")
     }
-    function headText() {
-        if (!member) return ""
-        return Dex.number(species) + " · " + Dex.name(dex, species) + (info && info.genus ? " · " + info.genus : "")
-    }
-    function xpText() {
-        if (!member) return ""
-        if (member.level >= 100) return "Top level"
-        return member.xp + " / " + Party.levelCost(member.level) + " XP to Lv " + (member.level + 1)
+    function toNext() {
+        if (!member || member.level >= 100) return 0
+        return Math.max(0, Party.levelCost(member.level) - member.xp)
     }
     function xpFrac() {
         if (!member || member.level >= 100) return 1
         const need = Party.levelCost(member.level)
         return need > 0 ? Math.max(0, Math.min(1, member.xp / need)) : 0
     }
-    function natureText() {
-        if (!member) return ""
-        const e = Stats.natureEffect(member.nature)
-        if (!e.up) return member.nature + " · no stat changes"
-        return member.nature + " · +" + Stats.NAMES[e.up] + " −" + Stats.NAMES[e.down]
+    function natureNote() {
+        if (!effect.up) return "no stat changes"
+        return "▲ " + Stats.SHORT[effect.up] + "  ▼ " + Stats.SHORT[effect.down]
     }
     function routeName(id) {
         const r = Routes.route(id)
@@ -78,15 +87,15 @@ FocusScope {
     function metText() {
         if (!member) return ""
         const m = member.met
-        if (!m || !m.how) return "Joined " + member.joined + " · met before records"
+        if (!m || !m.how) return "Before records · " + member.joined
         let t
-        if (m.how === "caught") t = "Caught on " + routeName(m.route) + " at Lv " + m.level
-        else if (m.how === "hatched") t = "Hatched on " + routeName(m.route)
-        else if (m.how === "bought") t = "Bought at the Pokémart at Lv " + m.level
-        else if (m.how === "starter") t = "Your first Pokémon"
-        else if (m.how === "joined") t = "Joined your team at Lv " + m.level
-        else if (m.how === "cheat") t = "Given by a test cheat"
-        else t = "Joined your team"
+        if (m.how === "caught") t = "Caught · " + routeName(m.route) + " · Lv " + m.level
+        else if (m.how === "hatched") t = "Hatched · " + routeName(m.route)
+        else if (m.how === "bought") t = "Pokémart · Lv " + m.level
+        else if (m.how === "starter") t = "First Pokémon"
+        else if (m.how === "joined") t = "Joined · Lv " + m.level
+        else if (m.how === "cheat") t = "Test cheat"
+        else t = "Joined"
         return t + " · " + (m.date || member.joined)
     }
     function total(o) {
@@ -94,66 +103,68 @@ FocusScope {
         for (const k of Stats.KEYS) t += (o && o[k]) || 0
         return t
     }
+    // How full each corner is: a stat against a strong Pokémon at this level (base 180, top IV and EV, no nature).
+    function statFracs() {
+        if (!stats || !member) return []
+        return hexKeys.map(k => stats[k] / Math.max(1, Stats.stat(k, 180, Stats.IV_MAX, 252, member.level, "Hardy")))
+    }
+    function ivFracs() { return member ? hexKeys.map(k => ((member.ivs && member.ivs[k]) || 0) / Stats.IV_MAX) : [] }
+    function evFracs() { return member ? hexKeys.map(k => ((member.evs && member.evs[k]) || 0) / 252) : [] }
+    function hexNumbers() {
+        if (!member) return []
+        if (page === 1) return hexKeys.map(k => ((member.ivs && member.ivs[k]) || 0) + " · " + ((member.evs && member.evs[k]) || 0))
+        if (!stats) return hexKeys.map(() => "")
+        return hexKeys.map(k => k === "hp" ? stats.hp + " / " + stats.hp : String(stats[k]))
+    }
+    function hexColors() {
+        return hexKeys.map(k => page === 0 && k === effect.up ? cUp : page === 0 && k === effect.down ? cDown : cOn)
+    }
 
-    // quick fade when the page or the Pokémon changes
-    onPageChanged: fade.restart()
-    onIndexChanged: fade.restart()
-    onListChanged: fade.restart()
-    NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 120; easing.type: Easing.OutQuad }
+    // quick fade and a growing hexagon when the Pokémon changes
+    onIndexChanged: { fade.restart(); hexChart.restart() }
+    onListChanged: { fade.restart(); hexChart.restart() }
+    onPageChanged: hexChart.restart()
+    onVisibleChanged: if (visible) { fade.restart(); hexChart.restart() }
+    NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutQuad }
 
     Rectangle {
         anchors.fill: parent
         radius: 18
         color: sum.c.surface_container_low || "#191c20"
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }   // nothing reaches the face below
+        // a soft wash of the first type's colour behind everything
+        Rectangle {
+            anchors.fill: parent
+            radius: 18
+            opacity: 0.10
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: sum.info && sum.info.types ? Dex.typeColor(sum.info.types[0]) : "transparent" }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
     }
 
-    // ---- header: page tabs, hint ----
+    // ---- header ----
     Item {
         id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
-        height: 28
-        Row {
-            spacing: 6
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 20; rightMargin: 20; topMargin: 14 }
+        height: 26
+        Text {
             anchors.verticalCenter: parent.verticalCenter
-            Repeater {
-                model: ["Info", "Stats", "Moves · soon"]
-                Rectangle {
-                    required property string modelData
-                    required property int index
-                    readonly property bool on: index === sum.page
-                    readonly property bool soon: index >= sum.pages
-                    width: tabLabel.implicitWidth + 20
-                    height: 26
-                    radius: 13
-                    color: on ? Qt.alpha(sum.c.primary || "#aec9eb", 0.22)
-                         : tabMouse.containsMouse && !soon ? Qt.alpha(sum.c.surface_container_high || "#272a2f", 0.9) : "transparent"
-                    Text {
-                        id: tabLabel
-                        anchors.centerIn: parent
-                        text: modelData
-                        font.family: sum.font
-                        font.pixelSize: 13
-                        font.weight: on ? Font.DemiBold : Font.Normal
-                        color: on ? (sum.c.primary || "#aec9eb") : (sum.c.on_surface_variant || "#c3c7cf")
-                        opacity: soon ? 0.45 : 1
-                    }
-                    MouseArea {
-                        id: tabMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: !parent.soon
-                        onClicked: sum.page = parent.index
-                    }
-                }
-            }
+            text: "Summary" + (sum.list && sum.list.length > 1 ? "   " + (sum.index + 1) + " / " + sum.list.length : "")
+            font.family: sum.font
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            color: sum.cSub
         }
         Text {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: "←/→ next · Tab page · Esc back"
+            text: "←/→ Pokémon · Tab stats / IVs·EVs · Esc back"
             font.family: sum.font
             font.pixelSize: 11
-            color: sum.c.on_surface_variant || "#c3c7cf"
+            color: sum.cSub
             opacity: 0.7
         }
     }
@@ -161,7 +172,7 @@ FocusScope {
     Item {
         id: body
         anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom
-                  leftMargin: 20; rightMargin: 20; topMargin: 12; bottomMargin: 16 }
+                  leftMargin: 20; rightMargin: 20; topMargin: 10; bottomMargin: 16 }
 
         Text {
             anchors.centerIn: parent
@@ -169,217 +180,272 @@ FocusScope {
             text: "No Pokémon here"
             font.family: sum.font
             font.pixelSize: 13
-            color: sum.c.on_surface_variant || "#c3c7cf"
+            color: sum.cSub
         }
 
-        // ---- Info ----
-        Item {
-            anchors.fill: parent
-            visible: !!sum.member && sum.page === 0
-            Column {
-                id: leftCol
-                width: 180
-                spacing: 6
-                PokeSprite {
-                    width: 160; height: 160
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    cache: sum.cache
-                    species: sum.species
-                    shiny: !!(sum.member && sum.member.shiny)
-                    playing: true
-                    glyphColor: sum.c.on_surface_variant || "#888888"
-                    glyphFont: sum.api ? sum.api.monoFont : glyphFont
-                }
-                Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: sum.member ? (sum.member.shiny ? "✨ " : "") + Party.displayName(sum.member, sum.dex) : ""
-                    font.family: sum.font
-                    font.pixelSize: 18
-                    font.weight: Font.DemiBold
-                    color: sum.c.on_surface || "#e1e2e8"
-                }
-            }
-            Column {
-                anchors { left: leftCol.right; leftMargin: 20; right: parent.right; top: parent.top }
-                spacing: 8
-                Text {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: sum.headText()
-                    font.family: sum.font
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
-                    color: sum.c.on_surface || "#e1e2e8"
-                }
-                TypePills {
-                    visible: !!sum.info
-                    types: sum.info ? sum.info.types : []
-                    font: sum.font
-                    size: 12
-                }
-                Text {
-                    text: sum.member ? "Lv " + sum.member.level : ""
-                    font.family: sum.font
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                    color: sum.c.on_surface || "#e1e2e8"
-                }
-                Column {
-                    width: parent.width
-                    spacing: 3
-                    Rectangle {
-                        width: Math.min(parent.width, 320)
-                        height: 6
-                        radius: 3
-                        color: Qt.alpha(sum.c.on_surface_variant || "#c3c7cf", 0.2)
-                        Rectangle {
-                            width: parent.width * sum.xpFrac()
-                            height: parent.height
-                            radius: 3
-                            color: sum.c.primary || "#aec9eb"
-                        }
-                    }
+        // ---- left: info rows ----
+        Column {
+            id: infoCol
+            visible: !!sum.member
+            width: 270
+            anchors { left: parent.left; top: parent.top }
+            spacing: 6
+
+            component InfoRow: Rectangle {
+                id: ir
+                property string label: ""
+                property string value: ""
+                property string note: ""
+                default property alias extra: slot.data
+                width: infoCol.width
+                height: 34
+                radius: 10
+                color: sum.cRow
+                Rectangle {
+                    id: lbl
+                    width: 104
+                    height: parent.height
+                    radius: 10
+                    color: sum.cLabel
+                    Rectangle { anchors.right: parent.right; width: 10; height: parent.height; color: sum.cLabel }   // square right edge
                     Text {
-                        text: sum.xpText()
+                        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                        text: ir.label
                         font.family: sum.font
-                        font.pixelSize: 11
-                        color: sum.c.on_surface_variant || "#c3c7cf"
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: sum.cPrimary
                     }
                 }
-                Text {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: sum.natureText()
-                    font.family: sum.font
-                    font.pixelSize: 13
-                    color: sum.c.on_surface || "#e1e2e8"
-                }
-                Text {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: sum.metText()
-                    font.family: sum.font
-                    font.pixelSize: 13
-                    color: sum.c.on_surface || "#e1e2e8"
-                }
-                Text {
-                    visible: !!(sum.member && sum.member.waiting)
-                    text: "Ready to evolve"
-                    font.family: sum.font
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    color: sum.c.tertiary || "#d6bee4"
-                }
-                Text {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    visible: !!sum.info
-                    text: sum.info ? sum.lineText() : ""
-                    font.family: sum.font
-                    font.pixelSize: 11
-                    color: sum.c.on_surface_variant || "#c3c7cf"
-                }
-            }
-        }
-
-        // ---- Stats ----
-        Item {
-            anchors.fill: parent
-            visible: !!sum.member && sum.page === 1
-            Text {
-                anchors.centerIn: parent
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                visible: !sum.stats
-                text: "Stats need a Pokédex update: click the red bar at the bottom of the party"
-                font.family: sum.font
-                font.pixelSize: 13
-                color: sum.c.on_surface_variant || "#c3c7cf"
-            }
-            Column {
-                visible: !!sum.stats
-                width: parent.width
-                spacing: 10
-                Repeater {
-                    model: Stats.KEYS
-                    Item {
-                        id: row
-                        required property string modelData
-                        required property int index
-                        readonly property var effect: sum.member ? Stats.natureEffect(sum.member.nature) : ({ up: "", down: "" })
-                        readonly property bool up: effect.up === modelData
-                        readonly property bool down: effect.down === modelData
-                        readonly property color tone: up ? (sum.c.primary || "#aec9eb") : down ? (sum.c.error || "#ffb4ab") : (sum.c.on_surface || "#e1e2e8")
-                        readonly property int base: sum.info && sum.info.stats ? sum.info.stats[index] || 0 : 0
+                Item {
+                    id: slot
+                    anchors { left: lbl.right; right: parent.right; leftMargin: 10; rightMargin: 12; top: parent.top; bottom: parent.bottom }
+                    Column {
+                        visible: ir.value !== "" || ir.note !== ""
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         width: parent.width
-                        height: 22
                         Text {
-                            id: statName
-                            width: 110
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Stats.NAMES[row.modelData] + (row.up ? " ▲" : row.down ? " ▼" : "")
+                            width: parent.width
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideLeft
+                            visible: ir.value !== ""
+                            text: ir.value
                             font.family: sum.font
                             font.pixelSize: 13
-                            color: row.tone
+                            font.weight: Font.DemiBold
+                            color: sum.cOn
                         }
                         Text {
-                            id: statValue
-                            anchors { left: statName.right; verticalCenter: parent.verticalCenter }
-                            width: 48
+                            width: parent.width
                             horizontalAlignment: Text.AlignRight
-                            text: sum.stats ? sum.stats[row.modelData] : ""
+                            elide: Text.ElideRight
+                            visible: ir.note !== ""
+                            text: ir.note
                             font.family: sum.font
-                            font.pixelSize: 14
-                            font.weight: Font.Bold
-                            color: row.tone
-                        }
-                        Rectangle {
-                            id: barBack
-                            anchors { left: statValue.right; leftMargin: 14; right: ivText.left; rightMargin: 14
-                                      verticalCenter: parent.verticalCenter }
-                            height: 8
-                            radius: 4
-                            color: Qt.alpha(sum.c.on_surface_variant || "#c3c7cf", 0.18)
-                            Rectangle {
-                                width: parent.width * Math.min(1, row.base / 255)
-                                height: parent.height
-                                radius: 4
-                                color: row.up ? (sum.c.primary || "#aec9eb") : row.down ? (sum.c.error || "#ffb4ab")
-                                     : (sum.c.secondary || sum.c.primary || "#bcc7db")
-                                opacity: 0.85
-                            }
-                        }
-                        Text {
-                            id: ivText
-                            anchors { right: evText.left; verticalCenter: parent.verticalCenter }
-                            width: 56
-                            text: "IV " + ((sum.member && sum.member.ivs && sum.member.ivs[row.modelData]) || 0)
-                            font.family: sum.font
-                            font.pixelSize: 12
-                            color: sum.c.on_surface_variant || "#c3c7cf"
-                        }
-                        Text {
-                            id: evText
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            width: 60
-                            text: "EV " + ((sum.member && sum.member.evs && sum.member.evs[row.modelData]) || 0)
-                            font.family: sum.font
-                            font.pixelSize: 12
-                            color: sum.c.on_surface_variant || "#c3c7cf"
+                            font.pixelSize: 10
+                            color: sum.cSub
                         }
                     }
                 }
-                Item { width: 1; height: 4 }
-                Text {
-                    text: sum.member ? "EVs " + Stats.evTotal(sum.member.evs) + " / " + Stats.EV_TOTAL
-                                       + " · IVs total " + sum.total(sum.member.ivs) + " / " + (Stats.IV_MAX * 6) : ""
-                    font.family: sum.font
-                    font.pixelSize: 12
-                    color: sum.c.on_surface_variant || "#c3c7cf"
+            }
+
+            InfoRow { label: "Pokédex No."; value: sum.member ? Dex.number(sum.species).slice(1) : "" }
+            InfoRow { label: "Name"; value: sum.member ? Dex.name(sum.dex, sum.species) : "" }
+            InfoRow {
+                label: "Type"
+                TypePills {
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    types: sum.info ? sum.info.types : []
+                    font: sum.font
+                    size: 11
                 }
+            }
+            InfoRow { label: "Nature"; height: 40; value: sum.member ? sum.member.nature : ""; note: sum.member ? sum.natureNote() : "" }
+            InfoRow { label: "Met"; height: 40; value: sum.metText().split(" · ").slice(0, -1).join(" · "); note: sum.metText().split(" · ").slice(-1)[0] }
+            Item { width: 1; height: 4 }
+            InfoRow { label: "Exp. Points"; value: sum.member ? String(sum.member.xp) : "" }
+            InfoRow {
+                label: "To Next Lv."
+                height: 44
+                value: sum.member ? (sum.member.level >= 100 ? "Top level" : String(sum.toNext())) : ""
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 5 }
+                    height: 4
+                    radius: 2
+                    color: Qt.alpha(sum.cSub, 0.2)
+                    Rectangle { width: parent.width * sum.xpFrac(); height: parent.height; radius: 2; color: sum.cPrimary }
+                }
+            }
+        }
+
+        // ---- right: the hexagon ----
+        Item {
+            id: hexSide
+            visible: !!sum.member
+            width: 290
+            anchors { right: parent.right; top: parent.top; bottom: evoStrip.top; bottomMargin: 10 }
+            Row {
+                id: hexTabs
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 6
+                Repeater {
+                    model: ["Stats", "IVs · EVs"]
+                    Rectangle {
+                        required property string modelData
+                        required property int index
+                        readonly property bool on: index === sum.page
+                        width: tl.implicitWidth + 20
+                        height: 24
+                        radius: 12
+                        color: on ? Qt.alpha(sum.cPrimary, 0.22) : tm.containsMouse ? Qt.alpha(sum.cRow, 0.9) : "transparent"
+                        Text {
+                            id: tl
+                            anchors.centerIn: parent
+                            text: modelData
+                            font.family: sum.font
+                            font.pixelSize: 12
+                            font.weight: parent.on ? Font.DemiBold : Font.Normal
+                            color: parent.on ? sum.cPrimary : sum.cSub
+                        }
+                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: sum.page = parent.index }
+                    }
+                }
+            }
+            HexChart {
+                id: hexChart
+                anchors { left: parent.left; right: parent.right; top: hexTabs.bottom; bottom: hexFoot.top; topMargin: 4 }
+                values: sum.page === 0 ? sum.statFracs() : sum.ivFracs()
+                values2: sum.page === 1 ? sum.evFracs() : []
+                labels: sum.hexKeys.map(k => sum.hexNames[k])
+                numbers: sum.hexNumbers()
+                labelColors: sum.hexColors()
+                fill: sum.page === 0 ? sum.cType : sum.cPrimary
+                fill2: sum.cType
+                ring: sum.cSub
+                textColor: sum.cOn
+                subColor: sum.cSub
+                font: sum.font
+            }
+            Text {
+                anchors.centerIn: hexChart
+                width: 150
+                visible: sum.page === 0 && !sum.stats
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: "Stats need a Pokédex update: click the red bar at the bottom of the party"
+                font.family: sum.font
+                font.pixelSize: 11
+                color: sum.cSub
+            }
+            Text {
+                id: hexFoot
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                text: !sum.member ? ""
+                      : sum.page === 0 ? (sum.stats ? "Total " + sum.total(sum.stats) : "")
+                      : "IVs " + sum.total(sum.member.ivs) + " / " + (Stats.IV_MAX * 6) + "   ·   EVs " + Stats.evTotal(sum.member.evs) + " / " + Stats.EV_TOTAL
+                font.family: sum.font
+                font.pixelSize: 12
+                color: sum.cSub
+                Row {   // legend for the IV/EV view
+                    visible: sum.page === 1
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 2 }
+                    spacing: 10
+                    Repeater {
+                        model: [{ t: "IV", col: sum.cPrimary }, { t: "EV", col: sum.cType }]
+                        Row {
+                            required property var modelData
+                            spacing: 4
+                            Rectangle { width: 8; height: 8; radius: 2; color: modelData.col; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: modelData.t; font.family: sum.font; font.pixelSize: 10; color: sum.cSub }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- middle: sprite on a platform, the name plate ----
+        Item {
+            id: stage
+            visible: !!sum.member
+            anchors { left: infoCol.right; right: hexSide.left; top: parent.top; bottom: evoStrip.top; leftMargin: 10; rightMargin: 10; bottomMargin: 10 }
+            Rectangle {   // the platform
+                id: platform
+                width: Math.min(parent.width - 30, 200)
+                height: 30
+                radius: height / 2
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: plate.top; bottomMargin: 18 }
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.alpha(sum.cType, 0.30) }
+                    GradientStop { position: 1.0; color: Qt.alpha(sum.cType, 0.06) }
+                }
+            }
+            PokeSprite {
+                width: 200; height: 200
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: platform.verticalCenter; bottomMargin: -8 }
+                cache: sum.cache
+                species: sum.species
+                shiny: !!(sum.member && sum.member.shiny)
+                playing: true
+                glyphColor: sum.cSub
+                glyphFont: sum.api ? sum.api.monoFont : glyphFont
+            }
+            Rectangle {
+                id: plate
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 56
+                radius: 14
+                color: sum.cRow
+                Column {
+                    anchors { left: parent.left; leftMargin: 14; right: lvText.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    spacing: 1
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: sum.member ? (sum.member.shiny ? "✨ " : "") + Party.displayName(sum.member, sum.dex) : ""
+                        font.family: sum.font
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        color: sum.cOn
+                    }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: sum.member && sum.member.waiting ? "Ready to evolve"
+                              : sum.info && sum.info.genus ? sum.info.genus : ""
+                        visible: text !== ""
+                        font.family: sum.font
+                        font.pixelSize: 11
+                        font.weight: sum.member && sum.member.waiting ? Font.DemiBold : Font.Normal
+                        color: sum.member && sum.member.waiting ? (sum.c.tertiary || "#d6bee4") : sum.cSub
+                    }
+                }
+                Text {
+                    id: lvText
+                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                    text: sum.member ? "Lv " + sum.member.level : ""
+                    font.family: sum.font
+                    font.pixelSize: 16
+                    font.weight: Font.Bold
+                    color: sum.cOn
+                }
+            }
+        }
+
+        // ---- bottom: the evolution line ----
+        Rectangle {
+            id: evoStrip
+            visible: !!sum.member
+            anchors { left: infoCol.right; right: parent.right; bottom: parent.bottom; leftMargin: 10 }
+            height: 34
+            radius: 10
+            color: Qt.alpha(sum.cRow, 0.7)
+            Text {
+                anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
+                text: sum.info ? "Evolution   " + sum.lineText() : ""
+                font.family: sum.font
+                font.pixelSize: 11
+                color: sum.cSub
             }
         }
     }

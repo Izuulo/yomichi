@@ -28,8 +28,8 @@ FocusScope {
     readonly property var st: pv ? pv.state : null
     readonly property var dex: pv ? pv.dex : ({})
     readonly property bool hasDex: !!pv && pv.hasDex
-    implicitWidth: 720
-    implicitHeight: 520
+    implicitWidth: summary.visible ? 860 : 720       // the summary grows the window a little
+    implicitHeight: summary.visible ? 580 : 520
     focus: true
 
     readonly property var tabs: ["Team", "Box", "Bag", "Dex", "Map", "Battle", "Log", "Saves"]

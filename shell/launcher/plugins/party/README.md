@@ -65,9 +65,10 @@ Spec `docs/specs/2026-12-06-party-box-design.md`.
   the two. The mouse does the same by dragging; holding a Pokémon over ◀ or ▶ flips the box. The team keeps at least
   one Pokémon.
 - **Team tab:** drag a card to reorder (slot 1 is the leader); double-click opens the summary.
-- **Summary** (S, or double-click): opens over the face. Pages Info (sprite, number, types, level and XP, nature, met,
-  evolution line) and Stats (each stat with its IV and EV, nature ▲/▼ marked, the EV total). A page for moves comes
-  with milestone B. Tab / Shift+Tab switch
+- **Summary** (S, or double-click): opens over the face, which grows to 860 × 580 meanwhile. Laid out like the games:
+  info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on a platform with its name plate in
+  the middle, a stat hexagon on the right (nature ▲ red, ▼ blue), the evolution line at the bottom. Tab flips the
+  hexagon between the stats and IVs · EVs; ← → the previous / next Pokémon. Moves come with milestone B. Tab / Shift+Tab switch
   pages, ← → the previous / next Pokémon, Esc closes.
 
 ## Stats
@@ -155,7 +156,7 @@ the team's total level.
 | `box.js` | the 32 boxes: find, take, put, move with swaps, wallpapers (pure, tested) |
 | `stats.js`, `dice.js` | natures, IVs, EVs and the stat formula; the seeded dice (pure, tested) |
 | `BoxTab.qml`, `BoxSlot.qml`, `Wallpaper.qml`, `HandCursor.qml` | the Box tab: details, box grid, team strip, drag and drop |
-| `Summary.qml` | the summary page over the face |
+| `Summary.qml`, `HexChart.qml` | the summary page over the face; its stat hexagon |
 | `cheats.js` | the test save's cheats (pure, tested) |
 | `SavesTab.qml` | the Saves tab: switch, reset, archives, cheats |
 | `dex.js` | Pokédex lookups and type colours |
