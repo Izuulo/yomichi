@@ -59,10 +59,30 @@ export function speciesEntry(species, types) {
   }
 }
 
-// A dex.json written before the idle game lacks catch rates and the legendary flags: the species step runs again.
+// The six stats in the games' order, as PokéAPI names them -> our short keys.
+const STAT_KEYS = { "hp": "hp", "attack": "atk", "defense": "def", "special-attack": "spa", "special-defense": "spd",
+                    "speed": "spe" }
+const STAT_ORDER = ["hp", "atk", "def", "spa", "spd", "spe"]
+
+// /pokemon/{id} -> { stats: [hp, atk, def, spa, spd, spe] (base), evYield: { only non-zero keys } }, or null
+// when the response lacks any of the six.
+export function pokemonStats(json) {
+  const by = {}
+  for (const s of (json && json.stats) || []) {
+    const key = STAT_KEYS[s && s.stat && s.stat.name]
+    if (key && typeof s.base_stat === "number") by[key] = s
+  }
+  if (!STAT_ORDER.every(k => by[k])) return null
+  const evYield = {}
+  for (const k of STAT_ORDER) if (by[k].effort > 0) evYield[k] = by[k].effort
+  return { stats: STAT_ORDER.map(k => by[k].base_stat), evYield }
+}
+
+// A dex.json written before the idle game lacks catch rates and the legendary flags, one from before the Box lacks
+// base stats: the species step runs again.
 export function needsTopUp(dex) {
   const entries = Object.values(dex || {})
-  return entries.length > 0 && entries.some(e => !e || typeof e.captureRate !== "number")
+  return entries.length > 0 && entries.some(e => !e || typeof e.captureRate !== "number" || !Array.isArray(e.stats))
 }
 
 // Where a sprite comes from, best first: gen-5 animated, Showdown's animated, then the plain front sprite.

@@ -1,7 +1,7 @@
 // node --test plugins/party/tests
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { idFromUrl, walkChain, speciesEntry, spriteUrls, needsTopUp } from "../scripts/fetchlib.mjs"
+import { idFromUrl, walkChain, speciesEntry, spriteUrls, needsTopUp, pokemonStats } from "../scripts/fetchlib.mjs"
 
 const sp = (id, name) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${id}/` })
 
@@ -73,7 +73,41 @@ test("needsTopUp: a dex without catch rates gets the species step again", () => 
   assert.equal(needsTopUp({}), false)
   assert.equal(needsTopUp({ 1: { name: "Bulbasaur" } }), true)
   assert.equal(needsTopUp({ 1: { captureRate: 45 }, 2: { captureRate: null } }), true)
-  assert.equal(needsTopUp({ 1: { captureRate: 45 }, 2: { captureRate: 0 } }), false)
+  const st = [1, 2, 3, 4, 5, 6]
+  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: st }, 2: { captureRate: 0, stats: st } }), false)
+})
+
+test("needsTopUp: a dex without base stats gets the species step again", () => {
+  assert.equal(needsTopUp({ 1: { captureRate: 45 } }), true)
+  assert.equal(needsTopUp({ 1: { captureRate: 45, stats: [1, 2, 3, 4, 5, 6] } }), false)
+})
+
+const bulbasaurStats = [
+  { base_stat: 45, effort: 0, stat: { name: "hp" } },
+  { base_stat: 49, effort: 0, stat: { name: "attack" } },
+  { base_stat: 49, effort: 0, stat: { name: "defense" } },
+  { base_stat: 65, effort: 1, stat: { name: "special-attack" } },
+  { base_stat: 65, effort: 0, stat: { name: "special-defense" } },
+  { base_stat: 45, effort: 0, stat: { name: "speed" } },
+]
+
+test("pokemonStats: base stats in hp atk def spa spd spe order, EV yield with only non-zero keys", () => {
+  assert.deepEqual(pokemonStats({ stats: bulbasaurStats }), { stats: [45, 49, 49, 65, 65, 45], evYield: { spa: 1 } })
+})
+
+test("pokemonStats: the order comes from the names, not the array", () => {
+  const shuffled = [5, 2, 0, 4, 1, 3].map(i => bulbasaurStats[i])
+  assert.deepEqual(pokemonStats({ stats: shuffled }), { stats: [45, 49, 49, 65, 65, 45], evYield: { spa: 1 } })
+  const speedy = bulbasaurStats.map(s => s.stat.name === "speed" ? { ...s, effort: 2 } :
+                                        s.stat.name === "hp" ? { ...s, effort: 1 } : { ...s, effort: 0 })
+  assert.deepEqual(pokemonStats({ stats: speedy.reverse() }).evYield, { hp: 1, spe: 2 })
+})
+
+test("pokemonStats: missing or incomplete stats give null", () => {
+  assert.equal(pokemonStats(null), null)
+  assert.equal(pokemonStats({}), null)
+  assert.equal(pokemonStats({ stats: [] }), null)
+  assert.equal(pokemonStats({ stats: bulbasaurStats.slice(0, 5) }), null)
 })
 
 test("spriteUrls: gen-5 animated, then Showdown, then the plain sprite", () => {
