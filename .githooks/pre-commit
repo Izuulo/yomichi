@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Refuse commits that contain anything secret-looking.
+exec ~/.local/bin/gitleaks git --pre-commit --staged --redact --no-banner

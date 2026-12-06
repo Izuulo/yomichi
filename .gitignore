@@ -1,3 +1,28 @@
 .claude/
 *.tmp
 .superpowers/
+# --- machine-local (keep in sync with local-files.txt) ---
+config/hypr/colors.lua
+config/hypr/hyprlock-colors.conf
+config/waybar/colors.css
+config/mako/config
+config/fuzzel/colors.ini
+config/kitty/matugen-colors.conf
+config/fastfetch/config.jsonc
+config/cava/config
+config/rofi/colors.rasi
+config/nvim/lua/matugen_colors.lua
+config/luciole/colors.toml
+config/fish/fish_variables
+config/skwd-wall/config.json
+themes/brave-theme/manifest.json
+shell/lockscreen/colors.json
+# --- clutter from in-place edits ---
+*.bak*
+*.pre-*
+backups/
+__pycache__/
+.qmlls.ini
+# --- upstream forks, cloned by external/fetch.sh ---
+/external/*
+!/external/fetch.sh
