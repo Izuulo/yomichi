@@ -114,7 +114,7 @@ function setBar(s, mon, on) {
     return n;
 }
 
-// Bar Settings' module switches: on adds `id` at the end of its default side, off takes it off the bar.
+// Module on/off (the old Bar Settings face's switches; only the tests call it now, edit mode uses lib/edit.js): on adds `id` at the end of its default side, off takes it off the bar.
 function setModule(s, mon, id, on) {
     var m = Modules.byId(id);
     var n = copy(s);
