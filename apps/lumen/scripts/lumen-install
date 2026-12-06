@@ -57,7 +57,7 @@ gtk-update-icon-cache -q "$ICONS" 2>/dev/null || true
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
 if [ -d "$(dirname "$PLUGIN")" ]; then
   if [ "$(readlink -f "$PLUGIN")" = "$PWD/integrations/spotlight/lumen" ]; then
-    :  # already points here (in yoru it's a relative link in the repo); leave it as is
+    :  # already points here (in yomichi it's a relative link in the repo); leave it as is
   elif [ -e "$PLUGIN" ] && [ ! -L "$PLUGIN" ]; then
     echo "Warning: $PLUGIN is a real directory, not a link. Left it alone; remove it to use the repo's plugin."
   else

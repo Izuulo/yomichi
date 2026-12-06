@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the Pokémon party's data from PokéAPI into ~/.cache/yoru/pokemon/ ($PARTY_CACHE):
+// Builds the Pokémon party's data from PokéAPI into ~/.cache/yomichi/pokemon/ ($PARTY_CACHE):
 //   dex.json            { "25": { name, types, genus, text, from, captureRate, legendary, mythical,
 //                                 stats, evYield, learn, evolves: [{ to, level, how }] } }
 //                       stats: base [hp, atk, def, spa, spd, spe]; evYield: { spe: 2 } (only non-zero keys)
@@ -25,7 +25,7 @@ import { walkChain, speciesEntry, spriteUrls, idFromUrl, needsTopUp, pokemonStat
 const API = "https://pokeapi.co/api/v2"
 const TYPES = ["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water",
                "grass", "electric", "psychic", "ice", "dragon", "dark", "fairy"]
-const CACHE = process.env.PARTY_CACHE || path.join(os.homedir(), ".cache/yoru/pokemon")
+const CACHE = process.env.PARTY_CACHE || path.join(os.homedir(), ".cache/yomichi/pokemon")
 const WORKERS = 8
 
 const args = process.argv.slice(2)

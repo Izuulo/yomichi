@@ -8,7 +8,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/quickshell -p %h/yoru/external/skwd-wall/wallfx/shell.qml
+ExecStart=/usr/bin/quickshell -p %h/yomichi/external/skwd-wall/wallfx/shell.qml
 Restart=on-failure
 RestartSec=2
 

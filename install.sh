@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Link yoru into the live system.
-#   ./install.sh all | <component>...   link/copy those components (replaced files go to ~/.yoru-backup/<time>/)
+# Link yomichi into the live system.
+#   ./install.sh all | <component>...   link/copy those components (replaced files go to ~/.yomichi-backup/<time>/)
 #   ./install.sh --check                list live paths that no longer point into this repo
 #   ./install.sh --list                 list components
 # Components: bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external
-# YORU_NO_ACTIONS=1 skips the build/system steps (lumen build, fetching forks, gsettings, rsync of wallpapers).
+# YOMICHI_NO_ACTIONS=1 skips the build/system steps (lumen build, fetching forks, gsettings, rsync of wallpapers).
 set -euo pipefail
 Y=$(cd "$(dirname "$0")" && pwd)
-BK=${YORU_BACKUP:-$HOME/.yoru-backup/$(date +%Y%m%d-%H%M%S)}
+BK=${YOMICHI_BACKUP:-$HOME/.yomichi-backup/$(date +%Y%m%d-%H%M%S)}
 FAILED=0
 ORDER="bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external"
 
@@ -86,8 +86,8 @@ copy() {
   echo "  copied $dest"
 }
 
-actions() {  # build/system steps; skipped with YORU_NO_ACTIONS=1
-  [ "${YORU_NO_ACTIONS:-0}" = 1 ] && return 0
+actions() {  # build/system steps; skipped with YOMICHI_NO_ACTIONS=1
+  [ "${YOMICHI_NO_ACTIONS:-0}" = 1 ] && return 0
   case $1 in
     launcher) echo "  then: systemctl --user daemon-reload && systemctl --user enable --now spotlight-index.timer" ;;
     greeter)  echo "  root step (run yourself): pkexec env HOME=$HOME bash $Y/shell/greeter/install.sh $USER && $Y/shell/greeter/sync.sh" ;;

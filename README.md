@@ -61,8 +61,8 @@ wallpaper colours for monochrome and back.
 ## Install
 
 ```sh
-git clone https://github.com/Izuulo/yomichi.git ~/yoru   # the scripts and units expect ~/yoru
-cd ~/yoru
+git clone https://github.com/Izuulo/yomichi.git ~/yomichi   # the scripts and units expect ~/yomichi
+cd ~/yomichi
 ./install.sh all
 ```
 
@@ -77,8 +77,8 @@ xargs -a packages/flatpak.txt flatpak install -y flathub
 ```
 
 **What it touches.** `install.sh` symlinks each piece into place (`~/.config/<app>` points into the repo, so an
-edit in `~/yoru` is live), builds Lumen and clones the two forks in `external/`. Anything it replaces is moved to
-`~/.yoru-backup/<time>/` first.
+edit in `~/yomichi` is live), builds Lumen and clones the two forks in `external/`. Anything it replaces is moved to
+`~/.yomichi-backup/<time>/` first.
 
 | | |
 |---|---|
@@ -98,7 +98,7 @@ generated from the wallpaper and are not in the repo, so a fresh clone has none 
 ## Update
 
 ```sh
-cd ~/yoru && git pull
+cd ~/yomichi && git pull
 ```
 
 Linked files are live, so a pull is the update. A new piece needs `./install.sh <piece>` once. Restart what changed:
