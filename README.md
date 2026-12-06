@@ -30,12 +30,15 @@ wallpapers, external.
    - repo packages: `sudo pacman -S --needed - < packages/pacman.txt` (drop any the laptop doesn't need, e.g. NVIDIA)
    - AUR: `yay -S --needed - < packages/aur.txt`
    - Flatpak: `xargs -a packages/flatpak.txt flatpak install -y flathub`
+   - `sudo pacman -S --needed gitleaks`: the secret scanner behind the pre-commit hook (`.githooks/pre-commit`) and `scripts/snapshot.sh`.
+     `./install.sh` enables the hook (`core.hooksPath .githooks`), so commits are scanned on every machine.
 4. `./install.sh all`. It links every component into place (and builds Lumen, clones the `external/` forks),
    keeps backups of anything it replaces in `~/.yoru-backup/<time>/`, and prints the root step for the greeter
    for you to run. The udev rules in `system/udev/` are not linked: copy them to `/etc/udev/rules.d/` yourself. One component only: `./install.sh bar`. `./install.sh --check` lists links that don't point into the repo.
 5. Machine-specific fixes:
    - Monitors: `hl.monitor` lines and `MAIN`/`SIDE` in `config/hypr/hyprland.lua`. A laptop has one screen (`eDP-1`); set `SIDE` to nil or drop the linked-workspaces block.
-   - API keys (machine-local, gitignored): `~/.config/skwd-wall/config.json` (wallhaven/steam).
+   - skwd-wall: `cp config/skwd-wall/config.example.json config/skwd-wall/config.json`, then add your API keys (wallhaven/steam).
+     `config.json` is machine-local and gitignored.
    - `shell/overview/shell.qml`: `sideMonitor`.
 6. Log out and in, then pick a wallpaper (Super+Shift+W) so matugen generates the colour files. They are gitignored
    (`local-files.txt`), so a fresh clone has none until you do.

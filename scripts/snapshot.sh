@@ -15,4 +15,10 @@ cp ~/.config/systemsettingsrc themes/kde/
 cp ~/.config/systemd/user/skwd-daemon.service.d/override.conf systemd/skwd-daemon.service.d/
 cp ~/.config/systemd/user/{skwd-wallfx.service,spotlight-index.service,spotlight-index.timer} systemd/
 ./install.sh --check || echo "(re-link the ones above with ./install.sh <component>)"
+# committed history plus the uncommitted changes (gitleaks dir would also flag gitignored machine-local keys and build output)
+if command -v gitleaks >/dev/null; then
+  { gitleaks git --redact --no-banner && gitleaks git --pre-commit --redact --no-banner; } || { echo "snapshot: gitleaks found secrets above; do not commit until they are removed or ignored" >&2; exit 1; }
+else
+  echo "snapshot: WARNING gitleaks is not installed, the secret scan was skipped (pacman -S gitleaks)" >&2
+fi
 git status --short

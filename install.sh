@@ -120,12 +120,16 @@ check() {  # every link must still point into the repo (apps that save by rename
   return $bad
 }
 
+enable_hooks() {  # the gitleaks pre-commit hook lives in .githooks; a fresh clone needs to be pointed at it
+  git -C "$Y" config core.hooksPath .githooks 2>/dev/null || true  # not a git repo (e.g. the test fixture): nothing to do
+}
+
 case ${1:-} in
   ""|-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
   --list) echo "$ORDER" | tr ' ' '\n' ;;
   --check) check ;;
-  all) for c in $ORDER; do install_component "$c"; done ;;
-  *) for c in "$@"; do install_component "$c"; done ;;
+  all) enable_hooks; for c in $ORDER; do install_component "$c"; done ;;
+  *) enable_hooks; for c in "$@"; do install_component "$c"; done ;;
 esac
 [ -d "$BK" ] && echo "replaced files were moved to $BK"
 exit "$FAILED"

@@ -69,4 +69,9 @@ check "failed action: bin still linked" '[ "$(readlink "$H/.local/bin/theme-mode
 check "failed action: reported on stderr" '[[ $out == *"external: action failed, continuing"* ]]'
 check "failed action: exit status non-zero" '[ $st != 0 ]'
 
+# 9. installing points a git checkout at .githooks (and a non-git folder is fine, see the runs above)
+git init -q "$R"
+run bar >/dev/null
+check "core.hooksPath set to .githooks" '[ "$(git -C "$R" config core.hooksPath)" = .githooks ]'
+
 echo; [ $fails = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

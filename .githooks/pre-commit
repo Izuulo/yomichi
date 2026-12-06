@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-# Refuse commits that contain anything secret-looking.
-exec ~/.local/bin/gitleaks git --pre-commit --staged --redact --no-banner
+# Refuse commits that contain anything secret-looking. (install.sh points core.hooksPath at .githooks.)
+g=$(command -v gitleaks || echo ~/.local/bin/gitleaks)
+[ -x "$g" ] || { echo "pre-commit: gitleaks not found; install it (sudo pacman -S gitleaks)" >&2; exit 1; }
+exec "$g" git --pre-commit --staged --redact --no-banner
