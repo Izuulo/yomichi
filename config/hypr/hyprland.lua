@@ -113,6 +113,10 @@ hl.animation({ leaf = "border",      enabled = true, speed = 2.5, bezier = "std"
 -- Autostart
 ---------------------------------------------------------------------------
 hl.on("hyprland.start", function()
+    -- Hand the login password to the PAM-started ksecretd so KWallet unlocks itself.
+    -- Plasma does this via XDG autostart; Hyprland doesn't, so without it the PAM daemon
+    -- hangs, apps D-Bus-activate a second, locked ksecretd, and Brave/Electron logins break.
+    hl.exec_cmd("/usr/lib/pam_kwallet_init")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
