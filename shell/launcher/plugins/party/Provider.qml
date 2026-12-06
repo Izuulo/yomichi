@@ -529,6 +529,12 @@ ProviderBase {
     }
     // The Pokédex lacks catch rates or base stats (downloaded before them): the red bar offers the top-up.
     readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex, moves)
+    // nobody in the lineup can fight: the team rests (idle.js heals them over time) and the bar's scene says so
+    readonly property bool resting: {
+        if (!state) return false
+        const team = Tactics.lineup(state).map(uid => Tactics.onTeam(state, uid)).filter(m => !!m)
+        return team.length > 0 && !team.some(m => Tactics.canFight(m))
+    }
 
     // ---- downloading the Pokédex ----
     function fetchData() {

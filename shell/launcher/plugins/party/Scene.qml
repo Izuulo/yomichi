@@ -16,6 +16,7 @@ Item {
     property color edge: "#40ffffff"
     property var event: null             // the Provider's lastEvent: a wild Pokémon pops up next to the trainer
     property var battle: null            // the Provider's lastBattle: replayed once, round by round
+    property bool resting: false         // everyone in the lineup fainted: the trainer waits until someone is back
 
     readonly property var look: T.theme(route)
     readonly property bool live: visible && (!Window.window || Window.window.visible)
@@ -31,7 +32,8 @@ Item {
         onRunningChanged: last = 0
         onTriggered: {
             const now = Date.now()
-            if (last && !scene.replaying) scene.t += Math.min(0.1, (now - last) / 1000) * scene.pace   // they stop to fight
+            if (last && !scene.replaying && !scene.resting)                                        // they stop to fight and to rest
+                scene.t += Math.min(0.1, (now - last) / 1000) * scene.pace
             last = now
             canvas.requestPaint()
         }
@@ -389,5 +391,24 @@ Item {
         color: "#ffffff"
         style: Text.Outline
         styleColor: "#20242c"
+    }
+
+    // the team is resting (Provider.resting): a pill over the scene, the trainer stands still
+    Rectangle {
+        visible: scene.resting && !scene.replaying
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 6
+        width: restText.implicitWidth + 16
+        height: 20
+        radius: 10
+        color: "#a020242c"
+        Text {
+            id: restText
+            anchors.centerIn: parent
+            text: "Zz Resting"
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: "#ffffff"
+        }
     }
 }
