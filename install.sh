@@ -1,49 +1,129 @@
 #!/usr/bin/env bash
-# Deploy this repo onto a (new) machine. Anything it would overwrite is moved to ~/.dotfiles-backup/<timestamp>/ first.
-# Root-level bits (SDDM theme, udev rules) are only printed, never run.
+# Link yoru into the live system.
+#   ./install.sh all | <component>...   link/copy those components (replaced files go to ~/.yoru-backup/<time>/)
+#   ./install.sh --check                list live paths that no longer point into this repo
+#   ./install.sh --list                 list components
+# Components: bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external
+# YORU_NO_ACTIONS=1 skips the build/system steps (lumen build, fetching forks, gsettings, rsync of wallpapers).
 set -euo pipefail
-cd "$(dirname "$0")"
-BK=~/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)
+Y=$(cd "$(dirname "$0")" && pwd)
+BK=${YORU_BACKUP:-$HOME/.yoru-backup/$(date +%Y%m%d-%H%M%S)}
+ORDER="bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external"
 
-put() {  # put <src in repo> <dest>
-  local src=$1 dest=$2
-  if [ -e "$dest" ] || [ -L "$dest" ]; then mkdir -p "$BK/$(dirname "${dest#$HOME/}")"; mv "$dest" "$BK/${dest#$HOME/}"; fi
-  mkdir -p "$(dirname "$dest")"
-  cp -a "$src" "$dest"
-  echo "  $dest"
+# component  path-in-repo  path-under-$HOME   (live symlinks: edits in the repo are live)
+links() {
+  cat <<'EOT'
+bar        shell/bar          .config/quickshell/menubar
+launcher   shell/launcher     .config/quickshell/spotlight
+lockscreen shell/lockscreen   .config/quickshell/lockscreen
+greeter    shell/greeter      .config/quickshell/greeter
+overview   shell/overview     .config/quickshell/overview
+themes     themes/matugen     .config/matugen
+themes     themes/Kvantum     .config/Kvantum
+themes     themes/brave-theme .config/brave-theme
+EOT
+  local p
+  for p in "$Y"/config/*/; do p=${p%/}; echo "config config/${p##*/} .config/${p##*/}"; done
+  for p in "$Y"/bin/*; do echo "bin bin/${p##*/} .local/bin/${p##*/}"; done
 }
 
-echo "config -> ~/.config"
-for d in config/*; do put "$d" ~/.config/"$(basename "$d")"; done
-echo "Spotlight (own repo): git clone https://github.com/Izuulo/spotlight ~/Documents/projects/spotlight"
-[ -d ~/Documents/projects/spotlight ] && [ ! -e ~/.config/quickshell/spotlight ] && ln -s ~/Documents/projects/spotlight ~/.config/quickshell/spotlight && echo "  ~/.config/quickshell/spotlight -> ~/Documents/projects/spotlight"
-echo "skwd-daemon drop-in (UI from the fork; clone it first:"
-echo "  git clone -b custom https://github.com/Izuulo/skwd-wall-minimal ~/Documents/projects/skwd-wall-minimal)"
-put systemd/skwd-daemon.service.d ~/.config/systemd/user/skwd-daemon.service.d
-put systemd/skwd-wallfx.service ~/.config/systemd/user/skwd-wallfx.service
-put systemd/spotlight-index.service ~/.config/systemd/user/spotlight-index.service
-put systemd/spotlight-index.timer ~/.config/systemd/user/spotlight-index.timer
-echo "  then: ~/Documents/projects/skwd-wall-minimal/wallfx/wallfx install && systemctl --user enable --now skwd-wallfx"
-echo "  then: systemctl --user enable --now spotlight-index.timer   # Spotlight file search"
-echo "home"
-put local/share/applications/nvim.desktop ~/.local/share/applications/nvim.desktop
-put home/.Xresources ~/.Xresources
-put home/.icons/default ~/.icons/default
-put home/.icons/WhiteSur-cursors ~/.icons/WhiteSur-cursors
-gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true
-echo "  icons: install WhiteSur-icon-theme (github.com/vinceliuice/WhiteSur-icon-theme) into ~/.local/share/icons"
-echo "scripts -> ~/.local/bin"
-for f in bin/*; do put "$f" ~/.local/bin/"$(basename "$f")"; done
-echo "wallpapers"
-put wallpapers ~/Pictures/Wallpapers
-mkdir -p ~/Pictures/login-choices && put system/sddm/fuji-dusk ~/Pictures/login-choices/fuji-dusk
+# component  path-in-repo  path-under-$HOME   (copies: apps rewrite these files in place, or systemd wants real files)
+copies() {
+  cat <<'EOT'
+launcher systemd/spotlight-index.service .config/systemd/user/spotlight-index.service
+launcher systemd/spotlight-index.timer   .config/systemd/user/spotlight-index.timer
+themes   themes/kde/KittyGlass.colors    .local/share/color-schemes/KittyGlass.colors
+themes   themes/kde/systemsettingsrc     .config/systemsettingsrc
+config   config/mimeapps.list            .config/mimeapps.list
+config   local/share/dbus-1/services/org.freedesktop.FileManager1.service .local/share/dbus-1/services/org.freedesktop.FileManager1.service
+config   local/share/applications/nvim.desktop .local/share/applications/nvim.desktop
+home     home/.Xresources                .Xresources
+home     home/.icons/default             .icons/default
+home     home/.icons/WhiteSur-cursors    .icons/WhiteSur-cursors
+external systemd/skwd-daemon.service.d   .config/systemd/user/skwd-daemon.service.d
+external systemd/skwd-wallfx.service     .config/systemd/user/skwd-wallfx.service
+EOT
+}
 
-[ -d "$BK" ] && echo "backups of replaced files: $BK"
-cat <<EOF
+backup() {  # move an existing path into $BK, keeping its place under $HOME
+  local dest=$1 rel=${1#"$HOME"/}
+  [ -e "$dest" ] || [ -L "$dest" ] || return 0
+  mkdir -p "$BK/$(dirname "$rel")"
+  mv "$dest" "$BK/$rel"
+}
 
-Root steps (run yourself; review first):
-  sudo cp system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload
-  pkexec env HOME=$HOME bash ~/.config/quickshell/greeter/install.sh $USER && ~/.config/quickshell/greeter/sync.sh   # login screen (greetd + Quickshell greeter)
-  # old SDDM login: sudo cp -r system/sddm/fuji-dusk /usr/share/sddm/themes/ ; see system/sddm/switch-to-sddm.sh
-Then read README.md step 5 (monitors, API keys).
-EOF
+keep_local() {  # before a real dir is replaced: copy its machine-local files (local-files.txt) into the repo
+  local src=$1 dest=$2 f
+  [ -d "$dest" ] && [ ! -L "$dest" ] || return 0
+  while read -r f; do
+    case $f in "$src"/*) ;; *) continue ;; esac
+    if [ ! -e "$Y/$f" ] && [ -e "$dest/${f#"$src"/}" ]; then
+      cp -a "$dest/${f#"$src"/}" "$Y/$f"
+      echo "  kept local $f"
+    fi
+  done < <(grep -v '^#' "$Y/local-files.txt" | grep .)
+}
+
+link() {
+  local src=$1 dest=$HOME/$2
+  [ -e "$Y/$src" ] || { echo "  missing in repo: $src" >&2; return 1; }
+  if [ "$(readlink "$dest" 2>/dev/null)" = "$Y/$src" ]; then echo "  ok $dest"; return 0; fi
+  keep_local "$src" "$dest"
+  backup "$dest"
+  mkdir -p "$(dirname "$dest")"
+  ln -s "$Y/$src" "$dest"
+  echo "  $dest -> $Y/$src"
+}
+
+copy() {
+  local src=$1 dest=$HOME/$2
+  [ -e "$Y/$src" ] || { echo "  missing in repo: $src" >&2; return 1; }
+  if diff -rq "$Y/$src" "$dest" >/dev/null 2>&1; then echo "  ok $dest"; return 0; fi
+  backup "$dest"
+  mkdir -p "$(dirname "$dest")"
+  cp -a "$Y/$src" "$dest"
+  echo "  copied $dest"
+}
+
+actions() {  # build/system steps; skipped with YORU_NO_ACTIONS=1
+  [ "${YORU_NO_ACTIONS:-0}" = 1 ] && return 0
+  case $1 in
+    launcher) echo "  then: systemctl --user daemon-reload && systemctl --user enable --now spotlight-index.timer" ;;
+    greeter)  echo "  root step (run yourself): pkexec env HOME=$HOME bash $Y/shell/greeter/install.sh $USER && $Y/shell/greeter/sync.sh" ;;
+    lumen)    (cd "$Y/apps/lumen" && scripts/lumen-install) ;;
+    home)     gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true ;;
+    wallpapers) mkdir -p "$HOME/Pictures/Wallpapers" && rsync -a "$Y/wallpapers/" "$HOME/Pictures/Wallpapers/" && echo "  wallpapers synced" ;;
+    external) "$Y/external/fetch.sh"
+              echo "  then: systemctl --user daemon-reload && systemctl --user restart skwd-daemon skwd-wallfx" ;;
+  esac
+}
+
+install_component() {
+  local c=$1 comp src dest
+  case " $ORDER " in *" $c "*) ;; *) echo "unknown component: $c (try --list)" >&2; return 1 ;; esac
+  echo "$c"
+  while read -r comp src dest; do [ "$comp" = "$c" ] && link "$src" "$dest"; done < <(links)
+  while read -r comp src dest; do [ "$comp" = "$c" ] && copy "$src" "$dest"; done < <(copies)
+  actions "$c"
+}
+
+check() {  # every link must still point into the repo (apps that save by rename replace a symlink with a file)
+  local comp src dest bad=0
+  while read -r comp src dest; do
+    if [ "$(readlink "$HOME/$dest" 2>/dev/null)" != "$Y/$src" ]; then
+      echo "not linked: ~/$dest  (./install.sh $comp)"; bad=1
+    fi
+  done < <(links)
+  [ $bad = 0 ] && echo "all links ok"
+  return $bad
+}
+
+case ${1:-} in
+  ""|-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+  --list) echo "$ORDER" | tr ' ' '\n' ;;
+  --check) check ;;
+  all) for c in $ORDER; do install_component "$c"; done ;;
+  *) for c in "$@"; do install_component "$c"; done ;;
+esac
+[ -d "$BK" ] && echo "replaced files were moved to $BK"
+exit 0
