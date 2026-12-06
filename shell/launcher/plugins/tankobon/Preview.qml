@@ -14,7 +14,8 @@ Item {
     readonly property var d: isShow && tk ? (tk.details[detailKind + ":" + entry.itemId] || null) : null
     readonly property string detailKind: entry && entry.kind === "anime" ? "anime" : "series"
     readonly property var info: d && !d.error ? d : null
-    function fetch() { if (isShow && tk) tk.detail(detailKind, entry.itemId) }
+    // Checks entry itself: onEntryChanged can run before isShow has caught up with a null entry.
+    function fetch() { if (entry && entry.kind && entry.itemId !== undefined && tk) tk.detail(detailKind, entry.itemId) }
     onEntryChanged: fetch()
     Component.onCompleted: fetch()
 
