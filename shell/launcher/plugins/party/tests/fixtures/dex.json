@@ -1,0 +1,13 @@
+{
+  "1": { "name": "Bulbasaur", "types": ["grass", "poison"], "genus": "Seed Pokémon", "text": "A strange seed.", "from": null, "evolves": [{ "to": 2, "level": 16, "how": "level" }] },
+  "2": { "name": "Ivysaur", "types": ["grass", "poison"], "genus": "Seed Pokémon", "text": "", "from": 1, "evolves": [{ "to": 3, "level": 32, "how": "level" }] },
+  "3": { "name": "Venusaur", "types": ["grass", "poison"], "genus": "Seed Pokémon", "text": "", "from": 2, "evolves": [] },
+  "25": { "name": "Pikachu", "types": ["electric"], "genus": "Mouse Pokémon", "text": "", "from": 172, "evolves": [{ "to": 26, "level": 30, "how": "thunder-stone" }] },
+  "26": { "name": "Raichu", "types": ["electric"], "genus": "Mouse Pokémon", "text": "", "from": 25, "evolves": [] },
+  "122": { "name": "Mr. Mime", "types": ["psychic", "fairy"], "genus": "Barrier Pokémon", "text": "", "from": 439, "evolves": [] },
+  "133": { "name": "Eevee", "types": ["normal"], "genus": "Evolution Pokémon", "text": "", "from": null, "evolves": [{ "to": 134, "level": 30, "how": "water-stone" }, { "to": 135, "level": 30, "how": "thunder-stone" }] },
+  "134": { "name": "Vaporeon", "types": ["water"], "genus": "Bubble Jet Pokémon", "text": "", "from": 133, "evolves": [] },
+  "135": { "name": "Jolteon", "types": ["electric"], "genus": "Lightning Pokémon", "text": "", "from": 133, "evolves": [] },
+  "172": { "name": "Pichu", "types": ["electric"], "genus": "Tiny Mouse Pokémon", "text": "", "from": null, "evolves": [{ "to": 25, "level": 20, "how": "friendship" }] },
+  "439": { "name": "Mime Jr.", "types": ["psychic", "fairy"], "genus": "Mime Pokémon", "text": "", "from": null, "evolves": [{ "to": 122, "level": 20, "how": "level-up" }] }
+}

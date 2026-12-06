@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+// Builds the Pokémon party's data from PokéAPI into ~/.cache/yoru/pokemon/ ($PARTY_CACHE):
+//   dex.json            { "25": { name, types, genus, text, from, evolves: [{ to, level, how }] } }
+//   sprites/<id>.gif    animated (gen 5, else Showdown); <id>.png when only a still exists
+//   shiny/<id>.gif      only for the ids given to --shiny (the party asks when a shiny joins or evolves)
+//
+//   party-fetch.mjs                 everything missing (dex + all 1025 sprites, ~60 MB, a few minutes)
+//   party-fetch.mjs --shiny 25,26   just those shiny sprites
+//   party-fetch.mjs --max 151       only the first 151 (trying it out)
+//
+// Resumable: finished files are skipped, partial ones deleted. Progress goes to stdout as "step n/total" lines
+// (the party face shows the last one). Exit 0 when done, 1 when something is still missing.
+import fs from "node:fs"
+import path from "node:path"
+import os from "node:os"
+import { walkChain, speciesEntry, spriteUrls, idFromUrl } from "./fetchlib.mjs"
+
+const API = "https://pokeapi.co/api/v2"
+const TYPES = ["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water",
+               "grass", "electric", "psychic", "ice", "dragon", "dark", "fairy"]
+const CACHE = process.env.PARTY_CACHE || path.join(os.homedir(), ".cache/yoru/pokemon")
+const WORKERS = 8
+
+const args = process.argv.slice(2)
+const opt = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
+const MAX = Number(opt("--max")) || 1025
+const SHINY = opt("--shiny")
+
+let failures = 0
+const say = line => process.stdout.write(line + "\n")
+
+async function getJson(url) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { "User-Agent": "yoru-party" }, signal: AbortSignal.timeout(30000) })
+      if (r.status === 404) return null
+      if (r.ok) return await r.json()
+    } catch (e) { /* retried */ }
+    await new Promise(res => setTimeout(res, 1000 * (attempt + 1)))
+  }
+  throw new Error("failed: " + url)
+}
+
+function writeAtomic(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = file + ".tmp" + process.pid
+  fs.writeFileSync(tmp, data)
+  fs.renameSync(tmp, file)
+}
+
+// Runs fn over items, WORKERS at a time, reporting "label n/total" every 25.
+async function pool(label, items, fn) {
+  let next = 0, done = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++]
+      try { await fn(item) } catch (e) { failures++; process.stderr.write(String(e.message || e) + "\n") }
+      if (++done % 25 === 0 || done === items.length) say(`${label} ${done}/${items.length}`)
+    }
+  }
+  await Promise.all(Array.from({ length: WORKERS }, worker))
+}
+
+// The first URL that answers, saved as <dir>/<id>.gif (or .png for the still fallback).
+async function sprite(dir, id, shiny) {
+  if (["gif", "png"].some(ext => fs.existsSync(path.join(dir, `${id}.${ext}`)))) return
+  for (const url of spriteUrls(id, shiny)) {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000) }).catch(() => null)
+    if (!r || !r.ok) continue
+    const buf = Buffer.from(await r.arrayBuffer())
+    if (buf.length) return writeAtomic(path.join(dir, `${id}.${url.endsWith(".png") ? "png" : "gif"}`), buf)
+  }
+  throw new Error(`no sprite for ${shiny ? "shiny " : ""}#${id}`)
+}
+
+async function buildDex() {
+  const dexFile = path.join(CACHE, "dex.json")
+  const partDir = path.join(CACHE, "parts")
+  if (fs.existsSync(dexFile) && Object.keys(JSON.parse(fs.readFileSync(dexFile, "utf8"))).length >= MAX) {
+    say("dex done")
+    return true
+  }
+
+  // Types: 18 requests cover every Pokémon (/type/fire lists all the fire ones).
+  const types = {}
+  await pool("types", TYPES, async t => {
+    const j = await getJson(`${API}/type/${t}`)
+    for (const p of (j && j.pokemon) || []) {
+      const id = idFromUrl(p.pokemon.url)
+      if (id >= 1 && id <= MAX) (types[id] ||= []).push([p.slot, t])
+    }
+  })
+
+  // Species: one request each, kept in parts/ so a second run skips them.
+  const ids = Array.from({ length: MAX }, (_, i) => i + 1)
+  await pool("species", ids, async id => {
+    const file = path.join(partDir, `species-${id}.json`)
+    if (fs.existsSync(file)) return
+    const s = await getJson(`${API}/pokemon-species/${id}`)
+    if (!s) return
+    const entry = speciesEntry(s, (types[id] || []).sort((a, b) => a[0] - b[0]).map(x => x[1]))
+    entry.chain = idFromUrl(s.evolution_chain && s.evolution_chain.url)
+    writeAtomic(file, JSON.stringify(entry))
+  })
+
+  const dex = {}
+  for (const id of ids) {
+    const file = path.join(partDir, `species-${id}.json`)
+    if (fs.existsSync(file)) dex[id] = JSON.parse(fs.readFileSync(file, "utf8"))
+  }
+  // Types again in case the species part was written by an earlier run without them.
+  for (const id in dex) if (!dex[id].types.length && types[id]) dex[id].types = types[id].map(x => x[1])
+
+  // Evolution chains: ~540, one per family.
+  const chains = [...new Set(Object.values(dex).map(e => e.chain).filter(Boolean))]
+  const evolves = {}
+  await pool("chains", chains, async c => {
+    const file = path.join(partDir, `chain-${c}.json`)
+    let walked
+    if (fs.existsSync(file)) walked = JSON.parse(fs.readFileSync(file, "utf8"))
+    else {
+      walked = walkChain(await getJson(`${API}/evolution-chain/${c}`))
+      writeAtomic(file, JSON.stringify(walked))
+    }
+    Object.assign(evolves, walked)
+  })
+
+  for (const id in dex) {
+    dex[id].evolves = (evolves[id] || []).filter(v => v.to <= MAX)
+    delete dex[id].chain
+  }
+  writeAtomic(dexFile, JSON.stringify(dex))
+  say(`dex ${Object.keys(dex).length} Pokémon`)
+  const complete = Object.keys(dex).length >= MAX
+  if (complete) fs.rmSync(partDir, { recursive: true, force: true })   // only needed to resume
+  return complete
+}
+
+async function main() {
+  fs.mkdirSync(CACHE, { recursive: true })
+  if (SHINY) {
+    const ids = SHINY.split(",").map(Number).filter(n => n > 0)
+    await pool("shiny", ids, id => sprite(path.join(CACHE, "shiny"), id, true))
+  } else {
+    const complete = await buildDex()
+    if (!complete) failures++
+    const ids = Array.from({ length: MAX }, (_, i) => i + 1)
+    await pool("sprites", ids, id => sprite(path.join(CACHE, "sprites"), id, false))
+  }
+  say(failures ? `done, ${failures} missing (run it again)` : "done")
+  process.exit(failures ? 1 : 0)
+}
+
+main().catch(e => { process.stderr.write(String(e.stack || e) + "\n"); process.exit(1) })
