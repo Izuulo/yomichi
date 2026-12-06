@@ -294,7 +294,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 visible: !sum.stats
-                text: "Stats need a Pokédex update: open the Dex tab and press Enter"
+                text: "Stats need a Pokédex update: click the red bar at the bottom of the party"
                 font.family: sum.font
                 font.pixelSize: 13
                 color: sum.c.on_surface_variant || "#c3c7cf"

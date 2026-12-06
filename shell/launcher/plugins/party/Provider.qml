@@ -479,7 +479,7 @@ ProviderBase {
         s.catchRule = rule
         return { state: s, events: [] }
     }
-    // The Pokédex lacks catch rates (downloaded before the idle game): no routes or buying until the top-up.
+    // The Pokédex lacks catch rates or base stats (downloaded before them): the red bar offers the top-up.
     readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex)
 
     // ---- downloading the Pokédex ----

@@ -529,7 +529,7 @@ FocusScope {
             pv: face.pv
             onSaid: err => face.say(err)
         }
-        // An old Pokédex without catch rates: routes and buying wait for the top-up.
+        // An old Pokédex without catch rates or base stats: click to top it up.
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 30
@@ -538,7 +538,7 @@ FocusScope {
             color: Qt.alpha(face.c.error_container || "#93000a", 0.85)
             Text {
                 anchors.centerIn: parent
-                text: face.pv.fetching ? face.pv.fetchLine : "The Pokédex needs catch rates for walking and buying. Click to top it up"
+                text: face.pv.fetching ? face.pv.fetchLine : "The Pokédex needs catch rates and base stats. Click to top it up"
                 font.family: face.font
                 font.pixelSize: 12
                 color: face.c.on_error_container || "#ffdad6"
