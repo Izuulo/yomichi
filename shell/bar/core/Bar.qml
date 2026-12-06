@@ -28,7 +28,10 @@ PanelWindow {
     readonly property real yOff: Config.dev ? Config.barHeight : 0
 
     // ---- edit mode ----
-    readonly property var drag: Edit.active ? Edit.drag : null
+    // false when Edit failed to load (seen after a hot reload): every Edit.active binding then threw and kept `true`,
+    // so the bar wiggled and the shield swallowed every click with nothing able to leave edit mode
+    readonly property bool editing: typeof Edit !== "undefined" && Edit.active
+    readonly property var drag: editing ? Edit.drag : null
     readonly property var lifted: drag && drag.from && drag.from.mon === screenName ? drag.from : null
     readonly property var gap: drag && drag.target && drag.target.kind === "bar" && drag.target.mon === screenName ? drag.target : null
     readonly property real gapW: drag ? drag.w + 6 : 0
@@ -81,7 +84,7 @@ PanelWindow {
         readonly property bool isExtra: modelData === "spacer" || modelData === "stretch" || modelData === "separator"
         // edit mode: a module with nothing to show (item.shown false) stays on the bar as a gray chip (name and icon on it), spacers as a gray bar
         readonly property bool hiddenMod: !isExtra && !!item && !item.shown
-        readonly property bool ph: Edit.active && !isLifted && (hiddenMod || modelData === "spacer" || modelData === "stretch")
+        readonly property bool ph: bar.editing && !isLifted && (hiddenMod || modelData === "spacer" || modelData === "stretch")
         readonly property bool isLifted: !!bar.lifted && bar.lifted.side === side && bar.lifted.index === index
         // index among the slots still in the group (the lifted one is out)
         readonly property int restIndex: bar.lifted && bar.lifted.side === side && bar.lifted.index < index ? index - 1 : index
@@ -95,13 +98,13 @@ PanelWindow {
         sourceComponent: modelData === "spacer" ? spacerC : modelData === "separator" ? sepC : modelData === "stretch" ? stretchC : null
         Component.onCompleted: if (!isExtra) setSource(Qt.resolvedUrl("../modules/" + modelData + "/Pill.qml"),
                                                        { moduleId: modelData, screenName: bar.screenName })
-        visible: status === Loader.Ready && !!item && (isExtra || item.shown || Edit.active) && !isLifted
+        visible: status === Loader.Ready && !!item && (isExtra || item.shown || bar.editing) && !isLifted
         // the hidden module's own (empty) pill stays out of sight; the placeholder stands in for it
         Binding { target: slot.item; property: "visible"; value: false; when: slot.ph && slot.hiddenMod && !!slot.item }
 
         // wiggle, out of step with the neighbours
         SequentialAnimation on rotation {
-            running: Edit.active && !slot.isLifted && slot.modelData !== "stretch" && Config.settings.edit.wiggle   // a 1000 px slot would swing its badge
+            running: bar.editing && !slot.isLifted && slot.modelData !== "stretch" && Config.settings.edit.wiggle   // a 1000 px slot would swing its badge
             loops: Animation.Infinite
             NumberAnimation { to: 1.4; duration: 120 + (slot.index * 37) % 60; easing.type: Easing.InOutSine }
             NumberAnimation { to: -1.4; duration: 120 + (slot.index * 53) % 60; easing.type: Easing.InOutSine }
@@ -131,7 +134,7 @@ PanelWindow {
         }
         // the – badge (the bar's edit shield handles its press)
         Rectangle {
-            visible: Edit.active
+            visible: bar.editing
             x: -5; y: -4; z: 5
             width: 14; height: 14; radius: 7
             color: Config.colors.error
@@ -175,8 +178,8 @@ PanelWindow {
         id: shield
         anchors.fill: parent
         z: 10
-        enabled: Edit.active
-        visible: Edit.active
+        enabled: bar.editing
+        visible: bar.editing
         preventStealing: true
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons

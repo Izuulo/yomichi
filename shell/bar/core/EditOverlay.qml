@@ -14,10 +14,12 @@ PanelWindow {
     screen: modelData
     readonly property string mon: modelData.name
     readonly property bool hasBar: !!Config.bars[mon]
-    readonly property bool isOrigin: Edit.origin === mon
+    // false when Edit failed to load (seen after a hot reload), so the overlay can't stay up with nothing able to close it
+    readonly property bool editing: typeof Edit !== "undefined" && Edit.active
+    readonly property bool isOrigin: editing && Edit.origin === mon
     readonly property real barBottom: hasBar ? (Config.dev ? Config.barHeight * 2 : Config.barHeight) : 0
 
-    visible: Edit.active && (!Config.dev || mon === Hypr.main)
+    visible: editing && (!Config.dev || mon === Hypr.main)
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
@@ -39,7 +41,7 @@ PanelWindow {
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onClicked: Edit.done() }
 
     AddPanel {
-        visible: win.isOrigin && Edit.active   // toggles on every edit session, so the panel re-registers its rectangle
+        visible: win.isOrigin && win.editing   // toggles on every edit session, so the panel re-registers its rectangle
         mon: win.mon
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.22)
