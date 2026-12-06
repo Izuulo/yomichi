@@ -61,4 +61,12 @@ out=$(run --check 2>&1); check "--check names the broken link" '[[ $out == *".co
 # 7. unknown component is an error
 run nope >/dev/null 2>&1; check "unknown component fails" '[ $? != 0 ]'
 
+# 8. a failing action is reported, the rest still runs, and the exit status says something failed
+mkdir -p "$R/external"; printf '#!/usr/bin/env bash\nexit 1\n' > "$R/external/fetch.sh"; chmod +x "$R/external/fetch.sh"
+rm -f "$H/.local/bin/theme-mode"
+out=$(HOME=$H YORU_BACKUP=$T/backup2 "$R/install.sh" external bin 2>&1); st=$?
+check "failed action: bin still linked" '[ "$(readlink "$H/.local/bin/theme-mode")" = "$R/bin/theme-mode" ]'
+check "failed action: reported on stderr" '[[ $out == *"external: action failed, continuing"* ]]'
+check "failed action: exit status non-zero" '[ $st != 0 ]'
+
 echo; [ $fails = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

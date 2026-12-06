@@ -8,6 +8,7 @@
 set -euo pipefail
 Y=$(cd "$(dirname "$0")" && pwd)
 BK=${YORU_BACKUP:-$HOME/.yoru-backup/$(date +%Y%m%d-%H%M%S)}
+FAILED=0
 ORDER="bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external"
 
 # component  path-in-repo  path-under-$HOME   (live symlinks: edits in the repo are live)
@@ -93,7 +94,7 @@ actions() {  # build/system steps; skipped with YORU_NO_ACTIONS=1
     lumen)    (cd "$Y/apps/lumen" && scripts/lumen-install) ;;
     home)     gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true ;;
     wallpapers) mkdir -p "$HOME/Pictures/Wallpapers" && rsync -a "$Y/wallpapers/" "$HOME/Pictures/Wallpapers/" && echo "  wallpapers synced" ;;
-    external) "$Y/external/fetch.sh"
+    external) "$Y/external/fetch.sh" &&
               echo "  then: systemctl --user daemon-reload && systemctl --user restart skwd-daemon skwd-wallfx" ;;
   esac
 }
@@ -104,7 +105,8 @@ install_component() {
   echo "$c"
   while read -r comp src dest; do [ "$comp" = "$c" ] && link "$src" "$dest"; done < <(links)
   while read -r comp src dest; do [ "$comp" = "$c" ] && copy "$src" "$dest"; done < <(copies)
-  actions "$c"
+  # a failing action is reported and the run goes on; the exit status says it happened (see the end of the script)
+  actions "$c" || { echo "  $c: action failed, continuing" >&2; FAILED=1; }
 }
 
 check() {  # every link must still point into the repo (apps that save by rename replace a symlink with a file)
@@ -126,4 +128,4 @@ case ${1:-} in
   *) for c in "$@"; do install_component "$c"; done ;;
 esac
 [ -d "$BK" ] && echo "replaced files were moved to $BK"
-exit 0
+exit "$FAILED"
