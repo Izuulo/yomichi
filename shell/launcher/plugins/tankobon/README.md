@@ -15,14 +15,19 @@ Shows that only the server holds say "On server". The preview shows the cover, p
 and your status, the airing countdown, genres and the synopsis.
 
 ## The panel (`Face.qml`)
-A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Recent · Calendar, Ctrl+1…5), the
-selected show on the right (hero art, facts, action chips) over its seasons → episodes or volumes → chapters as a
-folding tree. Typing searches everything (Go to · Library · Commands · MyAnimeList). Keys: ↑/↓ move, Tab or →/← switch
-list ⇄ tree and open/close a group, Enter plays/reads (on a show: into its tree), Ctrl+Enter the show page, Ctrl+O
-the folder, Ctrl+G Get… (Tankobon's Get sheet; nothing downloads from Spotlight), Ctrl+M MyAnimeList. Open it with
-`~` (typed into an empty bar), Ctrl+Enter on a show, "tankobon" in the plain search, or
-`qs -c spotlight ipc call spotlight faceWith tankobon anime:<id>`. The tree, library tabs, calendar, hero art and
-folders need Tankobon M209 (`contents`, `library`, `calendar`, `detail` art/folders); without it the tree says so.
+A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Recent · Calendar, Ctrl+1…5, shown as
+Tankobon's text tabs), with Tankobon's library folders at the top of Anime and Manga (→/Enter opens one, ←/Esc/Backspace
+goes back). Finished shows are faded with a green tick. The selected show is on the right: hero art, facts and actions,
+then a seasons bar over episode thumbnails (anime) or Tankobon's volume page (manga: read volumes folded into one row,
+then each volume's cover beside its chapters in 3 columns). The keyboard stays in the bar: typing searches everything
+(Go to · Library · Commands · MyAnimeList), and filter words (`tv movie ova ona special manga novel oneshot completed
+watching unstarted airing finished upcoming`) filter the whole library, the other words matching titles. Keys: ↑/↓ move,
+Tab list ⇄ show, ←/→ seasons or chapters, Enter plays/reads (on the folded row: unfolds it), Ctrl+Enter the show page,
+Ctrl+O the folder, Ctrl+G Get… (Tankobon's Get sheet; nothing downloads from Spotlight), Ctrl+M MyAnimeList. Open it
+with `~` (typed into an empty bar), Ctrl+Enter on a show, "tankobon" in the plain search, or
+`qs -c spotlight ipc call spotlight faceWith tankobon anime:<id>`. Seasons, volumes, tabs and the calendar need Tankobon
+M209 (`contents`, `library`, `calendar`, `detail`); folders, episode thumbnails and the format/status filters need M210
+(`folders`, `thumb`, `format`, `status`). Without them the panel lists every show and leaves those out.
 
 ## How it talks to Tankobon
 - **`tankobon-query`** (Tankobon M208, installed to `~/.local/bin` by Tankobon's `scripts/install-linux.sh desktop`):
@@ -35,7 +40,7 @@ folders need Tankobon M209 (`contents`, `library`, `calendar`, `detail` art/fold
 - `tankobon.js`: all the logic (modes, the query's argv, JSON → rows, commands, errors), no Qt.
 - `Provider.qml`: runs the query (MyAnimeList after a 250 ms pause in typing), keeps each query's last rows, and
   fetches details for the preview.
-- `panel.js`: the panel's logic (tabs, rows, the tree, chips, search sections), no Qt; `Face.qml` draws it.
+- `panel.js`: the panel's logic (tabs, folders, rows, chips, keywords, seasons, the volume layout, search sections), no Qt; `Face.qml` draws it.
 - `Preview.qml`, `open.sh`.
 
 ## Testing

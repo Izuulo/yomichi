@@ -145,6 +145,8 @@ test("seasons: episodes with thumbnails, the one you're on marked", () => {
   assert.equal(rows[0].done, true)
   assert.equal(rows[1].note, "12:40 left")
   assert.equal(rows[1].current, true)
+  assert.ok(Math.abs(rows[1].progress - 680 / 1440) < 1e-9)
+  assert.equal(rows[0].progress, 0)
   assert.equal(rows[2].thumb, "")
   assert.equal(rows[2].note, "Missing")
   assert.equal(P.episodeStart(rows), 1)

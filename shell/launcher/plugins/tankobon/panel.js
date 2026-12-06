@@ -246,7 +246,8 @@ function episodeRows(c, key) {
             : e.durationSecs ? clock(e.durationSecs) : ""
         return { key: "i:" + e.id, label: m ? "Episode " + m[1] : e.label || "", title: e.title || "", note: note,
                  state: e.state || "", done: isDone(e.state), current: e.state === "in_progress", missing: !!e.missing,
-                 thumb: e.thumb || "", route: e.route || "", selectable: true }
+                 thumb: e.thumb || "", route: e.route || "", selectable: true,
+                 progress: e.state === "in_progress" && e.durationSecs ? Math.min(1, (e.positionSecs || 0) / e.durationSecs) : 0 }
     })
 }
 
