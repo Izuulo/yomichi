@@ -20,7 +20,8 @@ FocusScope {
         { id: "prev", label: "Previous result" },
         { id: "altRun", label: "Run the other way" },
         { id: "nextTab", label: "Next settings tab" },
-        { id: "prevTab", label: "Previous settings tab" }
+        { id: "prevTab", label: "Previous settings tab" },
+        { id: "guide", label: "Show the guide" }
     ]
     readonly property int count: 2 + actions.length
     property int current: 0

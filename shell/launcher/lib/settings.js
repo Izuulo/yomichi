@@ -24,7 +24,7 @@ function defaults() {
         shortcuts: [],
         keybinds: {
             global: { tap: true, open: "SUPER + Space" },
-            app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab" }
+            app: { next: "Ctrl+N", prev: "Ctrl+P", altRun: "Ctrl+Return", nextTab: "Ctrl+Tab", prevTab: "Ctrl+Shift+Tab", guide: "Ctrl+slash" }
         }
     }
 }
@@ -50,7 +50,7 @@ function cleanShortcut(s) {
 }
 
 // The in-app actions, in the order duplicates are resolved (the later one loses) and the tab lists them.
-const ACTIONS = ["next", "prev", "altRun", "nextTab", "prevTab"]
+const ACTIONS = ["next", "prev", "altRun", "nextTab", "prevTab", "guide"]
 
 // "" (or blank) means unbound; anything invalid falls back to the default. Two actions on one combo: the later is unbound.
 function cleanKeybinds(k) {
