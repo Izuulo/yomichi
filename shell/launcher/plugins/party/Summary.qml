@@ -151,15 +151,13 @@ FocusScope {
     onVisibleChanged: if (visible) { fade.restart(); hexChart.restart() }
     NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutQuad }
 
-    Rectangle {
+    // No card of its own: the face hides under it and the panel's glass shows through.
+    Item {
         anchors.fill: parent
-        radius: 18
-        color: sum.c.surface_container_low || "#191c20"
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }   // nothing reaches the face below
         // a soft wash of the first type's colour behind everything
         Rectangle {
             anchors.fill: parent
-            radius: 18
             opacity: 0.10
             gradient: Gradient {
                 orientation: Gradient.Horizontal

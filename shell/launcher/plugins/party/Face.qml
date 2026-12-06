@@ -289,6 +289,7 @@ FocusScope {
     // ---- header: tabs · rank, badges, streak ----
     Item {
         id: header
+        visible: !summary.visible           // the summary replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
         height: 32
         Row {
@@ -375,6 +376,7 @@ FocusScope {
     // ---- content ----
     Item {
         id: content
+        visible: !summary.visible           // the summary replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: status.top; margins: 16 }
 
         // No Pokédex yet: the download.
@@ -635,6 +637,7 @@ FocusScope {
     // ---- status: sync state, or the last error, or what the keys do ----
     Item {
         id: status
+        visible: !summary.visible           // the summary replaces the face, on the same glass
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 10 }
         height: 22
         Text {
