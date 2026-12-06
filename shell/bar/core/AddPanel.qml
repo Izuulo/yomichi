@@ -105,6 +105,7 @@ Item {
             height: Math.min(contentHeight, 340)
             clip: true
             interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds   // no overshoot bounce at either end
             model: panel.rows
             delegate: Item {
                 id: r
