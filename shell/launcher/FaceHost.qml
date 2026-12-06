@@ -2,6 +2,7 @@
 // Every monitor has a window with a FaceHost, but only the one on Spotlight's screen loads the face: a face
 // can start work as it loads (Lumen asks its question), and one copy per monitor would do it once per monitor.
 import QtQuick
+import "lib/keys.js" as Kb
 
 FocusScope {
     id: host
@@ -26,5 +27,11 @@ FocusScope {
             mine = item
         }
     }
-    Keys.onEscapePressed: host.sp.closeFace()
+    // Keys the face didn't take: the guide key, and Esc (closes the guide first, then the face).
+    Keys.onPressed: event => {
+        if (Kb.matches(host.sp.settings.keybinds.app.guide, event)) host.sp.toggleGuide()
+        else if (event.key === Qt.Key_Escape) { if (host.sp.guide) host.sp.guide = false; else host.sp.closeFace() }
+        else return
+        event.accepted = true
+    }
 }
