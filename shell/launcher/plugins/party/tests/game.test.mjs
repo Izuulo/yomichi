@@ -6,7 +6,7 @@ import { load, plain } from "../../../tests/load.mjs"
 const P = load(new URL("../party.js", import.meta.url).pathname)
 
 // A tiny dex: Pichu -> Pikachu (lv 20, friendship stand-in) -> Raichu (lv 30), Bulbasaur 16 -> Ivysaur 32 -> Venusaur,
-// Eevee branches at 30, Ditto doesn't evolve.
+// Eevee branches (water / thunder stone, friendship at 30), Ditto doesn't evolve.
 const DEX = {
   172: { name: "Pichu", types: ["electric"], from: null, evolves: [{ to: 25, level: 20, how: "friendship" }] },
   25: { name: "Pikachu", types: ["electric"], from: 172, evolves: [{ to: 26, level: 30, how: "thunder-stone" }] },
@@ -15,8 +15,10 @@ const DEX = {
   2: { name: "Ivysaur", types: ["grass", "poison"], from: 1, evolves: [{ to: 3, level: 32, how: "level" }] },
   3: { name: "Venusaur", types: ["grass", "poison"], from: 2, evolves: [] },
   133: { name: "Eevee", types: ["normal"], from: null,
-         evolves: [{ to: 134, level: 30, how: "water-stone" }, { to: 135, level: 30, how: "thunder-stone" }] },
+         evolves: [{ to: 134, level: 30, how: "water-stone" }, { to: 135, level: 30, how: "thunder-stone" },
+                   { to: 196, level: 30, how: "friendship" }] },
   134: { name: "Vaporeon", types: ["water"], from: 133, evolves: [] },
+  196: { name: "Espeon", types: ["psychic"], from: 133, evolves: [] },
   135: { name: "Jolteon", types: ["electric"], from: 133, evolves: [] },
   132: { name: "Ditto", types: ["normal"], from: null, evolves: [] },
 }
@@ -136,18 +138,55 @@ test("a branched evolution waits for a choice, then evolve() takes one", () => {
   const again = P.sync(plain(r.state), { "2026-12-05": 210 }, DEX, "2026-12-05")
   assert.ok(!plain(again.events).some(e => e.type === "canEvolve"))
   assert.equal(P.evolve(plain(r.state), 1, 26, DEX).error, "Eevee can't evolve into that")
-  const e = P.evolve(plain(r.state), 1, 135, DEX)
-  assert.equal(e.state.team[0].species, 135)
+  const e = P.evolve(plain(r.state), 1, 196, DEX)
+  assert.equal(e.state.team[0].species, 196)
   assert.equal(e.state.team[0].waiting, false)
-  assert.deepEqual(plain(e.events), [{ type: "evolved", uid: 1, from: 133, to: 135 }])
+  assert.deepEqual(plain(e.events), [{ type: "evolved", uid: 1, from: 133, to: 196 }])
 })
 
 test("choices lists reached branches for a waiting member", () => {
   const s = plain(P.newGame("2026-12-05", 0, 133, HARDY, DEX).state)
   s.team[0].level = 30
-  assert.deepEqual(plain(P.choices(s.team[0], DEX)).map(c => c.to), [134, 135])
+  assert.deepEqual(plain(P.choices(s.team[0], DEX)).map(c => c.to), [196])
   s.team[0].level = 10
   assert.deepEqual(plain(P.choices(s.team[0], DEX)), [])
+})
+
+test("a stone evolution is offered only with the stone, at any level", () => {
+  const s = plain(P.newGame("2026-12-05", 0, 133, HARDY, DEX).state)
+  const m = s.team[0]
+  assert.deepEqual(plain(P.choices(m, DEX, {})), [])
+  assert.deepEqual(plain(P.choices(m, DEX, { "thunder-stone": 1 })).map(c => c.to), [135])
+  m.level = 40
+  assert.deepEqual(plain(P.choices(m, DEX, { "thunder-stone": 1, "water-stone": 0 })).map(c => c.to), [135, 196])
+})
+
+test("settle never takes a stone evolution, even with the stone in the bag", () => {
+  const s = plain(P.newGame("2026-12-05", 0, 172, HARDY, DEX).state)
+  s.bag["thunder-stone"] = 1
+  const m = s.team[0]
+  m.level = 35
+  const events = []
+  P.settle(s, m, DEX, events)
+  assert.equal(m.species, 25)                 // Pichu -> Pikachu by level, not on to Raichu
+  assert.equal(m.waiting, false)
+  assert.deepEqual(plain(events), [{ type: "evolved", uid: 1, from: 172, to: 25 }])
+  assert.equal(s.bag["thunder-stone"], 1)
+})
+
+test("evolve with a stone uses one", () => {
+  const s = plain(P.newGame("2026-12-05", 0, 133, HARDY, DEX).state)
+  assert.equal(P.evolve(s, 1, 135, DEX).error, "Eevee can't evolve into that")
+  s.bag["thunder-stone"] = 2
+  s.bag["water-stone"] = 1
+  const a = plain(P.evolve(s, 1, 135, DEX).state)
+  assert.equal(a.team[0].species, 135)
+  assert.equal(a.team[0].level, 5)
+  assert.equal(a.bag["thunder-stone"], 1)
+  assert.ok(a.caught.includes(135))
+  const b = plain(P.evolve(s, 1, 134, DEX).state)
+  assert.equal(b.bag["water-stone"], undefined)
+  assert.equal(b.bag["thunder-stone"], 2)
 })
 
 test("management: leader, move, box and back, nicknames, Exp. Share", () => {
