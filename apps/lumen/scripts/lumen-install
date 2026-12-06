@@ -19,7 +19,9 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   for s in "${SIZES[@]}"; do rm -f "$ICONS/${s}x${s}/apps/lumen.png"; done
   gtk-update-icon-cache -q "$ICONS" 2>/dev/null || true
   update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
-  if [ -L "$PLUGIN" ]; then
+  if [ "$(readlink -f "$PLUGIN")" = "$PWD/integrations/spotlight/lumen" ]; then
+    echo "Left $PLUGIN alone: it points into this checkout (removing it would delete the repo's plugin)."
+  elif [ -L "$PLUGIN" ]; then
     rm -f "$PLUGIN"
   fi
   echo "Lumen uninstalled."
