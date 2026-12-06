@@ -343,7 +343,7 @@ ProviderBase {
     function memberRow(m, i, score) {
         return { id: "party:m:" + m.uid, title: name(m), icon: spriteFile(m.species, m.shiny), score: score,
                  subtitle: "Lv " + m.level + " · " + typesText(m.species) + (i === 0 ? " · leader" : i < 0 ? " · box" : ""),
-                 face: "party", faceArg: (i < 0 ? "box:" : "team:") + m.uid }
+                 face: "party", faceArg: (i < 0 ? "box:" : "team:") + m.uid, uid: m.uid, species: m.species }
     }
     function dexRow(id, score, extra) {
         return Object.assign({ id: "party:dex:" + id, title: Dex.name(dex, id), icon: spriteFile(id, false),
@@ -370,7 +370,9 @@ ProviderBase {
                 if (s > 0.5) out.push(memberRow(m, -1, s))
             })
         }
+        const shown = out.map(r => r.species)          // a matched member stands for its species
         for (const r of Dex.search(dex, q, prefixed ? 12 : 3)) {
+            if (shown.indexOf(r.id) >= 0) continue
             if (prefixed) out.push(dexRow(r.id, r.score))
             else if (r.score >= 0.9) out.push(dexRow(r.id, r.score * 0.5, { noTop: true }))
         }
@@ -378,7 +380,7 @@ ProviderBase {
     }
     // Spotlight opens the face on Enter; this runs for Ctrl+Enter: a Pokédex row that may join, joins.
     function activate(item, mods) {
-        if (item && item.species && Dex.canJoin(dex, item.species)) {
+        if (item && item.species && !item.uid && Dex.canJoin(dex, item.species)) {
             const err = join(item.species)
             if (err) notify("Party", err)
         }
