@@ -1,6 +1,7 @@
 // Spotlight search: one search bar that results, previews and plugin "faces" unfold out of.
 // Daemon: `qs -c spotlight -d -n` (hyprland.lua). Toggle: ~/.config/hypr/scripts/spotlight.sh
 // IPC: qs -c spotlight ipc call spotlight toggle | show | hide | face <id> | faceWith <id> <arg> | setText <text> | dump
+//      | guide (toggle the guide) | guideDump
 // Testing without taking keyboard focus: SPOTLIGHT_NOFOCUS=1. Plugins: plugins/<id>/, see README.md.
 import QtQuick
 import Quickshell
@@ -13,6 +14,7 @@ import "lib/usage.js" as Usage
 import "lib/settings.js" as Settings
 import "lib/keys.js" as Kb
 import "lib/browser.js" as Browser
+import "lib/guide.js" as Guide
 
 ShellRoot {
     id: root
@@ -323,6 +325,33 @@ ShellRoot {
     }
     function closeFace() { face = ""; faceArg = "" }
 
+    // ---- the guide (Ctrl+/): prefixes, Spotlight's keys, faces and the desktop keys, under the panel (lib/guide.js) ----
+    property bool guide: false
+    function toggleGuide() { if (open) guide = !guide }
+    property string hyprText: ""
+    property bool hyprUnreadable: false
+    FileView {
+        path: root.home + "/.config/hypr/hyprland.lua"
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: { root.hyprText = text(); root.hyprUnreadable = false }
+        onLoadFailed: root.hyprUnreadable = true
+    }
+    readonly property var hyprGroups: Guide.parseHyprBinds(hyprText)
+    // A face's own keys (its `guideKeys`: [{ keys, text }]) come first. Inside a face the bar isn't typed in,
+    // so the guide isn't filtered there.
+    readonly property var guideGroups: {
+        const fm = face ? manifestOf(face) : null
+        const own = faceItem && Array.isArray(faceItem.guideKeys) && faceItem.guideKeys.length
+            ? [{ title: fm ? fm.faceTitle : face, section: "face", rows: faceItem.guideKeys }] : []
+        const all = Guide.assemble(own.concat(Guide.spotlightEntries({
+            manifests: live, appKeys: settings.keybinds.app, globalKeys: settings.keybinds.global,
+            shortcuts: settings.shortcuts
+        }), hyprGroups))
+        return face ? all : Guide.filter(all, text)
+    }
+
     // ---- open / close ----
     function show() {
         if (open) return
@@ -331,9 +360,10 @@ ShellRoot {
         face = ""
         faceArg = ""
         text = ""
+        guide = false
         open = true
     }
-    function hide() { open = false }
+    function hide() { open = false; guide = false }
 
     IpcHandler {
         target: "spotlight"
@@ -343,6 +373,10 @@ ShellRoot {
         function face(id: string): void { root.openFace(id) }
         function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
         function setText(text: string): void { root.text = text }
+        function guide(): void { root.toggleGuide() }
+        function guideDump(): string {
+            return JSON.stringify({ guide: root.guide, unreadable: root.hyprUnreadable, groups: root.guideGroups })
+        }
         function dump(): string {
             const v = root.view
             return JSON.stringify({

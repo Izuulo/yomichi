@@ -35,9 +35,9 @@ function comboKeys(combo) {
 
 // The in-app keys (settings.keybinds.app), in the order the guide lists them.
 const APP_ROWS = [
-    { id: "next", text: "Next result" }, { id: "prev", text: "Previous result" },
-    { id: "altRun", text: "Run the other way" }, { id: "nextTab", text: "Next tab" },
-    { id: "prevTab", text: "Previous tab" }, { id: "guide", text: "Show the guide" }
+    { id: "next", text: "Next" }, { id: "prev", text: "Previous" },
+    { id: "altRun", text: "Other way" }, { id: "nextTab", text: "Next tab" },
+    { id: "prevTab", text: "Prev tab" }, { id: "guide", text: "This guide" }
 ]
 
 function spotlightEntries(o) {
@@ -45,9 +45,9 @@ function spotlightEntries(o) {
     const prefixes = manifests.filter(m => m.prefix)
         .map(m => ({ keys: [m.prefix], text: m.hint || m.section || m.name }))
     const inside = []
-    if (g.tap) inside.push({ keys: ["Super"], text: "Open Spotlight (tap)" })
+    if (g.tap) inside.push({ keys: ["Super"], text: "Open (tap)" })
     const open = comboKeys(g.open)
-    if (open.length) inside.push({ keys: open, text: "Open Spotlight" })
+    if (open.length) inside.push({ keys: open, text: "Open" })
     inside.push({ keys: ["↑", "↓"], text: "Move" }, { keys: ["Enter"], text: "Run" },
                 { keys: ["Esc"], text: "Back, then close" })
     for (const r of APP_ROWS) {

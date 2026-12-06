@@ -13,6 +13,10 @@ Item {
     readonly property var faceManifest: sp.face ? sp.manifestOf(sp.face) : null
     readonly property var barFace: sp.face && sp.faceItem && sp.faceItem.barHint !== undefined ? sp.faceItem : null
     readonly property string barHint: barFace ? barFace.barHint : ""
+    readonly property string guideKey: {
+        const l = Kb.label(sp.settings.keybinds.app.guide)
+        return l === "None" ? "" : l.split("  ").join("+")
+    }
     onBarHintChanged: if (barHint && sp.open) input.forceActiveFocus()
 
     Text {
@@ -47,6 +51,15 @@ Item {
             font: input.font
             color: Qt.alpha(bar.c.on_surface_variant, 0.6)
         }
+        // On the empty search: how to open the guide, with the key as it's bound now.
+        Text {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            visible: !input.text && !bar.faceManifest && !bar.sp.guide && bar.guideKey !== ""
+            text: bar.guideKey + " for the guide"
+            font.family: bar.api.font
+            font.pixelSize: Math.round(13 * bar.api.textScale)
+            color: Qt.alpha(bar.c.on_surface_variant, 0.45)
+        }
         // After a bare prefix: its hint, one space after what was typed ("! Search or enter a URL").
         Text {
             x: input.contentWidth
@@ -60,6 +73,9 @@ Item {
         Keys.onPressed: event => {
             const ctrl = event.modifiers & Qt.ControlModifier
             const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+            const app = bar.sp.settings.keybinds.app
+            if (Kb.matches(app.guide, event)) { bar.sp.toggleGuide(); event.accepted = true; return }
+            if (event.key === Qt.Key_Escape && bar.sp.guide) { bar.sp.guide = false; event.accepted = true; return }
             if (bar.barFace) {
                 if (enter && !ctrl && bar.barHint && input.text.trim()) {
                     if (!event.isAutoRepeat && bar.barFace.barSubmit(input.text)) input.text = ""
@@ -71,7 +87,6 @@ Item {
                 if (!copying && bar.barFace.barKey(event)) { event.accepted = true; return }
                 if (enter) { event.accepted = true; return }
             }
-            const app = bar.sp.settings.keybinds.app
             if (event.key === Qt.Key_Escape) {
                 if (bar.sp.face) bar.sp.closeFace(); else bar.sp.hide()
             } else if (event.key === Qt.Key_Down || Kb.matches(app.next, event)) {

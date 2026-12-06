@@ -10,6 +10,11 @@ FocusScope {
     implicitWidth: 680
     implicitHeight: 150
     property int current: 0
+    // Shown first in the guide (Ctrl+/) while this face is open.
+    readonly property var guideKeys: [
+        { keys: ["←", "→"], text: "Pick" }, { keys: ["Tab"], text: "Next" },
+        { keys: ["Enter"], text: "Run it" }, { keys: ["Esc"], text: "Back to the search" }
+    ]
     readonly property string home: api ? api.home : ""
     readonly property var buttons: [
         { label: "Lock", icon: "system-lock-screen", glyph: 0xF033E, argv: [home + "/.config/hypr/scripts/lock.sh"] },

@@ -8,7 +8,7 @@ Rectangle {
     property bool onSpotlightScreen: true   // only this monitor's panel loads the open face
     readonly property var c: api.colors
     readonly property bool faceOpen: sp.face !== ""
-    readonly property bool hasResults: !faceOpen && sp.view.items.length > 0
+    readonly property bool hasResults: !faceOpen && !sp.guide && sp.view.items.length > 0   // the guide replaces results
     readonly property bool showPreview: hasResults && sp.selectedItem !== null
     readonly property int barH: 56
     readonly property int listW: 680
@@ -43,7 +43,7 @@ Rectangle {
         x: 0; y: panel.barH + 1
         width: panel.listW
         height: Math.max(0, panel.height - panel.barH - 1)
-        visible: !panel.faceOpen
+        visible: !panel.faceOpen && !panel.sp.guide
     }
 
     PreviewPane {

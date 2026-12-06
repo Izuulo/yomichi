@@ -101,14 +101,14 @@ test("spotlightEntries: prefixes with hint, section or name", () => {
 test("spotlightEntries: In Spotlight has open keys, fixed keys and bound app keys", () => {
     const s = sp.find(g => g.title === "In Spotlight").rows
     assert.deepEqual(s.slice(0, 2), [
-        { keys: ["Super"], text: "Open Spotlight (tap)" },
-        { keys: ["Super", "Space"], text: "Open Spotlight" }
+        { keys: ["Super"], text: "Open (tap)" },
+        { keys: ["Super", "Space"], text: "Open" }
     ])
-    assert.ok(s.some(r => r.keys.join(" ") === "Ctrl /" && r.text === "Show the guide"))
-    assert.ok(s.some(r => r.text === "Next result" && r.keys.join(" ") === "Ctrl N"))
-    assert.ok(!s.some(r => r.text === "Previous tab"))   // unbound
+    assert.ok(s.some(r => r.keys.join(" ") === "Ctrl /" && r.text === "This guide"))
+    assert.ok(s.some(r => r.text === "Next" && r.keys.join(" ") === "Ctrl N"))
+    assert.ok(!s.some(r => r.text === "Prev tab"))   // unbound
     const noTap = plain(G.spotlightEntries({ manifests, appKeys, globalKeys: { tap: false, open: "" }, shortcuts: [] }))
-    assert.ok(!noTap.find(g => g.title === "In Spotlight").rows.some(r => r.text.startsWith("Open Spotlight")))
+    assert.ok(!noTap.find(g => g.title === "In Spotlight").rows.some(r => r.text.startsWith("Open")))
 })
 
 test("spotlightEntries: faces by first keyword, then shortcuts", () => {
