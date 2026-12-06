@@ -18,7 +18,11 @@ PanelWindow {
     readonly property var leftIds: layout.left
     readonly property var rightIds: layout.right
     // with flexible spacers on the bar they own the free space (KDE-style); without, it all sits in the middle
-    readonly property bool hasStretch: leftIds.indexOf("stretch") >= 0 || rightIds.indexOf("stretch") >= 0
+    // (the stretch being dragged doesn't count: it is out of the row, so the middle fills in meanwhile)
+    readonly property bool hasStretch: {
+        const has = (ids, side) => ids.some((id, i) => id === "stretch" && !(lifted && lifted.side === side && lifted.index === i))
+        return has(leftIds, "left") || has(rightIds, "right")
+    }
     // the dev copy has no exclusive zone, so next to the real bar it sits one bar-height down
     readonly property real yOff: Config.dev ? Config.barHeight : 0
 
@@ -149,14 +153,16 @@ PanelWindow {
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         property var pressed: null
+        property bool started: false   // this press began an Edit drag (so an Esc cancel is not followed by a new begin)
         property real px: 0
         property real py: 0
         function gx(x) { return bar.screen.x + x }
         function gy(y) { return bar.screen.y + bar.yOff + y }
         onWheel: w => w.accepted = true
         onPressed: m => {
+            if (m.button !== Qt.LeftButton) return   // another button mid-drag must not drop the left press
             pressed = null
-            if (m.button !== Qt.LeftButton) return
+            started = false
             // the badge sits at the slot's top-left corner, 5 px outside it (bar y 2..16)
             const b = m.y < 16 ? bar.slotAt(m.x + 5) : null
             if (b && m.x < b.x + 9) { Edit.removeAt(bar.screenName, b.side, b.index); return }
@@ -165,11 +171,20 @@ PanelWindow {
         }
         onPositionChanged: m => {
             if (!pressed) return
-            if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6)
-                Edit.begin(pressed.id, { mon: bar.screenName, side: pressed.side, index: pressed.index }, pressed.w, gx(m.x), gy(m.y))
-            else if (Edit.drag) Edit.track(gx(m.x), gy(m.y))
+            if (started && !Edit.drag) return   // cancelled (Esc): stay out until the button is released
+            if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6) {
+                // the flexible space can be hundreds of px wide: drag it as a small chip
+                const w = pressed.id === "stretch" ? 48 : pressed.w
+                started = true
+                Edit.begin(pressed.id, { mon: bar.screenName, side: pressed.side, index: pressed.index }, w, gx(m.x), gy(m.y))
+            } else if (Edit.drag) Edit.track(gx(m.x), gy(m.y))
         }
-        onReleased: m => { if (m.button === Qt.LeftButton && pressed && Edit.drag) Edit.finish(); pressed = null }
-        onCanceled: { if (pressed) Edit.cancel(); pressed = null }
+        onReleased: m => {
+            if (m.button !== Qt.LeftButton) return
+            if (pressed && Edit.drag) Edit.finish()
+            started = false
+            pressed = null
+        }
+        onCanceled: { if (pressed && Edit.drag) Edit.cancel(); started = false; pressed = null }
     }
 }
