@@ -1,8 +1,12 @@
 # Party
 
 A Pokémon team in Spotlight that levels up from your GitHub contributions. Type `:` for the team, `:pikachu` or `:25`
-for the Pokédex, or "party" to open the face (Team / Box / Pokédex). The menubar can show the leader (`party` pill
-module, off by default; turn it on in bar settings).
+for the Pokédex, `:fire` for a type (your team first, then the Pokédex), or "party" to open the face (Team / Box /
+Pokédex). The menubar can show the leader (`party` pill module, off by default; turn it on in bar settings).
+
+While `:` is typed the search bar grows: on the left our pixel trainer walks the current route with the leader behind,
+under a sky that follows the clock (faster on days with contributions: up to 2x at 10); on the right a menu opens the
+face's tabs (click, or Ctrl+1…5; Map and Battle are greyed until the idle game has them) above the wallet and route.
 
 Ideas from pocket-dots' `poke-team` (github.com/diegoMalagrida/pocket-dots, GPL-3.0). No code was copied; this is
 our own code and style.
@@ -66,6 +70,7 @@ the team's total level.
 | `Provider.qml` | owns the state: load, sync, save, backups, search results |
 | `Face.qml` | the Team / Box / Pokédex face |
 | `Preview.qml` | the preview for Pokédex and member rows |
+| `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer) and the menu |
 | `MemberCard.qml`, `DexList.qml`, `PokeSprite.qml`, `TypePills.qml` | pieces of the face (`PokeSprite`, because QtQuick has its own `Sprite`) |
 | `scripts/party-fetch.mjs`, `scripts/fetchlib.mjs` | the PokéAPI download |
 

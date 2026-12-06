@@ -382,7 +382,7 @@ ShellRoot {
         function face(id: string): void { root.openFace(id) }
         function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
         function setText(text: string): void { root.text = text }
-        function open(text: string): void { root.closeFace(); root.text = text; if (!root.open) root.show() }
+        function open(text: string): void { if (!root.open) root.show(); root.closeFace(); root.text = text }
         function guide(): void { root.toggleGuide() }
         function guideDump(): string {
             return JSON.stringify({ guide: root.guide, unreadable: root.hyprUnreadable, groups: root.guideGroups })

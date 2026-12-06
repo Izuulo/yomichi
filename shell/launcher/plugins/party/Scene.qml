@@ -1,0 +1,199 @@
+// The `:` bar's little scene: our pixel trainer walks right with the party leader behind, over the current route's
+// ground, under a sky that follows the clock. Everything scrolls at the day's pace (1x, up to 2x with 10+
+// contributions today). One Canvas clipped to a rounded rect; it only animates while Spotlight is on screen.
+import QtQuick
+import "trainer.js" as T
+
+Item {
+    id: scene
+    property string route: "meadow"
+    property real pace: 1
+    property string cache: ""
+    property int leader: 0              // species, 0 = none yet
+    property bool shiny: false
+    property color edge: "#40ffffff"
+
+    readonly property var look: T.theme(route)
+    readonly property bool live: visible && (!Window.window || Window.window.visible)
+    property real t: 0                   // scene seconds (already scaled by pace)
+    property real hour: new Date().getHours() + new Date().getMinutes() / 60
+    readonly property int px: 2         // one trainer pixel on screen
+    readonly property int groundH: 12
+    readonly property int frame: Math.floor(t * 6) % 4
+
+    Timer {
+        interval: 33; repeat: true; running: scene.live
+        property double last: 0
+        onRunningChanged: last = 0
+        onTriggered: {
+            const now = Date.now()
+            if (last) scene.t += Math.min(0.1, (now - last) / 1000) * scene.pace
+            last = now
+            canvas.requestPaint()
+        }
+    }
+    Timer {
+        interval: 60000; repeat: true; running: scene.live; triggeredOnStart: true
+        onTriggered: { const d = new Date(); scene.hour = d.getHours() + d.getMinutes() / 60 }
+    }
+
+    Canvas {
+        id: canvas
+        anchors.fill: parent
+        renderStrategy: Canvas.Cooperative
+        onPaint: {
+            const ctx = getContext("2d")
+            const w = width, h = height, t = scene.t, look = scene.look
+            const gy = h - scene.groundH
+            ctx.reset()
+            ctx.save()
+            ctx.beginPath()
+            ctx.roundedRect(0.5, 0.5, w - 1, h - 1, 10, 10)
+            ctx.clip()
+
+            // sky
+            const sky = look.sky || T.skyColors(scene.hour)
+            const g = ctx.createLinearGradient(0, 0, 0, gy)
+            g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1])
+            ctx.fillStyle = g
+            ctx.fillRect(0, 0, w, gy)
+
+            // stars at night, clouds by day (indoors: neither)
+            if (!look.sky && T.isNight(scene.hour)) {
+                ctx.fillStyle = "#e8ecff"
+                for (let i = 0; i < 18; i++) {
+                    const x = ((i * 53.7 - t * 1.5) % (w + 20) + w + 20) % (w + 20) - 10
+                    const y = (i * 37) % Math.max(1, gy - 22) + 3
+                    ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.7 + i))
+                    ctx.fillRect(Math.round(x), y, i % 4 ? 1 : 2, i % 4 ? 1 : 2)
+                }
+                ctx.globalAlpha = 1
+            } else if (!look.sky) {
+                ctx.fillStyle = "rgba(255,255,255,0.85)"
+                for (let i = 0; i < 4; i++) {
+                    const span = w + 60
+                    const x = ((i * 83 - t * 5) % span + span) % span - 40
+                    const y = 6 + (i * 11) % 18
+                    cloud(ctx, Math.round(x), y)
+                }
+            }
+
+            // the middle layer
+            mid(ctx, look.midKind, look.mid, w, gy, t * 12)
+
+            // ground and grass tufts
+            ctx.fillStyle = look.ground
+            ctx.fillRect(0, gy, w, scene.groundH)
+            ctx.fillStyle = look.grass
+            const off = (t * 40) % 14
+            for (let x = -off; x < w + 14; x += 14) {
+                ctx.fillRect(Math.round(x), gy, 2, 2)
+                ctx.fillRect(Math.round(x) + 2, gy - 2, 2, 4)
+                ctx.fillRect(Math.round(x) + 4, gy, 2, 2)
+                ctx.fillRect(Math.round(x) + 7, gy + 6, 2, 2)
+            }
+            ctx.fillStyle = "rgba(0,0,0,0.12)"
+            ctx.fillRect(0, gy + scene.groundH - 3, w, 3)
+            if (!look.sky && T.isNight(scene.hour)) {          // moonlight over the land, not the trainer
+                ctx.fillStyle = "rgba(10,18,60,0.38)"
+                ctx.fillRect(0, gy - 60, w, 60 + scene.groundH)
+            }
+
+            // the trainer
+            const f = T.FRAMES[scene.frame], s = scene.px
+            const tx = trainerX(), ty = gy + 3 - T.H * s + T.BOB[scene.frame] * s
+            ctx.fillStyle = "rgba(0,0,0,0.18)"
+            ctx.fillRect(tx + 6, gy + 2, T.W * s - 10, 3)
+            for (let r = 0; r < T.H; r++) {
+                const row = f[r]
+                for (let c = 0; c < T.W; c++) {
+                    const ch = row[c]
+                    if (ch === ".") continue
+                    ctx.fillStyle = T.PALETTE[ch]
+                    ctx.fillRect(tx + c * s, ty + r * s, s, s)
+                }
+            }
+            ctx.restore()
+
+            // a thin edge
+            ctx.strokeStyle = scene.edge
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.roundedRect(0.5, 0.5, w - 1, h - 1, 10, 10)
+            ctx.stroke()
+        }
+
+        function cloud(ctx, x, y) {
+            ctx.fillRect(x + 4, y, 12, 2)
+            ctx.fillRect(x, y + 2, 24, 4)
+            ctx.fillRect(x + 6, y + 6, 14, 2)
+        }
+
+        // Repeating shapes, `off` px scrolled. Each kind has its own period.
+        function mid(ctx, kind, col, w, gy, off) {
+            ctx.fillStyle = col
+            const tile = (period, draw) => {
+                const o = off % period
+                for (let x = -o - period; x < w + period; x += period) draw(Math.round(x))
+            }
+            if (kind === "hills") tile(90, x => {
+                ctx.beginPath(); ctx.moveTo(x, gy)
+                ctx.quadraticCurveTo(x + 25, gy - 26, x + 50, gy); ctx.quadraticCurveTo(x + 70, gy - 14, x + 90, gy)
+                ctx.fill()
+            })
+            else if (kind === "trees") tile(26, x => {
+                ctx.beginPath(); ctx.moveTo(x, gy - 4); ctx.lineTo(x + 9, gy - 30 + (x & 7)); ctx.lineTo(x + 18, gy - 4); ctx.fill()
+                ctx.fillRect(x + 7, gy - 5, 4, 5)
+            })
+            else if (kind === "rocks") tile(46, x => {
+                ctx.fillRect(x, gy - 10, 16, 10); ctx.fillRect(x + 3, gy - 15, 9, 5); ctx.fillRect(x + 24, gy - 6, 10, 6)
+                ctx.fillRect(x + 10, 0, 6, 8); ctx.fillRect(x + 12, 8, 3, 5)                   // stalactite
+            })
+            else if (kind === "water") {
+                ctx.fillRect(0, gy - 14, w, 14)
+                ctx.fillStyle = "rgba(255,255,255,0.45)"
+                tile(22, x => { ctx.fillRect(x, gy - 10, 8, 1); ctx.fillRect(x + 11, gy - 5, 6, 1) })
+            }
+            else if (kind === "pylons") tile(110, x => {
+                ctx.fillRect(x + 20, gy - 40, 3, 40); ctx.fillRect(x + 12, gy - 36, 19, 2); ctx.fillRect(x + 14, gy - 28, 15, 2)
+                ctx.fillStyle = "rgba(20,20,20,0.5)"
+                ctx.fillRect(x + 31, gy - 35, 79, 1)
+                ctx.fillStyle = col
+            })
+            else if (kind === "volcano") tile(160, x => {
+                ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + 55, gy - 34); ctx.lineTo(x + 75, gy - 34); ctx.lineTo(x + 130, gy); ctx.fill()
+                ctx.fillStyle = "#f07a2a"; ctx.fillRect(x + 58, gy - 36, 14, 3); ctx.fillStyle = col
+            })
+            else if (kind === "tower") tile(120, x => {
+                ctx.fillRect(x + 30, gy - 44, 26, 44); ctx.fillRect(x + 38, gy - 52, 10, 8)
+                ctx.fillStyle = "#e6d27a"
+                for (let i = 0; i < 4; i++) ctx.fillRect(x + 36 + (i % 2) * 10, gy - 38 + i * 9, 3, 4)
+                ctx.fillStyle = col
+            })
+            else if (kind === "peaks") tile(100, x => {
+                ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + 40, gy - 38); ctx.lineTo(x + 80, gy); ctx.fill()
+                ctx.fillStyle = "#ffffff"
+                ctx.beginPath(); ctx.moveTo(x + 30, gy - 28); ctx.lineTo(x + 40, gy - 38); ctx.lineTo(x + 50, gy - 28); ctx.fill()
+                ctx.fillStyle = col
+            })
+        }
+    }
+
+    function trainerX() { return Math.round(width * 0.58) }
+
+    // The leader follows behind (to the left), facing right like the trainer.
+    Item {
+        visible: scene.leader > 0
+        width: 40; height: 40
+        x: scene.trainerX() - width - 2
+        y: scene.height - scene.groundH + 5 - height + (scene.frame % 2 ? 0 : 1)
+        PokeSprite {
+            anchors.fill: parent
+            cache: scene.cache
+            species: scene.leader
+            shiny: scene.shiny
+            playing: scene.live
+            transform: Scale { origin.x: 20; xScale: -1 }     // the sprites face left
+        }
+    }
+}
