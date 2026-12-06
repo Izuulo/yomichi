@@ -12,8 +12,9 @@ let n = 0
 const win = (x, y, w, h, more = {}) => ({ address: "0x" + (++n), at: [x, MON.y + y], size: [w, h], workspace: { id: 1, name: "1" },
                                           floating: false, fullscreen: 0, mapped: true, hidden: false, pinned: false, focusHistoryID: 5, ...more })
 const OPTS = { spriteH: 90, half: 25 }
-// a constant "random" source
+// a constant "random" source, and one that plays a list (then repeats the last value)
 const rnd = v => () => v
+const seq = (...v) => { let i = 0; return () => v[Math.min(i++, v.length - 1)] }
 
 test("platforms: the floor and the walkable window tops of the active workspace, in monitor coordinates", () => {
   const top = win(10, 44, 1260, 600)              // under the bar: the sprite would cover it
@@ -129,17 +130,26 @@ test("step: at an edge it hops to a near platform ahead (60 %)", () => {
   assert.equal(s.on, "b"); assert.equal(s.y, 400)
 })
 
-test("step: at an edge with nothing to hop to it steps off (40 %) or turns around", () => {
+test("step: at an edge it steps off (40 %) or turns around; a platform too high is no hop target", () => {
   const wd = world({ id: "a", wx: 0, x1: 0, x2: 1000, y: 500 })
   const s = { x: 990, y: 500, vx: 0, vy: 0, mode: "walk", on: "a", rel: 990, dir: 1, timer: 0 }
-  const off = W.step(s, wd, 0.1, rnd(0.2))
-  assert.equal(off.mode, "fall"); assert.ok(off.x > 1000)
-  const turn = W.step(s, wd, 0.1, rnd(0.7))
+  // rolls: stop?, hop?, step off?
+  const off = W.step(s, wd, 0.1, seq(0.9, 0.9, 0.2))
+  assert.equal(off.mode, "fall"); assert.ok(off.x > 1000); assert.equal(off.vy, 0)
+  const turn = W.step(s, wd, 0.1, seq(0.9, 0.9, 0.7))
   assert.equal(turn.mode, "walk"); assert.equal(turn.dir, -1); assert.ok(turn.x <= 1000)
-  // a platform too far up is not a hop target
-  const high = world({ id: "a", wx: 0, x1: 0, x2: 1000, y: 500 }, { id: "b", wx: 1100, x1: 1100, x2: 1800, y: 200 })
-  const h = W.step(s, high, 0.1, rnd(0.2))
-  assert.equal(h.mode, "fall"); assert.equal(h.vy, 0)
+  const high = { ...world({ id: "a", wx: 0, x1: 0, x2: 1000, y: 500 }, { id: "b", wx: 1100, x1: 1100, x2: 1800, y: 200 }), list: [] }
+  high.list = [{ id: "a", wx: 0, x1: 0, x2: 1000, y: 500 }, { id: "b", wx: 1100, x1: 1100, x2: 1800, y: 200 }]
+  assert.equal(W.step(s, high, 0.1, seq(0.9, 0.1, 0.7)).dir, -1)
+})
+
+test("step: it hops down onto the floor that runs on under the edge", () => {
+  const wd = world({ id: "a", wx: 1285, x1: 1285, x2: 2551, y: 742 })
+  let s = { x: 1295, y: 742, vx: 0, vy: 0, mode: "walk", on: "a", rel: 10, dir: -1, timer: 0 }
+  s = W.step(s, wd, 0.1, seq(0.9, 0.1))
+  assert.equal(s.mode, "fall"); assert.ok(s.vx < 0); assert.ok(s.vy < 0)
+  for (let i = 0; i < 200 && s.mode === "fall"; i++) s = W.step(s, wd, 0.02, rnd(0.9))
+  assert.equal(s.on, "floor"); assert.equal(s.y, 1440); assert.ok(s.x < 1285)
 })
 
 test("step: the floor's ends turn it around, never off the screen", () => {

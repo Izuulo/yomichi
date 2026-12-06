@@ -517,6 +517,32 @@ ProviderBase {
         if (err) notify("Party", err)
     }
 
+    // ---- the walking leader (Walker.qml): on/off kept next to the save, not in it ----
+    readonly property string leaderPath: Quickshell.env("PARTY_LEADER") || saveDir + "/party-leader"
+    property bool leaderOn: true
+    readonly property var leaderMember: state && state.team.length ? state.team[0] : null
+    function setLeader(on) {
+        leaderOn = on
+        leaderWrite.command = ["sh", "-c", 'mkdir -p -- "${1%/*}" && printf "%s\\n" "$2" > "$1"', "sh", leaderPath, on ? "on" : "off"]
+        leaderWrite.running = true
+    }
+    Process { id: leaderWrite }
+    Process {
+        running: true
+        command: ["cat", party.leaderPath]
+        stdout: StdioCollector { onStreamFinished: party.leaderOn = text.trim() !== "off" }
+    }
+    LazyLoader {
+        id: walkerLoader
+        active: party.leaderOn && !!party.leaderMember && party.hasDex
+        Walker {
+            cache: party.cache
+            species: party.leaderMember ? party.leaderMember.species : 0
+            shiny: !!(party.leaderMember && party.leaderMember.shiny)
+            onPicked: Quickshell.execDetached(["qs", "-c", "spotlight", "ipc", "call", "spotlight", "open", ":"])
+        }
+    }
+
     // ---- testing without the face: qs -c spotlight ipc call party <fn> ----
     IpcHandler {
         target: "party"
@@ -524,6 +550,13 @@ ProviderBase {
         function status(): string { return party.syncText }
         function start(species: int): string { return party.start(species) }
         function tick(): void { party.tick() }
+        // leader("on" | "off" | "toggle" | "dump"): the walking leader; returns its state as JSON
+        function leader(cmd: string): string {
+            if (cmd === "on" || cmd === "off") party.setLeader(cmd === "on")
+            else if (cmd === "toggle") party.setLeader(!party.leaderOn)
+            const w = walkerLoader.item
+            return JSON.stringify({ on: party.leaderOn, walker: w ? w.dump() : null })
+        }
         // act("route", "woods"), act("buy", "poke", "5"), act("battle", "meadow"): "" or the error
         function act(fn: string, a: string, b: string): string {
             const v = x => /^[0-9]+$/.test(x) ? Number(x) : x === "true" ? true : x === "false" ? false : x

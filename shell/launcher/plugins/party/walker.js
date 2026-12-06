@@ -92,17 +92,22 @@ function pieceAt(world, id, x) {
 
 function falling(s, vx) { s.mode = "fall"; s.on = ""; s.vx = vx; s.vy = 0; return s }
 
-// The nearest platform ahead of the edge `x` (direction dir) that a hop reaches from height y, or null.
+// Where a hop from the edge `x` (direction dir) would land on q: just inside q, ahead of the edge.
+function hopLanding(q, x, dir) {
+    return dir > 0 ? Math.max(q.x1, x) + WALK.hopIn : Math.min(q.x2, x) - WALK.hopIn
+}
+
+// The nearest platform ahead of the edge `x` (direction dir) that a hop reaches from height y, or null. A platform
+// lower down that runs on under the edge (the floor) counts: the hop goes down onto it.
 function hopTarget(world, from, x, y, dir) {
     let best = null, dist = 1e9
     for (const q of world.list) {
-        if (q === from || (q.id === from.id && q.y === from.y)) continue
-        if (q.y < y - WALK.hopUp) continue
-        const near = dir > 0 ? q.x1 : q.x2
-        const gap = (near - x) * dir
-        if (gap < -WALK.hopIn || gap > WALK.hopX) continue
-        if (q.x2 - q.x1 < 2 * WALK.hopIn) continue
-        const d = Math.abs(gap) + Math.abs(q.y - y) * 0.5
+        if (q.id === from.id && q.y === from.y) continue
+        if (q.y < y - WALK.hopUp || Math.abs(q.y - y) < 8) continue
+        const tx = hopLanding(q, x, dir)
+        const across = (tx - x) * dir
+        if (tx < q.x1 || tx > q.x2 || across <= 0 || across > WALK.hopX + WALK.hopIn) continue
+        const d = across + Math.abs(q.y - y) * 0.5
         if (d < dist) { dist = d; best = q }
     }
     return best
@@ -157,9 +162,11 @@ function step(w, world, dt, rand) {
     const edge = s.dir > 0 ? right : left
     const target = rand() < WALK.hopChance ? hopTarget(world, p, edge, p.y, s.dir) : null
     if (target) {
-        const tx = s.dir > 0 ? Math.max(target.x1, edge) + WALK.hopIn : Math.min(target.x2, edge) - WALK.hopIn
-        const T = WALK.hopT
-        s.x = edge
+        s.x = (s.dir > 0 ? p.x2 : p.x1) + s.dir           // launch from just past the end: it can't land back here
+        const tx = hopLanding(target, s.x, s.dir)
+        // a drop gets more time in the air, so every hop starts upward (40 px above the edge at least)
+        const drop = target.y - p.y
+        const T = drop > 0 ? Math.max(WALK.hopT, Math.sqrt(2 * (drop + 40) / WALK.gravity)) : WALK.hopT
         falling(s, (tx - s.x) / T)
         s.vy = (target.y - s.y - 0.5 * WALK.gravity * T * T) / T
         return s
