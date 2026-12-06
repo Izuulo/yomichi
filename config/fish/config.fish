@@ -5,6 +5,11 @@ source /usr/share/cachyos-fish-config/cachyos-config.fish
 alias ls='eza -a --color=always --group-directories-first --icons=always'
 alias ll='eza -al --color=always --group-directories-first --icons=always'
 
+# cat -> bat: syntax colours, no pager, no line numbers/borders (plain when piped).
+# The "ansi" theme uses the terminal's own (matugen) colours, so it follows the wallpaper.
+set -gx BAT_THEME ansi
+alias cat='bat --paging=never --style=plain'
+
 # overwrite greeting
 # potentially disabling fastfetch
 #function fish_greeting
