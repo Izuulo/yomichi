@@ -1,6 +1,7 @@
 // Glyph + text field. All keyboard handling lives here (faces get focus while open; Esc returns).
 // A face can take text from the bar: while its `barHint` isn't "", the bar is editable with that hint, Enter calls
 // `barSubmit(text)` (true clears the bar) and other keys go to `barKey(event)` (true when the face used the key).
+// An optional `barText(text)` sees every edit, for faces that search as you type.
 import QtQuick
 import "core"
 import "lib/keys.js" as Kb
@@ -44,7 +45,10 @@ Item {
         readOnly: !!bar.faceManifest && !bar.barHint
         focus: true
         clip: true
-        onTextEdited: if (!bar.faceManifest) bar.sp.text = text
+        onTextEdited: {
+            if (!bar.faceManifest) bar.sp.text = text
+            else if (bar.barFace && typeof bar.barFace.barText === "function") bar.barFace.barText(text)   // live search in a face
+        }
 
         Text {
             anchors.fill: parent
