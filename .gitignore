@@ -15,10 +15,13 @@ config/nvim/lua/matugen_colors.lua
 config/luciole/colors.toml
 config/fish/fish_variables
 config/skwd-wall/config.json
+config/skwd-wall/.bootstrapped
 themes/brave-theme/manifest.json
 shell/lockscreen/colors.json
 # --- clutter from in-place edits ---
 *.bak*
+*-bak
+*.caelestia-bak
 *.pre-*
 backups/
 __pycache__/
