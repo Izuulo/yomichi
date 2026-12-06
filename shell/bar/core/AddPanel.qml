@@ -19,7 +19,16 @@ Item {
     // rows: section headers, then modules / layout pieces matching the search
     readonly property string q: search.text.trim().toLowerCase()
     function hit(m) { return !!m && (!q || m.name.toLowerCase().indexOf(q) >= 0 || (m.note || "").toLowerCase().indexOf(q) >= 0) }
-    readonly property var rows: {
+    // `rows` is only reassigned when the list really changed, and the scroll position is put back (clamped) after it,
+    // so a + doesn't throw the list back to the top
+    property var rows: []
+    onRowsNextChanged: {
+        if (JSON.stringify(rowsNext) === JSON.stringify(rows)) return
+        const y = list.contentY
+        rows = rowsNext
+        Qt.callLater(() => list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height)))
+    }
+    readonly property var rowsNext: {
         const mods = E.available(Edit.bars, key).map(id => Modules.byId(id)).filter(hit)
         const extras = Modules.EXTRAS.filter(hit)
         let out = []
@@ -39,7 +48,7 @@ Item {
     onWidthChanged: report()
     onHeightChanged: report()
     onVisibleChanged: { report(); if (visible) { search.text = ""; search.forceActiveFocus() } }
-    Component.onCompleted: report()
+    Component.onCompleted: { rows = rowsNext; report() }
 
     Rectangle {
         anchors.fill: parent
