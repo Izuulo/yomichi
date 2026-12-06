@@ -1,0 +1,5 @@
+{"v":1,"days":[
+ {"date":"2026-12-06","items":[{"at":1796600000,"kind":"airing","episode":13,"autoGet":true,
+   "show":{"kind":"anime","id":-42,"title":"Frieren: Beyond Journey's End","subtitle":null,"cover":null,"progress":{"done":12,"total":28},"onServer":true,"next":null,"malId":52991,"lastActivity":null}}]},
+ {"date":"2026-12-08","items":[{"at":1796780000,"kind":"airing","episode":5,"autoGet":false,
+   "show":{"kind":"anime","id":3,"title":"Dandadan","subtitle":null,"cover":null,"progress":{"done":4,"total":12},"onServer":false,"next":null,"malId":null,"lastActivity":null}}]}]}

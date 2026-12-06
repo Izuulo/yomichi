@@ -129,6 +129,7 @@ Result fields: `id` (unique), `title`, `score` 0..1, plus optionally `subtitle` 
 `Bar.qml`: an Item with `property var api`; set `leftW` / `rightW` (room beside the text field) and `wantH` (bar height,
 ≥ 56) and paint those areas yourself; the panel widens to make room. Optional `barKey(event)` → true takes a key first.
 `Face.qml`: an Item/FocusScope with `property var api`; set `implicitWidth` (≥ 680) and `implicitHeight`. Esc folds it back.
+A face that sets `barHint` makes the bar editable: `barText(text)` (optional) sees each edit, `barKey(event)` → true takes a key, `barSubmit(text)` gets Enter with text (true clears the bar).
 `activate(item, mods)` gets `{ ctrl }`, and an item with `face` plus `faceArg` opens that face with the face's `arg` property set; Ctrl+Enter on it calls `activate` instead.
 Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 

@@ -1,0 +1,10 @@
+{"v":1,
+ "volumes":[
+  {"volume":1,"label":"Vol. 1","cover":null,"readCount":3,"chapterCount":3,"inProgress":false,"route":"tankobon://read/11","chapters":[
+   {"id":11,"number":1,"label":"Ch. 1","title":"The Black Swordsman","pageCount":40,"state":"read","lastPage":40,"server":false,"missing":false,"route":"tankobon://read/11"},
+   {"id":12,"number":2,"label":"Ch. 2","title":null,"pageCount":38,"state":"read","lastPage":38,"server":false,"missing":false,"route":"tankobon://read/12"},
+   {"id":13,"number":3,"label":"Ch. 3","title":null,"pageCount":36,"state":"read","lastPage":36,"server":false,"missing":false,"route":"tankobon://read/13"}]},
+  {"volume":2,"label":"Vol. 2","cover":null,"readCount":1,"chapterCount":2,"inProgress":true,"route":"tankobon://read/15","chapters":[
+   {"id":14,"number":4,"label":"Ch. 4","title":null,"pageCount":30,"state":"read","lastPage":30,"server":false,"missing":false,"route":"tankobon://read/14"},
+   {"id":15,"number":5,"label":"Ch. 5","title":"Guardians","pageCount":32,"state":"started","lastPage":14,"server":true,"missing":false,"route":"tankobon://read/15"}]}],
+ "loose":[{"id":99,"number":27.5,"label":"Ch. 27.5","title":"Extra","pageCount":12,"state":"new","lastPage":0,"server":false,"missing":false,"route":"tankobon://read/99"}]}

@@ -4,15 +4,25 @@ Your [Tankobon](https://github.com/Izuulo/tankobon) library in Spotlight.
 
 | typed | shows | Enter | Ctrl+Enter |
 |---|---|---|---|
-| `frieren` (no prefix) | up to 3 library matches, never the Top Hit | open the show page | resume |
-| `~frieren` | up to 8 matches, then "Search MyAnimeList for …" | open the show page | resume |
-| `~frieren s2e3` · `~berserk ch 27` · `~vol 3` | that episode or chapter first | play / read it | open the show page |
-| `~` | Continue Watching, then Continue Reading | resume | open the show page |
+| `frieren` (no prefix) | up to 3 library matches, never the Top Hit | open the show page | the panel on it |
+| `~frieren` | up to 8 matches, then "Search MyAnimeList for …" | open the show page | the panel on it |
+| `~frieren s2e3` · `~berserk ch 27` · `~vol 3` | that episode or chapter first | play / read it | the panel on the show |
+| `~` | Continue Watching, then Continue Reading, then "Open the Tankobon panel" | resume | the panel on it |
 | `~mal frieren` · `~mal manga berserk` | MyAnimeList results ("In library" when you have it) | open the MAL page in Tankobon | open myanimelist.net |
 | `~>` · `~> sync` | Tankobon's commands: Sync now, Check for updates, pages, Settings sections | run / open it | |
 
 Shows that only the server holds say "On server". The preview shows the cover, progress, what's next, the MAL score
 and your status, the airing countdown, genres and the synopsis.
+
+## The panel (`Face.qml`)
+A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Recent · Calendar, Ctrl+1…5), the
+selected show on the right (hero art, facts, action chips) over its seasons → episodes or volumes → chapters as a
+folding tree. Typing searches everything (Go to · Library · Commands · MyAnimeList). Keys: ↑/↓ move, Tab or →/← switch
+list ⇄ tree and open/close a group, Enter plays/reads (on a show: into its tree), Ctrl+Enter the show page, Ctrl+O
+the folder, Ctrl+G Get… (Tankobon's Get sheet; nothing downloads from Spotlight), Ctrl+M MyAnimeList. Open it with
+`~` → "Open the Tankobon panel", Ctrl+Enter on a show, "tankobon" in the plain search, or
+`qs -c spotlight ipc call spotlight faceWith tankobon anime:<id>`. The tree, library tabs, calendar, hero art and
+folders need Tankobon M209 (`contents`, `library`, `calendar`, `detail` art/folders); without it the tree says so.
 
 ## How it talks to Tankobon
 - **`tankobon-query`** (Tankobon M208, installed to `~/.local/bin` by Tankobon's `scripts/install-linux.sh desktop`):
@@ -25,6 +35,7 @@ and your status, the airing countdown, genres and the synopsis.
 - `tankobon.js`: all the logic (modes, the query's argv, JSON → rows, commands, errors), no Qt.
 - `Provider.qml`: runs the query (MyAnimeList after a 250 ms pause in typing), keeps each query's last rows, and
   fetches details for the preview.
+- `panel.js`: the panel's logic (tabs, rows, the tree, chips, search sections), no Qt; `Face.qml` draws it.
 - `Preview.qml`, `open.sh`.
 
 ## Testing
