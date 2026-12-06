@@ -21,7 +21,7 @@ Item {
         const l = Kb.label(sp.settings.keybinds.app.guide)
         return l === "None" ? "" : l.split("  ").join("+")
     }
-    onBarHintChanged: if (barHint && sp.open) input.forceActiveFocus()
+    onBarHintChanged: if (barHint && sp.open) Qt.callLater(() => input.forceActiveFocus())
 
     Text {
         id: glyph
@@ -112,7 +112,12 @@ Item {
 
     Connections {
         target: bar.sp
-        function onTextChanged() { if (input.text !== bar.sp.text) input.text = bar.sp.text }
+        function onTextChanged() {
+            if (input.text === bar.sp.text) return
+            input.text = bar.sp.text
+            // Text set from outside (IPC setText) reaches a face that searches as you type, like typing does.
+            if (bar.barFace && typeof bar.barFace.barText === "function") bar.barFace.barText(input.text)
+        }
         function onOpenChanged() { if (bar.sp.open) input.forceActiveFocus() }
         function onFaceChanged() { input.text = bar.sp.text; if (!bar.sp.face) input.forceActiveFocus() }
     }

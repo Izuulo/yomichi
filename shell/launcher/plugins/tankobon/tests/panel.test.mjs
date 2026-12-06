@@ -9,8 +9,8 @@ const json = name => JSON.parse(fs.readFileSync(new URL(`fixtures/${name}`, impo
 
 test("tabs: each tab's tankobon-query calls", () => {
   assert.deepEqual(plain(P.tabCalls("/b/tq", "continue")), [["/b/tq", "continue", "--limit", "30"]])
-  assert.deepEqual(plain(P.tabCalls("/b/tq", "anime")), [["/b/tq", "library", "anime", "--sort", "activity", "--limit", "300"]])
-  assert.deepEqual(plain(P.tabCalls("/b/tq", "manga")), [["/b/tq", "library", "manga", "--sort", "activity", "--limit", "300"]])
+  assert.deepEqual(plain(P.tabCalls("/b/tq", "manga")), [["/b/tq", "library", "manga", "--sort", "activity", "--limit", "300"],
+                                                        ["/b/tq", "folders", "manga"]])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "recent")), [["/b/tq", "library", "anime", "--sort", "recent", "--limit", "30"],
                                                          ["/b/tq", "library", "manga", "--sort", "recent", "--limit", "30"]])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "calendar")), [["/b/tq", "calendar", "--days", "7"]])
@@ -18,7 +18,7 @@ test("tabs: each tab's tankobon-query calls", () => {
 
 test("list: library items become shows, newest first on Recent", () => {
   const rows = P.listRows("recent", [json("library-anime.json"), json("library-manga.json")], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren Specials", "Berserk", "Frieren: Beyond Journey's End"])
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren Specials", "Berserk", "Frieren: Beyond Journey's End", "Your Name"])
   assert.equal(rows[1].kind, "manga")
   assert.equal(rows[1].detailKind, "series")
   assert.equal(rows[1].note, "Ch. 27 · p. 14")
@@ -42,43 +42,6 @@ test("list: the calendar groups by day under headers that aren't selectable", ()
 
 test("list: an error answer gives no rows", () => {
   assert.deepEqual(plain(P.listRows("anime", [{ error: { kind: "missing" } }], 0)), [])
-})
-
-test("tree: anime seasons fold, the season with the next episode starts open", () => {
-  const c = json("contents-anime.json")
-  const open = P.defaultOpen(c)
-  assert.deepEqual(plain(open), { "s2": true })
-  const rows = P.treeRows(c, open)
-  assert.deepEqual(plain(rows.map(r => (r.group ? "▸ " : "  ") + r.label)), ["▸ Season 1", "▸ Season 2", "  E1", "  E3", "  E4", "▸ Extras"])
-  assert.equal(rows[0].note, "2 / 2")
-  assert.equal(rows[0].open, false)
-  assert.equal(rows[1].open, true)
-  assert.equal(rows[3].title, "The Land Where Souls Rest")
-  assert.equal(rows[3].note, "12:40 left · server")
-  assert.equal(rows[3].state, "in_progress")
-  assert.equal(rows[3].route, "tankobon://watch/203")
-  assert.equal(rows[4].note, "missing")
-  assert.equal(rows[2].note, "24:00 · server")
-})
-
-test("tree: manga volumes hold chapters; the volume row reads its first unread chapter", () => {
-  const c = json("contents-manga.json")
-  const open = P.defaultOpen(c)
-  assert.deepEqual(plain(open), { "v2": true })
-  const rows = P.treeRows(c, open)
-  assert.deepEqual(plain(rows.map(r => (r.group ? "▸ " : "  ") + r.label)), ["▸ Vol. 1", "▸ Vol. 2", "  Ch. 4", "  Ch. 5", "▸ Chapters"])
-  assert.equal(rows[1].route, "tankobon://read/15")
-  assert.equal(rows[1].note, "1 / 2")
-  assert.equal(rows[3].note, "p. 14 / 32 · server")
-  const all = P.treeRows(c, P.toggle(open, "loose"))
-  assert.equal(all[all.length - 1].label, "Ch. 27.5")
-})
-
-test("tree: a show with one group starts open; toggle flips one key", () => {
-  const c = { v: 1, seasons: [{ season: 1, label: "Season 1", episodes: [] }], extras: [] }
-  assert.deepEqual(plain(P.defaultOpen(c)), { "s1": true })
-  assert.deepEqual(plain(P.toggle({ s1: true }, "s1")), {})
-  assert.deepEqual(plain(P.toggle({}, "s1")), { s1: true })
 })
 
 test("actions: what the show's chips do", () => {

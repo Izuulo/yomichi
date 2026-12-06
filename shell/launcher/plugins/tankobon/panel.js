@@ -15,7 +15,7 @@ const TABS = [
 function tabCalls(bin, tab) {
     switch (tab) {
     case "continue": return [[bin, "continue", "--limit", "30"]]
-    case "anime": case "manga": return [[bin, "library", tab, "--sort", "activity", "--limit", "300"]]
+    case "anime": case "manga": return [[bin, "library", tab, "--sort", "activity", "--limit", "300"], [bin, "folders", tab]]
     case "recent": return [[bin, "library", "anime", "--sort", "recent", "--limit", "30"],
                            [bin, "library", "manga", "--sort", "recent", "--limit", "30"]]
     case "calendar": return [[bin, "calendar", "--days", "7"]]
@@ -32,8 +32,22 @@ function showRow(it, note) {
         title: it.title || "", alt: it.subtitle || "", cover: it.cover || "", selectable: true,
         note: note !== undefined ? note : it.next && it.next.label ? it.next.label
             : it.progress && it.progress.total ? it.progress.done + " / " + it.progress.total : "",
-        next: it.next && it.next.route ? it.next.route : ""
+        next: it.next && it.next.route ? it.next.route : "",
+        done: isComplete(it)
     }
+}
+
+// Watched or read to the end (Tankobon's done look: faded, a green tick).
+function isComplete(it) {
+    const p = it && it.progress
+    return !!p && p.total > 0 && p.done >= p.total
+}
+
+// A library folder (Tankobon's M150 folders: labels, not folders on disk) as a list row.
+function folderRow(f) {
+    const n = f.count !== undefined ? f.count : (f.items || []).length
+    return { key: "folder:" + f.id, folder: { id: f.id, name: f.name || "" }, title: f.name || "", selectable: true,
+             covers: (f.covers || []).filter(x => x).slice(0, 4), note: n ? n + (n === 1 ? " show" : " shows") : "Empty" }
 }
 
 function pad(n) { return (n < 10 ? "0" : "") + n }
@@ -53,8 +67,24 @@ function dayTitle(date, now) {
 }
 
 // One tab's answers (parsed JSON, one per tabCalls call) → rows for the list. Calendar rows carry day headers.
-function listRows(tab, answers, now) {
-    const ok = (answers || []).filter(a => a && !a.error)
+// Anime and Manga: the library folders first, then the shows not in one; `folder` (an id) lists that folder instead.
+function listRows(tab, answers, now, folder) {
+    answers = answers || []
+    if ((tab === "anime" || tab === "manga") && answers[0] && !answers[0].error) {
+        const lib = Array.isArray(answers[0].items) ? answers[0].items : []
+        const fa = answers[1] && !answers[1].error && Array.isArray(answers[1].folders) ? answers[1].folders : null
+        if (!fa) return lib.map(it => showRow(it))
+        if (folder !== undefined && folder !== null) {
+            const f = fa.find(x => x.id === folder)
+            if (!f) return []
+            return [{ key: "back:" + f.id, header: true, back: true, title: f.name || "", selectable: false }]
+                .concat((f.items || []).map(it => showRow(it)))
+        }
+        const filed = {}
+        for (const f of fa) for (const it of f.items || []) filed[it.kind + ":" + it.id] = true
+        return fa.map(folderRow).concat(lib.filter(it => !(it.folder !== undefined && it.folder !== null) && !filed[it.kind + ":" + it.id]).map(it => showRow(it)))
+    }
+    const ok = answers.filter(a => a && !a.error)
     if (!ok.length) return []
     if (tab === "continue") {
         const a = ok[0]
@@ -93,85 +123,140 @@ function clock(secs) {
     return (h ? h + ":" + pad(m) : String(m)) + ":" + pad(s % 60)
 }
 
-function epNote(e) {
-    const bits = []
-    if (e.missing) bits.push("missing")
-    else if (e.state === "in_progress" && e.positionSecs > 0 && e.durationSecs) bits.push(clock(e.durationSecs - e.positionSecs) + " left")
-    else if (e.durationSecs) bits.push(clock(e.durationSecs))
-    if (e.server) bits.push("server")
-    return bits.join(" · ")
-}
-
-function chNote(c) {
-    const bits = []
-    if (c.missing) bits.push("missing")
-    else if (c.state === "in_progress" && c.lastPage > 0 && c.pageCount) bits.push("p. " + c.lastPage + " / " + c.pageCount)
-    else if (c.pageCount) bits.push(c.pageCount + " p.")
-    if (c.server) bits.push("server")
-    return bits.join(" · ")
-}
-
 function isDone(state) { return state === "watched" || state === "read" }
 
-// The groups of a `contents` answer: [{ key, label, done, total, route, items: [leaf…] }].
-function groups(c) {
+// ---- manga: Tankobon's volume layout ----
+
+const COLS = 3
+
+function range(list) {
+    const ns = list.map(x => x.number).filter(n => typeof n === "number")
+    if (!ns.length) return ""
+    const lo = Math.min.apply(null, ns), hi = Math.max.apply(null, ns)
+    return lo === hi ? "Chapter " + lo : "Chapters " + lo + "–" + hi
+}
+
+function chapterCell(ch) {
+    const done = isDone(ch.state)
+    const note = ch.missing ? "Missing"
+        : ch.state === "in_progress" && ch.lastPage > 0 && ch.pageCount ? "Page " + ch.lastPage + " of " + ch.pageCount
+        : ch.pageCount ? ch.pageCount + " pages" : ""
+    return { key: "i:" + ch.id, label: ch.label || "", title: ch.title || "", note: note, state: ch.state || "",
+             done: done, missing: !!ch.missing, route: ch.route || "" }
+}
+
+// A `contents` answer for manga → { blocks, cells }. Leading fully read volumes (two or more) fold into one block
+// unless `unfolded`; every other volume (and the loose chapters) is a block whose chapters sit in COLS columns.
+// `cells` is every selectable thing in reading order; a block's `cells` are indexes into it.
+function mangaLayout(c, unfolded) {
+    const blocks = [], cells = []
+    if (!c || c.error) return { blocks: blocks, cells: cells }
+    const vols = Array.isArray(c.volumes) ? c.volumes : []
+    let lead = 0
+    while (lead < vols.length && vols[lead].chapterCount > 0 && vols[lead].readCount >= vols[lead].chapterCount) lead++
+    const fold = !unfolded && lead >= 2
+    if (fold) {
+        const vs = vols.slice(0, lead)
+        const chapters = vs.reduce((n, v) => n + (v.chapterCount || 0), 0)
+        const nums = vs.map(v => v.volume)
+        const b = { key: "folded", type: "folded", label: "Volumes " + nums[0] + "–" + nums[nums.length - 1],
+                    note: lead + " volumes read · " + chapters + " chapters", covers: vs.map(v => v.cover).filter(x => x),
+                    cells: [cells.length] }
+        cells.push({ key: "folded", label: b.label, folded: true, done: true, block: 0, row: 0, col: 0, route: "" })
+        blocks.push(b)
+    }
+    const add = (key, label, cover, list, route) => {
+        const read = list.filter(ch => isDone(ch.state)).length
+        const b = { key: key, type: "volume", label: label, cover: cover || "", route: route || "",
+                    note: [range(list), read === 0 ? "Unread" : read + " of " + list.length + " read"].filter(x => x).join(" · "),
+                    done: list.length > 0 && read === list.length, cells: [] }
+        list.forEach((ch, i) => {
+            const cell = chapterCell(ch)
+            cell.block = blocks.length; cell.row = Math.floor(i / COLS); cell.col = i % COLS
+            b.cells.push(cells.length)
+            cells.push(cell)
+        })
+        blocks.push(b)
+    }
+    vols.forEach((v, i) => { if (!(fold && i < lead)) add("v" + v.volume, v.label || "Volume " + v.volume, v.cover, v.chapters || [], v.route) })
+    if (Array.isArray(c.loose) && c.loose.length) add("loose", "Chapters", "", c.loose, "")
+    return { blocks: blocks, cells: cells }
+}
+
+// Where the keys start in the grid: the chapter you're in, else the first unread, else the first.
+function gridStart(L) {
+    if (!L || !L.cells.length) return -1
+    let i = L.cells.findIndex(x => x.state === "in_progress")
+    if (i < 0) i = L.cells.findIndex(x => !x.done && !x.missing && !x.folded)
+    return i < 0 ? 0 : i
+}
+
+// An arrow in the grid: left/right one cell (-1 past the first: back to the list), up/down one row (into the
+// neighbouring block at the edges, column clamped). Stays put at the ends.
+function gridMove(L, i, dir) {
+    if (!L || !L.cells.length) return -1
+    if (i < 0) return gridStart(L)
+    if (dir === "left") return i - 1
+    if (dir === "right") return Math.min(i + 1, L.cells.length - 1)
+    const c = L.cells[i]
+    const rowsOf = b => { const out = []; for (const k of L.blocks[b].cells) { const r = L.cells[k].row; (out[r] = out[r] || []).push(k) } return out }
+    const d = dir === "down" ? 1 : -1
+    let b = c.block, r = c.row + d
+    let rows = rowsOf(b)
+    if (r < 0 || r >= rows.length) {
+        b += d
+        while (b >= 0 && b < L.blocks.length && !L.blocks[b].cells.length) b += d
+        if (b < 0 || b >= L.blocks.length) return i
+        rows = rowsOf(b)
+        r = d > 0 ? 0 : rows.length - 1
+    }
+    const row = rows[r]
+    return row[Math.min(c.col, row.length - 1)]
+}
+
+// ---- anime: the seasons bar and its episodes ----
+
+function seasonList(c) {
     const out = []
     if (!c || c.error) return out
-    const leaf = (x, note) => ({ key: "i:" + x.id, label: x.label || "", title: x.title || "", note: note,
-                                 state: x.state || "", route: x.route || "", missing: !!x.missing, selectable: true })
-    if (Array.isArray(c.seasons) || Array.isArray(c.extras)) {
-        const add = (key, label, eps) => {
-            const list = Array.isArray(eps) ? eps : []
-            const next = list.find(e => !isDone(e.state) && !e.missing) || list[0]
-            out.push({ key: key, label: label, done: list.filter(e => isDone(e.state)).length, total: list.length,
-                       route: next ? next.route || "" : "", items: list.map(e => leaf(e, epNote(e))) })
-        }
-        for (const s of c.seasons || []) add("s" + s.season, s.label || "Season " + s.season, s.episodes)
-        if (Array.isArray(c.extras) && c.extras.length) add("extras", "Extras", c.extras)
-    } else {
-        for (const v of c.volumes || [])
-            out.push({ key: "v" + v.volume, label: v.label || "Vol. " + v.volume, done: v.readCount || 0,
-                       total: v.chapterCount || 0, route: v.route || "", inProgress: !!v.inProgress,
-                       items: (v.chapters || []).map(ch => leaf(ch, chNote(ch))) })
-        if (Array.isArray(c.loose) && c.loose.length) {
-            const l = c.loose
-            const next = l.find(ch => !isDone(ch.state)) || l[0]
-            out.push({ key: "loose", label: "Chapters", done: l.filter(ch => isDone(ch.state)).length, total: l.length,
-                       route: next.route || "", items: l.map(ch => leaf(ch, chNote(ch))) })
-        }
-    }
+    for (const s of c.seasons || []) out.push({ key: "s" + s.season, label: s.label || "Season " + s.season, eps: s.episodes || [] })
+    if (Array.isArray(c.extras) && c.extras.length) out.push({ key: "extras", label: "Extras", eps: c.extras })
     return out
 }
 
-// Which groups start open: the one you're in the middle of, else the first not finished, else the only one.
-function defaultOpen(c) {
-    const gs = groups(c)
-    const open = {}
-    if (!gs.length) return open
-    let g = gs.find(x => x.inProgress || x.items.some(i => i.state === "in_progress"))
-    if (!g && gs.length === 1) g = gs[0]
-    if (!g) g = gs.find(x => x.done < x.total) || null
-    if (g) open[g.key] = true
-    return open
+function seasonTabs(c) {
+    return seasonList(c).map(s => ({ key: s.key, label: s.label, done: s.eps.length > 0 && s.eps.every(e => isDone(e.state)) }))
 }
 
-function toggle(open, key) {
-    const next = Object.assign({}, open)
-    if (next[key]) delete next[key]
-    else next[key] = true
-    return next
+// The season you're in, else the first not finished, else the first.
+function defaultSeason(c) {
+    const ss = seasonList(c)
+    if (!ss.length) return ""
+    const s = ss.find(x => x.eps.some(e => e.state === "in_progress")) || ss.find(x => x.eps.some(e => !isDone(e.state) && !e.missing)) || ss[0]
+    return s.key
 }
 
-// The tree flattened into rows: a group row, then its items when open.
-function treeRows(c, open) {
-    const out = []
-    for (const g of groups(c)) {
-        const isOpen = !!(open && open[g.key])
-        out.push({ key: "g:" + g.key, group: g.key, label: g.label, title: "", note: g.done + " / " + g.total,
-                   open: isOpen, route: g.route, selectable: true, done: g.total > 0 && g.done === g.total })
-        if (isOpen) for (const it of g.items) out.push(Object.assign({ depth: 1 }, it))
-    }
-    return out
+function episodeRows(c, key) {
+    const s = seasonList(c).find(x => x.key === key)
+    if (!s) return []
+    return s.eps.map(e => {
+        const m = /^E(\d+(?:\.\d+)?)$/.exec(e.label || "")
+        const note = e.missing ? "Missing"
+            : e.state === "in_progress" && e.positionSecs > 0 && e.durationSecs ? clock(e.durationSecs - e.positionSecs) + " left"
+            : e.durationSecs ? clock(e.durationSecs) : ""
+        return { key: "i:" + e.id, label: m ? "Episode " + m[1] : e.label || "", title: e.title || "", note: note,
+                 state: e.state || "", done: isDone(e.state), current: e.state === "in_progress", missing: !!e.missing,
+                 thumb: e.thumb || "", route: e.route || "", selectable: true,
+                 progress: e.state === "in_progress" && e.durationSecs ? Math.min(1, (e.positionSecs || 0) / e.durationSecs) : 0 }
+    })
+}
+
+// Where the keys start in a season: the episode you're on, else the first unwatched, else the first.
+function episodeStart(rows) {
+    if (!rows || !rows.length) return -1
+    let i = rows.findIndex(r => r.current)
+    if (i < 0) i = rows.findIndex(r => !r.done && !r.missing)
+    return i < 0 ? 0 : i
 }
 
 // ---- the show ----
@@ -268,4 +353,47 @@ function wantsMal(text, search) {
     if (/^(mal|m)(\s|$)/i.test(t)) return true
     if (t.length < 3 || !search || search.error) return false
     return !Array.isArray(search.items) || search.items.length < 3
+}
+
+// ---- keywords: filter the whole library from the bar ----
+
+const KEYWORDS = [
+    { words: ["tv"], label: "TV", test: it => it.format === "tv" },
+    { words: ["movie", "movies", "film"], label: "Movie", test: it => it.format === "movie" },
+    { words: ["ova"], label: "OVA", test: it => it.format === "ova" },
+    { words: ["ona"], label: "ONA", test: it => it.format === "ona" },
+    { words: ["special", "specials"], label: "Special", test: it => it.format === "special" },
+    { words: ["oneshot", "one-shot"], label: "One-shot", test: it => it.format === "oneshot" },
+    { words: ["novel", "novels", "ln"], label: "Novel", test: it => it.format === "novel" || it.kind === "novel" },
+    { words: ["anime"], label: "Anime", test: it => it.kind === "anime" },
+    { words: ["manga"], label: "Manga", test: it => it.kind === "manga" || it.format === "manga" },
+    { words: ["completed", "complete", "done"], label: "Completed", test: it => isComplete(it) },
+    { words: ["watching", "reading"], label: "In progress", test: it => !!it.progress && it.progress.done > 0 && !isComplete(it) },
+    { words: ["unstarted", "unwatched", "unread"], label: "Not started", test: it => !!it.progress && it.progress.total > 0 && !it.progress.done },
+    { words: ["airing", "ongoing", "publishing"], label: "Airing", test: it => it.status === "airing" },
+    { words: ["finished", "ended"], label: "Finished", test: it => it.status === "finished" },
+    { words: ["upcoming"], label: "Upcoming", test: it => it.status === "upcoming" }
+]
+
+// The bar's text → { filters, words }: whole words naming a filter, and what's left to match titles with.
+function keywords(text) {
+    const filters = [], rest = []
+    for (const w of String(text || "").trim().split(/\s+/).filter(x => x)) {
+        const k = KEYWORDS.find(x => x.words.indexOf(w.toLowerCase()) >= 0)
+        if (k && filters.indexOf(k) < 0) filters.push(k)
+        else if (!k) rest.push(w)
+    }
+    return { filters: filters, words: rest.join(" ") }
+}
+
+function filterLibrary(items, k) {
+    const words = k.words.toLowerCase().split(/\s+/).filter(x => x)
+    return (items || []).filter(it => k.filters.every(f => f.test(it)) && words.every(w =>
+        String(it.title || "").toLowerCase().indexOf(w) >= 0 || String(it.subtitle || "").toLowerCase().indexOf(w) >= 0))
+}
+
+// The filtered library as list rows under one header naming the filters.
+function filteredList(items, k) {
+    const head = { key: "sec:filters", header: true, selectable: false, title: k.filters.map(f => f.label).join(" · ") }
+    return [head].concat(filterLibrary(items, k).map(it => showRow(it)))
 }

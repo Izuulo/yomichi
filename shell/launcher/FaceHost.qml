@@ -19,7 +19,8 @@ FocusScope {
         property string want: host.active && host.sp.face ? host.sp.faceUrl(host.sp.face) : ""
         property var mine: null
         onWantChanged: want ? setSource(want, host.sp.faceArg !== "" ? { api: host.api, arg: host.sp.faceArg } : { api: host.api }) : setSource("")
-        onLoaded: item.forceActiveFocus()
+        // A face that uses the bar as its search box (barHint) leaves the keyboard in the bar, so typing works at once.
+        onLoaded: if (item.barHint === undefined) item.forceActiveFocus()
         // Clear faceItem only if it's still this host's face, so unloading here can't drop another monitor's.
         onItemChanged: {
             if (item) host.sp.faceItem = item

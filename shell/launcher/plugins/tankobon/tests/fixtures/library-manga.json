@@ -1,2 +1,2 @@
 {"v":1,"items":[
- {"kind":"manga","id":7,"title":"Berserk","subtitle":null,"cover":null,"progress":{"done":26,"total":40},"onServer":false,"next":{"route":"tankobon://resume/series/7","label":"Ch. 27 · p. 14"},"malId":2,"lastActivity":1733400000,"addedAt":1733200000}]}
+ {"kind":"manga","id":7,"title":"Berserk","subtitle":null,"cover":null,"progress":{"done":26,"total":40},"onServer":false,"next":{"route":"tankobon://resume/series/7","label":"Ch. 27 · p. 14"},"malId":2,"lastActivity":1733400000,"addedAt":1733200000,"folder":null,"format":"manga","status":"airing"}]}
