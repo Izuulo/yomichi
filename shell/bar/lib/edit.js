@@ -2,8 +2,10 @@
 .import "modules.js" as Modules
 // Bar edit mode's changes to the `bars` map ({ <monitor>: { left: [ids], right: [ids] } }). Pure: each function
 // returns a new map and never touches its input. A module appears at most once per bar (it may be on several
-// monitors); spacer / stretch / separator repeat. `index` is counted in the list as it is after the moved slot was
-// taken out. See docs/specs/2026-12-06-bar-edit-mode-design.md.
+// monitors); spacer / stretch / separator repeat. `index` is the gap the slot lands in on the target bar as drawn: the
+// dragged slot is not counted, but any copy of the module already on that bar is. `add` takes that copy off and
+// shifts the index down when it sat earlier on the same side; same-bar moves go through `move`, which removes the
+// slot first. See docs/specs/2026-12-06-bar-edit-mode-design.md.
 
 function copy(bars) { return JSON.parse(JSON.stringify(bars || {})); }
 function known(id) { return !!(Modules.byId(id) || Modules.extra(id)); }
@@ -53,7 +55,7 @@ function remove(bars, mon, side, index) {
 
 function move(bars, from, to) {
     var b = bars && from ? bars[from.mon] : null;
-    if (!b || !sideOk(from.side) || !to || !sideOk(to.side)) return copy(bars);
+    if (!b || !sideOk(from.side) || !to || !to.mon || !sideOk(to.side)) return copy(bars);
     var id = b[from.side][from.index];
     if (id === undefined) return copy(bars);
     return add(remove(bars, from.mon, from.side, from.index), to.mon, id, to.side, to.index);

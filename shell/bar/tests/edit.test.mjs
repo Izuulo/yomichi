@@ -60,6 +60,17 @@ test("move to another monitor, with or without a bar there", () => {
   assert.deepStrictEqual(a["DP-1"], { left: [], right: ["clock"] })
 })
 
+test("add of a module already on that bar, mid-list", () => {
+  const b = () => ({ "DP-3": { left: [], right: ["network", "clock", "cpu"] } })
+  assert.deepStrictEqual(plain(E.add(b(), "DP-3", "network", "right", 1))["DP-3"].right, ["network", "clock", "cpu"])
+  assert.deepStrictEqual(plain(E.add(b(), "DP-3", "network", "right", 2))["DP-3"].right, ["clock", "network", "cpu"])
+  assert.deepStrictEqual(plain(E.add(b(), "DP-3", "cpu", "right", 0))["DP-3"].right, ["cpu", "network", "clock"])
+})
+
+test("move to a missing monitor changes nothing", () => {
+  assert.deepStrictEqual(plain(E.move(bars(), { mon: "DP-3", side: "left", index: 0 }, { mon: undefined, side: "left", index: 0 })), bars())
+})
+
 test("move onto a bar that already has the module replaces that copy", () => {
   const two = { "DP-3": { left: ["cpu"], right: ["clock"] }, "DP-1": { left: ["clock", "cpu"], right: [] } }
   const n = plain(E.move(two, { mon: "DP-3", side: "right", index: 0 }, { mon: "DP-1", side: "left", index: 2 }))
