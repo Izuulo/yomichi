@@ -6,12 +6,14 @@ import "trainer.js" as T
 
 Item {
     id: scene
+    clip: true                           // a wild one running off leaves the box
     property string route: "meadow"
     property real pace: 1
     property string cache: ""
     property int leader: 0              // species, 0 = none yet
     property bool shiny: false
     property color edge: "#40ffffff"
+    property var event: null             // the Provider's lastEvent: a wild Pokémon pops up next to the trainer
 
     readonly property var look: T.theme(route)
     readonly property bool live: visible && (!Window.window || Window.window.visible)
@@ -194,6 +196,81 @@ Item {
             shiny: scene.shiny
             playing: scene.live
             transform: Scale { origin.x: 20; xScale: -1 }     // the sprites face left
+        }
+    }
+
+    // ---- an encounter: "!" over the trainer, the wild one hops in on the right, then a ball or it runs off ----
+    property double shownT: 0
+    property string act: ""              // "", "meet", "ball", "away"
+    function play() {
+        const e = event
+        if (!live || !e || !e.t || e.t === shownT || Date.now() - e.t > 1800000) return
+        if (["encounter", "caught", "fled", "hatched"].indexOf(e.type) < 0) return
+        shownT = e.t
+        act = "meet"
+        actTimer.restart()
+    }
+    onEventChanged: play()
+    onLiveChanged: if (live) Qt.callLater(play)
+    Timer {
+        id: actTimer
+        interval: 1600
+        onTriggered: {
+            if (scene.act === "meet") {
+                scene.act = scene.event.type === "caught" ? "ball" : scene.event.type === "hatched" ? "" : "away"
+                if (scene.act) restart()
+            } else scene.act = ""
+        }
+    }
+    Text {
+        visible: scene.act === "meet"
+        x: scene.trainerX() + 4
+        y: scene.height - scene.groundH - 46
+        text: scene.event && scene.event.type === "hatched" ? "♥" : "!"
+        font.pixelSize: 16
+        font.weight: Font.Black
+        color: "#ffffff"
+        style: Text.Outline
+        styleColor: "#20242c"
+    }
+    Item {
+        id: wild
+        visible: scene.act === "meet" || scene.act === "away"
+        width: 40; height: 40
+        x: scene.act === "away" ? scene.width + 10 : scene.trainerX() + 34
+        y: scene.height - scene.groundH + 5 - height
+        Behavior on x { NumberAnimation { duration: 900; easing.type: Easing.InQuad } }
+        PokeSprite {
+            anchors.fill: parent
+            cache: scene.cache
+            species: scene.event && scene.event.species ? scene.event.species : 0
+            shiny: !!(scene.event && scene.event.shiny)
+            playing: wild.visible
+            transform: Scale { origin.x: 20; xScale: scene.act === "away" ? -1 : 1 }
+        }
+    }
+    Canvas {
+        id: ball
+        visible: scene.act === "ball"
+        width: 12; height: 12
+        x: scene.trainerX() + 48
+        y: scene.height - scene.groundH - 10
+        onVisibleChanged: if (visible) requestPaint()
+        SequentialAnimation on rotation {
+            running: ball.visible
+            loops: 3
+            NumberAnimation { to: -25; duration: 120 }
+            NumberAnimation { to: 25; duration: 240 }
+            NumberAnimation { to: 0; duration: 120 }
+        }
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.clearRect(0, 0, 12, 12)
+            ctx.beginPath(); ctx.arc(6, 6, 5.5, Math.PI, 0); ctx.fillStyle = "#e3350d"; ctx.fill()
+            ctx.beginPath(); ctx.arc(6, 6, 5.5, 0, Math.PI); ctx.fillStyle = "#f4f4f4"; ctx.fill()
+            ctx.fillStyle = "#20242c"; ctx.fillRect(0, 5.4, 12, 1.2)
+            ctx.beginPath(); ctx.arc(6, 6, 1.8, 0, 2 * Math.PI); ctx.fillStyle = "#f4f4f4"; ctx.fill()
+            ctx.lineWidth = 0.8; ctx.strokeStyle = "#20242c"; ctx.stroke()
         }
     }
 }

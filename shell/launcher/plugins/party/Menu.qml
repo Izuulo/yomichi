@@ -1,7 +1,7 @@
-// The game menu right of the `:` field: Team, Box, Dex now (Bag, Map, Battle arrive with the idle game),
-// with the wallet, eggs and route below. A click opens the party face on that tab; Ctrl+1…5 does the same (Bar.qml).
+// The game menu right of the `:` field: Team, Bag, Dex, Map and Battle, with the wallet, eggs and route below. A click opens the party face on that tab; Ctrl+1…5 does the same (Bar.qml).
 import QtQuick
 import "../../core"
+import "routes.js" as Routes
 
 Item {
     id: menu
@@ -11,10 +11,10 @@ Item {
     // tab: the face's arg; ready: the face has that tab yet
     readonly property var items: [
         { label: "Team",   glyph: 0xF0849, arg: "team",   ready: true },
-        { label: "Box",    glyph: 0xF01A7, arg: "box",    ready: true },
+        { label: "Bag",    glyph: 0xF0E10, arg: "bag",    ready: true },
         { label: "Dex",    glyph: 0xF05DA, arg: "dex",    ready: true },
-        { label: "Map",    glyph: 0xF034D, arg: "map",    ready: false },
-        { label: "Battle", glyph: 0xF0787, arg: "battle", ready: false }
+        { label: "Map",    glyph: 0xF034D, arg: "map",    ready: true },
+        { label: "Battle", glyph: 0xF0787, arg: "battle", ready: true }
     ]
     function openTab(i) {
         const it = items[i]
@@ -27,8 +27,9 @@ Item {
         const parts = ["₽ " + (st.wallet || 0).toLocaleString(Qt.locale("en_US"), "f", 0)]
         const eggs = (st.eggs || []).length
         if (eggs) parts.push(eggs + (eggs === 1 ? " egg" : " eggs"))
-        const r = st.route || "meadow"
-        parts.push(r.charAt(0).toUpperCase() + r.slice(1))
+        const r = Routes.route(st.route || "meadow")
+        parts.push(r ? r.name : st.route)
+        if ((st.badges || []).length) parts.push(st.badges.length + " \u{F0987}")
         return parts.join("  ·  ")
     }
 

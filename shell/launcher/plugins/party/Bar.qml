@@ -27,6 +27,7 @@ Item {
         leader: bar.leader ? bar.leader.species : 0
         shiny: bar.leader ? !!bar.leader.shiny : false
         edge: bar.api ? Qt.alpha(bar.api.colors.on_surface, 0.15) : "#30ffffff"
+        event: bar.pv ? bar.pv.lastEvent : null
     }
 
     Menu {
