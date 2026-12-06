@@ -4,6 +4,7 @@
 // `tankobon://` link (Get… opens Tankobon's Get sheet: nothing downloads from here). Logic: panel.js. Design:
 // docs/superpowers/specs/2026-12-06-tankobon-panel-design.md.
 import QtQuick
+import Quickshell.Widgets
 import "../../core"
 import "panel.js" as P
 import "tankobon.js" as T
@@ -304,21 +305,17 @@ FocusScope {
                     anchors.fill: parent; anchors.margins: 2; radius: 10
                     color: lr.sel ? Qt.alpha(face.c.primary, face.col === "list" ? 0.22 : 0.10)
                          : lm.containsMouse ? Qt.alpha(face.c.on_surface, 0.05) : "transparent"
-                    Image {
-                        id: thumb
-                        x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 30; height: 42
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: 60
-                        source: lr.modelData.cover ? "file://" + lr.modelData.cover : ""
-                        visible: status === Image.Ready
-                    }
-                    Rectangle {
+                    ClippingRectangle {   // covers get Tankobon's slightly rounded corners
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         width: 30; height: 42; radius: 4
-                        visible: !thumb.visible
                         color: Qt.alpha(face.c.on_surface, 0.06)
+                        Image {
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize.width: 60
+                            source: lr.modelData.cover ? "file://" + lr.modelData.cover : ""
+                        }
                     }
                     Column {
                         x: 48; anchors.verticalCenter: parent.verticalCenter
@@ -388,19 +385,24 @@ FocusScope {
                     GradientStop { position: 1.0; color: Qt.alpha(face.c.surface, 0.95) }
                 }
             }
-            Image {
+            ClippingRectangle {
                 id: cover
                 x: 22; y: hero.height - height - 14
-                width: 112; height: 160
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize.width: 240
-                source: {
-                    const d = face.detail && !face.detail.error ? face.detail : null
-                    const p = d && (d.coverLarge || d.cover) || (face.show ? face.show.cover : "")
-                    return p ? "file://" + p : ""
+                width: 112; height: 160; radius: 8
+                color: "transparent"
+                visible: coverImg.status === Image.Ready
+                Image {
+                    id: coverImg
+                    anchors.fill: parent
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize.width: 240
+                    source: {
+                        const d = face.detail && !face.detail.error ? face.detail : null
+                        const p = d && (d.coverLarge || d.cover) || (face.show ? face.show.cover : "")
+                        return p ? "file://" + p : ""
+                    }
                 }
-                visible: status === Image.Ready
             }
             Column {
                 x: cover.visible ? cover.x + cover.width + 18 : 22
