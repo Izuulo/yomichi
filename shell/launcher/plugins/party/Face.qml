@@ -675,6 +675,7 @@ FocusScope {
         api: face.api
         dex: face.dex
         cache: face.pv ? face.pv.cache : ""
+        moves: face.pv ? face.pv.moves : ({})
         caught: face.st ? face.st.caught : []
         seen: face.st ? face.st.seen : []
         onClosed: face.closeSummary()

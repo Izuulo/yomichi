@@ -1,16 +1,19 @@
 // The summary page of one Pokémon, over the whole face (the window grows a little while it's open), laid out like
 // the games' summary in our own style: info rows on the left (Pokédex No., name, type, nature, met, XP), the sprite on
 // a platform in the middle with its name plate, the stat hexagon on the right, the evolution line at the bottom.
-// The hexagon has three views: the stats (page 0), IVs/EVs (page 1) and the species' base stats (page 2). Moves come
-// with milestone B. Pokédex mode (`dexMode`, Shift+Enter in the Dex tab): `list` holds species ids, not members; the
-// page shows the species (base stats, catch rate, EV yield, its Pokédex entry) and only the Base view.
-// Keys (Face calls handleKey): Tab / Shift+Tab the hexagon view, ←/→ the previous/next of `list`, Esc closes.
+// The right side has four views: the stats (page 0), IVs/EVs (page 1), the species' base stats (page 2) and the
+// Moves (page 3: MoveRow per known move, the selected one's effect below). Pokédex mode (`dexMode`, Shift+Enter in
+// the Dex tab): `list` holds species ids, not members; the page shows the species (base stats, catch rate, EV
+// yield, its Pokédex entry) with two views, Base (2) and the Learnset (4).
+// Keys (Face calls handleKey): Tab / Shift+Tab the view, ←/→ the previous/next of `list`, ↑/↓ the move (Moves) or
+// scroll (Learnset), Esc closes. See docs/specs/2026-12-06-party-battles-design.md, "UI".
 // See docs/specs/2026-12-06-party-box-design.md, "Summary" and "Met".
 import QtQuick
 import "dex.js" as Dex
 import "party.js" as Party
 import "routes.js" as Routes
 import "stats.js" as Stats
+import "moves.js" as Moves
 
 FocusScope {
     id: sum
@@ -25,8 +28,14 @@ FocusScope {
     property bool dexMode: false       // list holds species ids (the Dex tab)
     property var caught: []            // species ids, for the Pokédex mode's status row
     property var seen: []
-    property int page: 0               // the hexagon: 0 stats, 1 IVs and EVs, 2 base stats
-    readonly property int pages: 3
+    property var moves: ({})           // moves.json (the Provider's)
+    property int page: 0               // 0 stats, 1 IVs and EVs, 2 base stats, 3 moves; 4 the learnset (dex mode)
+    readonly property int pages: 4
+    readonly property bool listPage: page >= 3
+    property int moveSel: 0
+    readonly property var known: member && Array.isArray(member.moves) ? member.moves : []
+    readonly property var selMove: moveSel >= 0 && moveSel < known.length ? Moves.info(moves, known[moveSel].id) : null
+    readonly property var learnRows: info && Array.isArray(info.learn) ? info.learn : []
     readonly property var current: list && index >= 0 && index < list.length ? list[index] : null
     readonly property var member: dexMode ? null : current
     readonly property int species: dexMode ? (current || 0) : member ? member.species : 0
@@ -51,11 +60,20 @@ FocusScope {
 
     function handleKey(event) {
         const k = event.key
-        if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
-            if (!dexMode) page = (page + pages - 1) % pages
+        if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
+            const back = k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)
+            if (dexMode) page = page === 2 ? 4 : 2
+            else page = (page + (back ? pages - 1 : 1)) % pages
             return true
         }
-        if (k === Qt.Key_Tab) { if (!dexMode) page = (page + 1) % pages; return true }
+        if ((k === Qt.Key_Up || k === Qt.Key_Down) && page === 3 && known.length) {
+            moveSel = (moveSel + (k === Qt.Key_Up ? known.length - 1 : 1)) % known.length
+            return true
+        }
+        if ((k === Qt.Key_Up || k === Qt.Key_Down) && page === 4) {
+            learnList.currentIndex = Math.max(0, Math.min(learnRows.length - 1, learnList.currentIndex + (k === Qt.Key_Up ? -1 : 1)))
+            return true
+        }
         if (k === Qt.Key_Left || k === Qt.Key_Right) {
             const n = list ? list.length : 0
             if (n > 0) index = (index + (k === Qt.Key_Left ? n - 1 : 1)) % n
@@ -137,14 +155,23 @@ FocusScope {
         if (page === 2 || dexMode) return info && Array.isArray(info.stats) ? hexKeys.map(k => String(baseOf(k))) : hexKeys.map(() => "")
         if (page === 1) return hexKeys.map(k => ((member.ivs && member.ivs[k]) || 0) + " · " + ((member.evs && member.evs[k]) || 0))
         if (!stats) return hexKeys.map(() => "")
-        return hexKeys.map(k => k === "hp" ? stats.hp + " / " + stats.hp : String(stats[k]))
+        return hexKeys.map(k => k === "hp" ? hpNow() + " / " + stats.hp : String(stats[k]))
+    }
+    // HP now, from the stored share (missing = full)
+    function hpNow() {
+        if (!stats || !member) return 0
+        const share = typeof member.hp === "number" ? member.hp : 1
+        return share <= 0 ? 0 : Math.max(1, Math.ceil(stats.hp * share - 1e-9))
+    }
+    function statusName(code) {
+        return ({ brn: "Burned", psn: "Poisoned", tox: "Badly poisoned", par: "Paralyzed", slp: "Asleep", frz: "Frozen" })[code] || "Healthy"
     }
     function hexColors() {
         return hexKeys.map(k => !dexMode && page === 0 && k === effect.up ? cUp : !dexMode && page === 0 && k === effect.down ? cDown : cOn)
     }
 
     // quick fade and a growing hexagon when the Pokémon changes
-    onIndexChanged: { fade.restart(); hexChart.restart() }
+    onIndexChanged: { fade.restart(); hexChart.restart(); moveSel = 0; learnList.currentIndex = 0 }
     onListChanged: { fade.restart(); hexChart.restart() }
     onPageChanged: hexChart.restart()
     onDexModeChanged: page = dexMode ? 2 : 0
@@ -183,7 +210,7 @@ FocusScope {
         }
         Text {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: sum.dexMode ? "←/→ Pokémon · Esc back" : "←/→ Pokémon · Tab stats / IVs·EVs / base · Esc back"
+            text: sum.dexMode ? "←/→ Pokémon · Tab base / learnset · Esc back" : "←/→ Pokémon · Tab stats / IVs·EVs / base / moves · ↑↓ move · Esc back"
             font.family: sum.font
             font.pixelSize: 11
             color: sum.cSub
@@ -289,6 +316,20 @@ FocusScope {
             InfoRow { visible: sum.dexMode; label: "Status"; value: sum.statusText() }
             InfoRow { visible: !sum.dexMode; label: "Nature"; height: 40; value: sum.member ? sum.member.nature : ""; note: sum.member ? sum.natureNote() : "" }
             InfoRow { visible: !sum.dexMode; label: "Met"; height: 40; value: sum.metText().split(" · ").slice(0, -1).join(" · "); note: sum.metText().split(" · ").slice(-1)[0] }
+            InfoRow {
+                visible: !sum.dexMode
+                label: "HP"
+                value: sum.stats ? sum.hpNow() + " / " + sum.stats.hp : ""
+                note: sum.member && sum.member.fainted ? "Fainted" : sum.member ? sum.statusName(sum.member.status) : ""
+                HpBar {
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    share: shareOf(sum.member)
+                    status: sum.member && sum.member.status ? sum.member.status : ""
+                    fainted: !!(sum.member && sum.member.fainted)
+                    barWidth: 60
+                    chip: false
+                }
+            }
             Item { width: 1; height: 4; visible: !sum.dexMode }
             InfoRow { visible: !sum.dexMode; label: "Exp. Points"; value: sum.member ? String(sum.member.xp) : "" }
             InfoRow {
@@ -337,11 +378,12 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 6
                 Repeater {
-                    model: sum.dexMode ? ["Base stats"] : ["Stats", "IVs · EVs", "Base"]
+                    model: sum.dexMode ? ["Base stats", "Learnset"] : ["Stats", "IVs · EVs", "Base", "Moves"]
                     Rectangle {
                         required property string modelData
                         required property int index
-                        readonly property bool on: sum.dexMode || index === sum.page
+                        readonly property int to: sum.dexMode ? [2, 4][index] : index
+                        readonly property bool on: to === sum.page
                         width: tl.implicitWidth + 20
                         height: 24
                         radius: 12
@@ -355,12 +397,13 @@ FocusScope {
                             font.weight: parent.on ? Font.DemiBold : Font.Normal
                             color: parent.on ? sum.cPrimary : sum.cSub
                         }
-                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: if (!sum.dexMode) sum.page = parent.index }
+                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: sum.page = parent.to }
                     }
                 }
             }
             HexChart {
                 id: hexChart
+                visible: !sum.listPage
                 anchors { left: parent.left; right: parent.right; top: hexTabs.bottom; bottom: hexFoot.top; topMargin: 4 }
                 values: sum.dexMode || sum.page === 2 ? sum.baseFracs() : sum.page === 0 ? sum.statFracs() : sum.ivFracs()
                 values2: sum.page === 1 ? sum.evFracs() : []
@@ -377,7 +420,7 @@ FocusScope {
             Text {
                 anchors.centerIn: hexChart
                 width: 150
-                visible: (sum.page !== 1 || sum.dexMode) && !(sum.info && Array.isArray(sum.info.stats))
+                visible: !sum.listPage && (sum.page !== 1 || sum.dexMode) && !(sum.info && Array.isArray(sum.info.stats))
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: "Stats need a Pokédex update: click the red bar at the bottom of the party"
@@ -388,7 +431,7 @@ FocusScope {
             Text {
                 id: hexFoot
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                text: !sum.shown ? ""
+                text: !sum.shown || sum.listPage ? ""
                       : sum.dexMode || sum.page === 2 ? (sum.baseTotal() ? "Base total " + sum.baseTotal() : "")
                       : sum.page === 0 ? (sum.stats ? "Total " + sum.total(sum.stats) : "")
                       : "IVs " + sum.total(sum.member.ivs) + " / " + (Stats.IV_MAX * 6) + "   ·   EVs " + Stats.evTotal(sum.member.evs) + " / " + Stats.EV_TOTAL
@@ -408,6 +451,110 @@ FocusScope {
                             Text { text: modelData.t; font.family: sum.font; font.pixelSize: 10; color: sum.cSub }
                         }
                     }
+                }
+            }
+
+            // ---- page 3: the moves it knows, the selected one's effect ----
+            Column {
+                id: movesPane
+                visible: sum.page === 3 && !sum.dexMode
+                anchors { left: parent.left; right: parent.right; top: hexTabs.bottom; topMargin: 12 }
+                spacing: 6
+                Repeater {
+                    model: sum.known
+                    MoveRow {
+                        required property var modelData
+                        required property int index
+                        width: movesPane.width
+                        mv: Moves.info(sum.moves, modelData.id)
+                        moveId: modelData.id
+                        ppShare: typeof modelData.pp === "number" ? modelData.pp : 1
+                        selected: index === sum.moveSel
+                        c: sum.c
+                        font: sum.font
+                        onClicked: sum.moveSel = index
+                    }
+                }
+                Text {
+                    visible: !sum.known.length
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "No moves yet: they come with the Pokédex top-up (the red bar at the bottom of the party)"
+                    font.family: sum.font
+                    font.pixelSize: 11
+                    color: sum.cSub
+                }
+                Rectangle {
+                    visible: !!sum.selMove && !!sum.selMove.text
+                    width: parent.width
+                    height: effect.implicitHeight + 20
+                    radius: 10
+                    color: Qt.alpha(sum.cRow, 0.7)
+                    Text {
+                        id: effect
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        wrapMode: Text.Wrap
+                        text: sum.selMove && sum.selMove.text ? sum.selMove.text : ""
+                        font.family: sum.font
+                        font.pixelSize: 11
+                        lineHeight: 1.15
+                        color: sum.cSub
+                    }
+                }
+            }
+
+            // ---- page 4 (Pokédex): the learnset, level order; level 0 is "on evolution" ----
+            ListView {
+                id: learnList
+                visible: sum.page === 4 && sum.dexMode
+                anchors { left: parent.left; right: parent.right; top: hexTabs.bottom; bottom: parent.bottom; topMargin: 12 }
+                clip: true
+                model: sum.learnRows
+                highlightMoveDuration: 0
+                boundsBehavior: Flickable.StopAtBounds
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property var mv: Moves.info(sum.moves, modelData[1])
+                    width: learnList.width
+                    height: 26
+                    radius: 6
+                    color: index === learnList.currentIndex ? Qt.alpha(sum.cPrimary, 0.16) : "transparent"
+                    Text {
+                        id: lv
+                        x: 8; width: 44
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData[0] === 0 ? "Evo" : "Lv " + modelData[0]
+                        font.family: sum.font
+                        font.pixelSize: 11
+                        color: sum.cSub
+                    }
+                    Text {
+                        anchors { left: lv.right; right: kind.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        elide: Text.ElideRight
+                        text: parent.mv ? parent.mv.name : "move #" + modelData[1]
+                        font.family: sum.font
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: sum.cOn
+                    }
+                    Text {
+                        id: kind
+                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        text: !parent.mv ? "" : parent.mv.type.charAt(0).toUpperCase() + parent.mv.type.slice(1)
+                              + (parent.mv.power ? " · " + parent.mv.power : "")
+                        font.family: sum.font
+                        font.pixelSize: 11
+                        color: parent.mv ? Dex.typeColor(parent.mv.type) : sum.cSub
+                    }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !sum.learnRows.length
+                    text: "No learnset: the Pokédex needs its top-up"
+                    font.family: sum.font
+                    font.pixelSize: 11
+                    color: sum.cSub
                 }
             }
         }
