@@ -24,7 +24,8 @@ Singleton {
 
     function start(mon) {
         Ui.close()
-        origin = mon || (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : Hypr.main)
+        // the dev copy's overlay is only on Hypr.main, so its keyboard (Esc, Ctrl+Z) has to be there
+        origin = mon || (Config.dev ? Hypr.main : Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : Hypr.main)
         undoStack = []
         drag = null
         lastSaved = JSON.stringify(bars)
@@ -84,7 +85,7 @@ Singleton {
             const p = panelRect
             if (p && p.mon === s.name && lx >= p.x && lx < p.x + p.w && ly >= p.y && ly < p.y + p.h) {
                 t = drag.from ? { kind: "panel" } : null
-            } else if (ly < Config.barHeight + 24) {
+            } else if (ly < (Config.dev ? Config.barHeight * 2 : Config.barHeight) + 24) {   // dev copy: one bar down
                 const b = barItems[s.name]
                 if (b) {
                     const g = b.slotGeometry()
