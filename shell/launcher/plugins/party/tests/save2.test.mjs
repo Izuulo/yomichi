@@ -80,3 +80,14 @@ test("newGame is v2 with the starter seen and caught", () => {
   assert.equal(s.seed, 9)
   assert.equal(s.moneyHanded, 0)
 })
+
+test("the slot file: only 'test' means test", () => {
+  assert.equal(P.parseSlot("test\n"), "test")
+  for (const t of ["", "real", "TEST2", "garbage", null, undefined]) assert.equal(P.parseSlot(t), "real")
+})
+
+test("the test save's path never is the real one", () => {
+  assert.equal(P.slotPath("/s/party.json", "real"), "/s/party.json")
+  assert.equal(P.slotPath("/s/party.json", "test"), "/s/party-test.json")
+  assert.notEqual(P.slotPath("/s/party-test.json", "test"), "/s/party-test.json")
+})

@@ -2,7 +2,7 @@
 
 A Pokémon team in Spotlight that levels up from your GitHub contributions. Type `:` for the team, `:pikachu` or `:25`
 for the Pokédex, `:fire` for a type (your team first, then the Pokédex), or "party" to open the face (Team / Box /
-Bag / Dex / Map / Battle / Log). The menubar can show the leader (`party` pill module, off by default; turn it on in bar settings).
+Bag / Dex / Map / Battle / Log / Saves). The menubar can show the leader (`party` pill module, off by default; turn it on in bar settings).
 
 While `:` is typed the search bar grows: on the left our pixel trainer walks the current route with the leader behind,
 under a sky that follows the clock (faster on days with contributions: up to 2x at 10); on the right a menu opens the
@@ -11,6 +11,20 @@ team meets a wild Pokémon (in the last 30 min), the scene shows it once: a "!",
 wobbles (caught) or it runs off. After a gym battle (in the last 30 min, since Spotlight started) the scene replays
 it once: each round your Pokémon (left) and the gym's (right) clash and the loser drops, with a ✓/✗ per round,
 then the badge or "lost".
+
+## Saves: real and test
+Two saves: the real one and a test one to play and break things in. The Saves tab (Ctrl+8, reachable without a
+team) shows which is active and switches; so do the `>` action "Switch Party Save" and
+`qs -c spotlight ipc call party slot real|test|toggle`. The face header and the `:` scene show TEST in the test save.
+- The test save doesn't sync GitHub (no XP, pace 1x), has no backups, and its notifications say "Test · ".
+- Cheats, test save only (rows in the Saves tab: pick one, type its argument in the bar, Enter): add money
+  (`50000`), items (`candy 5`, `fire stone 2`), skip time (`90`, `2h`, at most 24 h), give a Pokémon (`eevee shiny`,
+  evolved forms too), set a level (`40` for the leader, `pikachu 40`), hatch every egg. Rules in `cheats.js` (pure,
+  tested); every cheat refuses outside the test save. IPC: `party act cheat:money 5000 ""`.
+- Reset the test save: Enter twice. Reset the real save: type the lead's name in the bar; the save is copied to
+  `party-archive/` first and only deleted if the copy worked. The archives are listed in the Saves tab (real slot)
+  with Restore, which archives the current real save the same way first. Archives are never pruned.
+  Spec: `docs/specs/2026-12-06-party-saves-design.md`.
 
 ## The walking leader
 The leader also lives on the desktop, shimeji-style: it walks on the tops of windows and along the bottom of the
@@ -100,6 +114,9 @@ evolutions wait for your choice; levels still go up meanwhile. Badges come from 
 the team's total level.
 
 ## Files
+- Active save: `party-slot` next to the save (`real` or `test`; anything else is real). Test save: `party-test.json`
+  (a broken one is kept as `.broken-<time>` and starts empty, never from a real backup). Real-save archives:
+  `party-archive/party-<date-time>.json`.
 - Save: `~/.local/state/yoru/party.json` (`$PARTY_STATE`), written atomically. A daily copy goes to
   `party-backups/` next to it (last 7). A broken save is kept as `party.json.broken-<time>` and the newest backup is
   restored, with a notification. A save from a newer version opens read-only.
@@ -109,6 +126,8 @@ the team's total level.
 | file | what |
 |---|---|
 | `party.js` | game rules, save format, contribution query (no I/O) |
+| `cheats.js` | the test save's cheats (pure, tested) |
+| `SavesTab.qml` | the Saves tab: switch, reset, archives, cheats |
 | `dex.js` | Pokédex lookups and type colours |
 | `Provider.qml` | owns the state: load, sync, save, backups, search results |
 | `idle.js`, `routes.js`, `shop.js`, `gym.js` | the idle game's rules (pure, tested) |
@@ -125,6 +144,7 @@ the team's total level.
 - Try it on a scratch save with a dev daemon: `PARTY_STATE=/tmp/x/party.json SPOTLIGHT_NOFOCUS=1 scripts/start.sh`.
   Put the normal daemon back afterwards.
 - IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>`,
+  `party slot ""|real|test|toggle`, `party reset test`,
   `party leader on|off|toggle|dump` (the walker's state, monitor and platforms) and
   `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""` …).
 - To see a long time away, move `lastTick` back in a scratch save and restart the dev daemon.

@@ -1,9 +1,10 @@
-// The party face: Team, Box, Bag, Dex, Map, Battle and Log tabs, the trainer's rank, badges and streak on top, the
+// The party face: Team, Box, Bag, Dex, Map, Battle, Log and Saves tabs, the trainer's rank, badges and streak on top, the
 // sync status below. Every change goes through the Provider (api.provider("party")), which owns and saves the state.
 // Keys (docs/specs/2026-12-05-party-idle-design.md): arrows move, Shift+←/→ moves a card, L leader, N nickname,
 // B box, X Exp. Share, C Rare Candy, D release (twice), R sync, Enter evolve / bring back / buy, Ctrl+Tab or
-// Ctrl+1..7 switch tabs, Esc closes. Bag, Map, Battle and Log keep their own keys (BagTab.qml …).
-// arg: a tab name ("bag", "map", "battle", "log", "box", "dex"), "dex:<id>", "team:<uid>", "box:<uid>".
+// Ctrl+1..8 switch tabs, Esc closes. Bag, Map, Battle, Log and Saves keep their own keys (BagTab.qml …).
+// Without a team only Dex and Saves open (an empty test save can always switch back).
+// arg: a tab name ("bag", "map", "battle", "log", "box", "dex", "saves"), "dex:<id>", "team:<uid>", "box:<uid>".
 import QtQuick
 import Quickshell.Io
 import "../../core"
@@ -28,10 +29,11 @@ FocusScope {
     implicitHeight: 520
     focus: true
 
-    readonly property var tabs: ["Team", "Box", "Bag", "Dex", "Map", "Battle", "Log"]
+    readonly property var tabs: ["Team", "Box", "Bag", "Dex", "Map", "Battle", "Log", "Saves"]
     property int tab: 0
     readonly property string tn: tabs[tab]
     readonly property int dexTab: 3
+    readonly property int savesTab: 7
     property int releasing: 0                  // uid asked to release once (D again confirms)
     property int sel: 0                        // the card on Team / Box
     property int renaming: 0                   // uid being renamed, 0 = none
@@ -47,7 +49,8 @@ FocusScope {
         const a = (arg || "").toLowerCase()
         const name = a.split(":")[0]
         const named = tabs.findIndex(t => t.toLowerCase() === name || (name === "pokedex" && t === "Dex"))
-        if (!st || name === "dex") {
+        if (name === "saves") tab = savesTab
+        else if (!st || name === "dex") {
             tab = dexTab
             if (a.indexOf("dex:") === 0) dexList.startAt = Number(a.slice(4))
         } else if (named >= 0) tab = named
@@ -58,13 +61,17 @@ FocusScope {
     onListChanged: if (sel >= list.length) sel = Math.max(0, list.length - 1)
     // The first Pokémon just joined: show the team.
     property bool hadState: !!st
-    onStChanged: if (st && !hadState) { hadState = true; flash = ""; setTab(0) }
+    // A save went away (reset, or a switch to an empty one): only Dex and Saves stay open.
+    onStChanged: {
+        if (!st) { hadState = false; if (tab !== savesTab) tab = dexTab; return }
+        if (!hadState) { hadState = true; flash = ""; if (tab !== savesTab) setTab(0) }
+    }
 
     function say(err) { if (err) { flash = err; flashTimer.restart() } }
     Timer { id: flashTimer; interval: 4000; onTriggered: face.flash = "" }
     function setTab(t) {
         tab = (t + tabs.length) % tabs.length
-        if (!st) tab = dexTab
+        if (!st && tab !== savesTab) tab = dexTab
         sel = 0
         renaming = 0
         releasing = 0
@@ -94,12 +101,14 @@ FocusScope {
     }
 
     // ---- the search bar: nickname while renaming, a filter on the Pokédex ----
-    readonly property string barHint: renaming ? "Nickname for " + Party.displayName(memberOf(renaming) || { species: 0, nickname: "" }, dex)
+    readonly property string barHint: tn === "Saves" && savesTabItem.barHint ? savesTabItem.barHint
+                                     : renaming ? "Nickname for " + Party.displayName(memberOf(renaming) || { species: 0, nickname: "" }, dex)
                                                  + " (Enter on empty clears it)"
                                      : tab === dexTab && hasDex ? (choosing ? "Choose your first Pokémon: a name, then Enter" : "Find a Pokémon: a name, then Enter") : ""
     function memberOf(uid) { const f = st ? Party.find(st, uid) : null; return f ? st[f.where][f.index] : null }
     function barSubmit(text) {
         if (renaming) { say(pv.act("rename", renaming, text)); renaming = 0; face.forceActiveFocus(); return true }
+        if (tn === "Saves") return savesTabItem.submit(text)
         if (tab === dexTab) {
             // the same text again (the filter already applied): join the one selected
             if (text.trim() === filter.trim()) pick(dexList.current)
@@ -119,7 +128,7 @@ FocusScope {
         const enterKey = k === Qt.Key_Return || k === Qt.Key_Enter
         if (Kb.matches(app.nextTab, e)) { setTab(tab + 1); return true }
         if (Kb.matches(app.prevTab, e)) { setTab(tab - 1); return true }
-        if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_7 && st) { setTab(k - Qt.Key_1); return true }
+        if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_8 && (st || k === Qt.Key_4 || k === Qt.Key_8)) { setTab(k - Qt.Key_1); return true }
 
         if (chooser) {
             const n = chooser.options.length
@@ -142,6 +151,10 @@ FocusScope {
         if (tn === "Map") return mapTab.handleKey(k, shift, plain)
         if (tn === "Battle") return plain ? battleTab.handleKey(k) : false
         if (tn === "Log") return plain ? logTab.handleKey(k) : false
+        if (tn === "Saves") {
+            if (k === Qt.Key_Escape && savesTabItem.confirm) { savesTabItem.confirm = ""; return true }
+            return plain ? savesTabItem.handleKey(k) : false
+        }
         if (tab === dexTab) {
             if (k === Qt.Key_Up) { dexList.move(-1); return true }
             if (k === Qt.Key_Down) { dexList.move(1); return true }
@@ -222,7 +235,7 @@ FocusScope {
                     required property string modelData
                     required property int index
                     readonly property bool on: face.tab === index
-                    visible: face.st || index === face.dexTab
+                    visible: face.st || index === face.dexTab || index === face.savesTab
                     width: tl.implicitWidth + 18; height: 28; radius: 14
                     color: on ? Qt.alpha(face.c.primary || "#aec9eb", 0.22) : tp.containsMouse ? Qt.alpha(face.c.surface_container_high || "#272a2f", 0.9) : "transparent"
                     Text {
@@ -242,8 +255,24 @@ FocusScope {
         Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 14
-            visible: !!face.st
+            // the test save, with or without a team
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !!face.pv && face.pv.isTest
+                width: testTag.implicitWidth + 14; height: 18; radius: 9
+                color: Qt.alpha(face.c.tertiary || "#d8bde3", 0.25)
+                Text {
+                    id: testTag
+                    anchors.centerIn: parent
+                    text: "TEST"
+                    font.family: face.font
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: face.c.tertiary || "#d8bde3"
+                }
+            }
             Text {
+                visible: !!face.st
                 anchors.verticalCenter: parent.verticalCenter
                 text: face.st ? Party.rank(Party.teamLevel(face.st)) : ""
                 font.family: face.font
@@ -252,6 +281,7 @@ FocusScope {
                 color: face.c.on_surface || "#e2e2e9"
             }
             Row {
+                visible: !!face.st
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 Repeater {
@@ -267,6 +297,7 @@ FocusScope {
                 }
             }
             Text {
+                visible: !!face.st
                 anchors.verticalCenter: parent.verticalCenter
                 text: "\u{F0238} " + (face.pv ? face.pv.streak : 0)
                 font.family: face.mono
@@ -434,6 +465,14 @@ FocusScope {
             api: face.api
             pv: face.pv
         }
+        SavesTab {
+            id: savesTabItem
+            anchors.fill: parent
+            visible: face.hasDex && face.tn === "Saves"
+            api: face.api
+            pv: face.pv
+            onSaid: err => face.say(err)
+        }
         // An old Pokédex without catch rates: routes and buying wait for the top-up.
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -535,7 +574,7 @@ FocusScope {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             width: parent.width - hints.implicitWidth - 16
             elide: Text.ElideRight
-            text: face.flash || (face.pv ? face.pv.syncText : "") || (face.choosing && face.hasDex ? "Your first Pokémon gets XP from your GitHub contributions, starting now" : "")
+            text: face.flash || (face.pv ? face.pv.syncText : "") || (face.choosing && face.hasDex && face.tn !== "Saves" ? "Your first Pokémon gets XP from your GitHub contributions, starting now" : "")
             font.family: face.font
             font.pixelSize: 12
             color: face.flash || (face.st && face.st.lastError) ? (face.c.error || "#ffb4ab") : (face.c.on_surface_variant || "#c3c6cf")
@@ -549,6 +588,7 @@ FocusScope {
                   : face.tn === "Map" ? "Enter walk here · R catch rule"
                   : face.tn === "Battle" ? "Enter fight"
                   : face.tn === "Log" ? "↑↓ scroll"
+                  : face.tn === "Saves" ? "Enter choose · type then Enter for cheats"
                   : face.choosing ? "Enter chooses" : "Enter buys"
             font.family: face.font
             font.pixelSize: 11
