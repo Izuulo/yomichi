@@ -45,6 +45,8 @@ Singleton {
         target: Hyprland
         function onRawEvent(ev) {
             if (ev.name === "workspace" || ev.name === "workspacev2" || ev.name === "focusedmon" || ev.name === "focusedmonv2") linkCheck.running = true
+            // switching desktops (keyboard, Mission Control) closes an open dropdown, like clicking away
+            if (ev.name === "workspacev2" && Ui.openId !== "") Ui.close()
         }
     }
     Component.onCompleted: refresh()
