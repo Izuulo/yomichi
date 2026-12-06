@@ -19,7 +19,7 @@
   },
   "modules": [
     "break",
-    { "type": "title", "format": "{user-name}·{host-name}" },
+    { "type": "title", "format": "Izuulo·{host-name}" },
     { "type": "custom", "format": "\u001b[90m──────────────────────────" },
     { "type": "os",       "key": "  os",     "format": "{name}" },
     { "type": "kernel",   "key": "  kernel", "format": "{release}" },
