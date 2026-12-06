@@ -1,13 +1,14 @@
 // The bar on one monitor: two groups of pills (left / right), each pill loaded from modules/<id>/Pill.qml,
 // plus spacers, flexible spacers and separators wherever settings put them.
 // The order and what's shown come from Config.bars[<this monitor>] (settings.json "bars").
-// Edit mode (Edit.active): slots wiggle and get a – badge; one mouse area over the whole bar takes every press, so
+// Edit mode (Edit.active): slots wiggle and get a – badge (a hidden module, a spacer and a flexible space show as gray placeholders); one mouse area over the whole bar takes every press, so
 // pills don't open, and starts drags; the slot being dragged leaves its group and a gap opens where it would land.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import qs.services
+import "../lib/modules.js" as Modules
 
 PanelWindow {
     id: bar
@@ -78,6 +79,9 @@ PanelWindow {
         required property int index
         property string side: "left"
         readonly property bool isExtra: modelData === "spacer" || modelData === "stretch" || modelData === "separator"
+        // edit mode: a module with nothing to show (item.shown false) stays on the bar as a gray chip (name and icon on it), spacers as a gray bar
+        readonly property bool hiddenMod: !isExtra && !!item && !item.shown
+        readonly property bool ph: Edit.active && !isLifted && (hiddenMod || modelData === "spacer" || modelData === "stretch")
         readonly property bool isLifted: !!bar.lifted && bar.lifted.side === side && bar.lifted.index === index
         // index among the slots still in the group (the lifted one is out)
         readonly property int restIndex: bar.lifted && bar.lifted.side === side && bar.lifted.index < index ? index - 1 : index
@@ -87,19 +91,43 @@ PanelWindow {
         Layout.leftMargin: gapBefore ? bar.gapW : 0
         Behavior on Layout.leftMargin { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
         // follow the pill's own (animated) width rather than letting the layout resize it
-        Layout.preferredWidth: modelData === "stretch" ? 0 : item ? item.width : 0
+        Layout.preferredWidth: modelData === "stretch" ? 0 : ph && hiddenMod ? phChip.implicitWidth : item ? item.width : 0
         sourceComponent: modelData === "spacer" ? spacerC : modelData === "separator" ? sepC : modelData === "stretch" ? stretchC : null
         Component.onCompleted: if (!isExtra) setSource(Qt.resolvedUrl("../modules/" + modelData + "/Pill.qml"),
                                                        { moduleId: modelData, screenName: bar.screenName })
-        visible: status === Loader.Ready && !!item && (isExtra || item.shown) && !isLifted
+        visible: status === Loader.Ready && !!item && (isExtra || item.shown || Edit.active) && !isLifted
+        // the hidden module's own (empty) pill stays out of sight; the placeholder stands in for it
+        Binding { target: slot.item; property: "visible"; value: false; when: slot.ph && slot.hiddenMod && !!slot.item }
 
         // wiggle, out of step with the neighbours
         SequentialAnimation on rotation {
-            running: Edit.active && !slot.isLifted && Config.settings.edit.wiggle
+            running: Edit.active && !slot.isLifted && slot.modelData !== "stretch" && Config.settings.edit.wiggle   // a 1000 px slot would swing its badge
             loops: Animation.Infinite
             NumberAnimation { to: 1.4; duration: 120 + (slot.index * 37) % 60; easing.type: Easing.InOutSine }
             NumberAnimation { to: -1.4; duration: 120 + (slot.index * 53) % 60; easing.type: Easing.InOutSine }
             onRunningChanged: if (!running) slot.rotation = 0
+        }
+        // placeholder: a hidden module's gray chip, or a spacer / the flexible space as a solid gray bar (full slot width)
+        Rectangle {
+            id: phChip
+            visible: slot.ph
+            anchors.verticalCenter: parent.verticalCenter
+            width: slot.hiddenMod ? implicitWidth : parent.width
+            height: 28
+            implicitWidth: phRow.implicitWidth + 24
+            radius: 10
+            color: Qt.alpha(Config.colors.on_surface, 0.35)   // the same gray for both
+            border.width: 1
+            border.color: Qt.alpha(Config.colors.on_surface, 0.2)
+            Row {
+                id: phRow
+                visible: slot.hiddenMod
+                anchors.centerIn: parent
+                spacing: 6
+                Label { visible: !!phChip.mod && !!phChip.mod.glyph; text: phChip.mod && phChip.mod.glyph ? String.fromCodePoint(phChip.mod.glyph) : "" }
+                Label { text: phChip.mod ? phChip.mod.name : slot.modelData; size: 12 }
+            }
+            readonly property var mod: Modules.byId(slot.modelData)
         }
         // the – badge (the bar's edit shield handles its press)
         Rectangle {
