@@ -641,7 +641,7 @@ ProviderBase {
         status = "loading"
         lastEvent = null
         lastBattle = null
-        fights = ({})                                # fightsFile follows savePath and loads the other save's
+        fights = ({})                                // fightsFile follows savePath and loads the other save's
         notice = ""
         pendingStart = null
         days = ({})                                  // the calendar was the other save's (the real one syncs again)
