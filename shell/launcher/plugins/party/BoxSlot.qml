@@ -1,5 +1,5 @@
 // One slot of the Box tab: a box slot (the sprite stands straight on the wallpaper, nothing else) or a team-strip
-// slot (sprite + "Lv n", dashed when empty, the leader marked). The cursor slot gets a soft highlight. Press and
+// slot (sprite + "Lv n" + a thin HP bar, dashed when empty, the leader marked, greyed while fainted). The cursor slot gets a soft highlight. Press and
 // drag hands the Pokémon to the BoxTab, which draws it under the hand and decides the drop.
 import QtQuick
 import QtQuick.Shapes
@@ -58,7 +58,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: slot.team ? 4 : (parent.height - height) / 2
         visible: !!slot.member
-        opacity: slot.lifted ? 0.3 : 1
+        opacity: slot.lifted ? 0.3 : slot.member && slot.member.fainted ? 0.45 : 1
         cache: slot.owner ? slot.owner.cache : ""
         species: slot.member ? slot.member.species : 0
         shiny: !!(slot.member && slot.member.shiny)
@@ -74,6 +74,15 @@ Item {
         font.pixelSize: 10
         color: slot.c.on_surface_variant || "#c3c6cf"
         opacity: slot.lifted ? 0.3 : 1
+    }
+    HpBar {
+        visible: slot.team && !!slot.member
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+        share: shareOf(slot.member)
+        fainted: !!(slot.member && slot.member.fainted)
+        barWidth: 30
+        barHeight: 2
+        chip: false
     }
 
     MouseArea {

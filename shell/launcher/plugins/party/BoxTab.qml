@@ -189,6 +189,15 @@ FocusScope {
                     }
                 }
             }
+            HpBar {
+                anchors.horizontalCenter: parent.horizontalCenter
+                share: shareOf(left.m)
+                status: left.m && left.m.status ? left.m.status : ""
+                fainted: !!(left.m && left.m.fainted)
+                barWidth: 90
+                barHeight: 5
+                font: tab.font
+            }
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
