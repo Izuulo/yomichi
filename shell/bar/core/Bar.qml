@@ -100,7 +100,8 @@ PanelWindow {
                                                        { moduleId: modelData, screenName: bar.screenName })
         visible: status === Loader.Ready && !!item && (isExtra || item.shown || bar.editing) && !isLifted
         // the hidden module's own (empty) pill stays out of sight; the placeholder stands in for it
-        Binding { target: slot.item; property: "visible"; value: false; when: slot.ph && slot.hiddenMod && !!slot.item }
+        // always on and computed (not when:-gated): restoring a remembered value left a pill added mid-edit invisible
+        Binding { target: slot.item; property: "visible"; value: !(slot.ph && slot.hiddenMod); when: !!slot.item }
 
         // wiggle, out of step with the neighbours
         SequentialAnimation on rotation {
