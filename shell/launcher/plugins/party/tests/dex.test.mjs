@@ -52,3 +52,26 @@ test("typeColor knows the 18 types", () => {
   assert.equal(D.typeColor("nope"), "#888888")
   assert.equal(Object.keys(D.TYPE_COLORS).length, 18)
 })
+
+test("typeOf: a type name, or the one type that starts with 3+ typed letters", () => {
+  assert.equal(D.typeOf("fire"), "fire")
+  assert.equal(D.typeOf("Ele"), "electric")
+  assert.equal(D.typeOf("gr"), "")
+  assert.equal(D.typeOf("g"), "")
+  assert.equal(D.typeOf("pikachu"), "")
+  assert.equal(D.typeOf(" water "), "water")
+})
+
+test("byType lists species of a type in id order", () => {
+  assert.deepEqual(plain(D.byType(DEX, "grass", 12)).map(r => r.id), [1, 2, 3])
+  assert.deepEqual(plain(D.byType(DEX, "grass", 2)).map(r => r.id), [1, 2])
+  assert.deepEqual(plain(D.byType(DEX, "", 5)), [])
+})
+
+test("needsTopUp: true for a dex built before catch rates", () => {
+  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", types: ["grass"], from: null, evolves: [] } }), true)
+  assert.equal(D.needsTopUp({}), false)
+  assert.equal(D.needsTopUp(null), false)
+  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false } }), false)
+  assert.equal(D.needsTopUp({ 1: { captureRate: 45 }, 2: { name: "Ivysaur" } }), true)
+})

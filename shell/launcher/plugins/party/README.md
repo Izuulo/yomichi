@@ -1,8 +1,33 @@
 # Party
 
 A Pokémon team in Spotlight that levels up from your GitHub contributions. Type `:` for the team, `:pikachu` or `:25`
-for the Pokédex, or "party" to open the face (Team / Box / Pokédex). The menubar can show the leader (`party` pill
-module, off by default; turn it on in bar settings).
+for the Pokédex, `:fire` for a type (your team first, then the Pokédex), or "party" to open the face (Team / Box /
+Bag / Dex / Map / Battle / Log). The menubar can show the leader (`party` pill module, off by default; turn it on in bar settings).
+
+While `:` is typed the search bar grows: on the left our pixel trainer walks the current route with the leader behind,
+under a sky that follows the clock (faster on days with contributions: up to 2x at 10); on the right a menu opens the
+face's tabs (Team, Bag, Dex, Map, Battle: click, or Ctrl+1…5) above the wallet, eggs, route and badges. When the
+team meets a wild Pokémon (in the last 30 min), the scene shows it once: a "!", the wild one hops in, then a ball
+wobbles (caught) or it runs off.
+
+## The idle game
+The team walks its route all the time, one minute at a time, also while Spotlight was off (up to 24 h are caught up
+when it starts). Each minute has its own dice from the save's seed, so the same save always plays out the same.
+Rules: `idle.js` (walking, encounters, catching, eggs), `routes.js` (8 routes, type chart), `shop.js` (prices),
+`gym.js` (gyms). Spec: `docs/specs/2026-12-05-party-idle-design.md`.
+- **Encounters:** chance per minute = pace / 30 (pace 1x–2x from today's contributions; a Lure doubles it). A win
+  pays ₽ (level × 3) and XP; it sometimes finds an egg (1 in 40, three carried at most).
+- **Catching:** the catch rule (Map tab, R) is "new species only" (the default), "everything" or "nothing". New species
+  get the best ball in the bag, repeats only Poké Balls. Caught ones join the team, or the box when it's full.
+- **Routes:** Meadow, Woods, Cave, Lake, Power Plant, Volcano, Old Tower, Summit. Each gym badge opens the next; with
+  all eight, legendaries walk the Summit (1 in 100).
+- **Gyms:** one per route, three rounds against a fixed team; two wins give the badge, a loss closes it for an hour.
+- **Shop (Bag tab):** balls, Rare Candy, Lures, eggs and evolution stones. Species you have seen can be bought in the
+  Dex (₽ 500–10,600 by catch rate; not legendaries). Unseen species are silhouettes.
+- **While you were away:** after time away, `:` starts with a summary row; Enter (or the Log tab) marks it read.
+
+The idle game needs catch rates in `dex.json`: an older download gets a red notice in the face, and a click tops it up
+(~1,025 small requests).
 
 Ideas from pocket-dots' `poke-team` (github.com/diegoMalagrida/pocket-dots, GPL-3.0). No code was copied; this is
 our own code and style.
@@ -19,18 +44,27 @@ difference, so offline days aren't lost and repeated syncs don't count twice. Sy
 every 15 min, and when the face opens (R syncs now).
 
 ## Keys (in the face)
-| key | Team | Box | Pokédex |
+Ctrl+Tab / Ctrl+Shift+Tab or Ctrl+1…7 switch tabs (Team, Box, Bag, Dex, Map, Battle, Log). Esc closes the chooser or
+nickname first, then goes back to the search. The face opens on a tab with `faceWith party <tab>`.
+
+| key | Team | Box | Dex |
 |---|---|---|---|
 | ← → ↑ ↓ | move between cards | move between cards | ↑ ↓ the list |
-| Enter | evolution choices when one waits | bring back to the team | join (team, or box when full) |
+| Enter | evolve (choices by level, or a stone in the bag) | bring back to the team | buy a seen species (the first Pokémon is free) |
 | Shift+← / → | move the card (slot 1 is the leader) | | |
 | L | make leader | | |
 | N | nickname (empty clears it) | same | |
+| C | Rare Candy: +1 level | same | |
+| D, D again | let it go for ₽ level × 10 (the team keeps one) | same | |
 | B | send to the box (not the last one) | | |
 | X | Exp. Share on/off | | |
 | R | sync now | sync now | |
-| Ctrl+Tab / Ctrl+Shift+Tab | next / previous tab | | |
-| Esc | closes the chooser or nickname first, then back to the search | | |
+
+| key | Bag | Map | Battle | Log |
+|---|---|---|---|---|
+| ↑ ↓ | pick an item | pick a route | pick a gym | scroll (PageUp/PageDown by 10) |
+| Enter | buy one (Shift+Enter: five) | walk there (needs its badges) | fight | |
+| R | | cycle the catch rule | | |
 
 In Spotlight, Ctrl+Enter on a Pokédex row adds that Pokémon straight away.
 
@@ -64,8 +98,11 @@ the team's total level.
 | `party.js` | game rules, save format, contribution query (no I/O) |
 | `dex.js` | Pokédex lookups and type colours |
 | `Provider.qml` | owns the state: load, sync, save, backups, search results |
-| `Face.qml` | the Team / Box / Pokédex face |
+| `idle.js`, `routes.js`, `shop.js`, `gym.js` | the idle game's rules (pure, tested) |
+| `Face.qml` | the face: tabs, keys, the Team and Box grids |
+| `BagTab.qml`, `MapTab.qml`, `BattleTab.qml`, `LogTab.qml` | the other tabs |
 | `Preview.qml` | the preview for Pokédex and member rows |
+| `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer) and the menu |
 | `MemberCard.qml`, `DexList.qml`, `PokeSprite.qml`, `TypePills.qml` | pieces of the face (`PokeSprite`, because QtQuick has its own `Sprite`) |
 | `scripts/party-fetch.mjs`, `scripts/fetchlib.mjs` | the PokéAPI download |
 
@@ -73,6 +110,8 @@ the team's total level.
 - `node --test plugins/party/tests/` (rules, save, fetch helpers).
 - Try it on a scratch save with a dev daemon: `PARTY_STATE=/tmp/x/party.json SPOTLIGHT_NOFOCUS=1 scripts/start.sh`.
   Put the normal daemon back afterwards.
-- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>`.
+- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>` and
+  `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""` …).
+- To see a long time away, move `lastTick` back in a scratch save and restart the dev daemon.
 - With the face open: `qs -c spotlight ipc call partyface key Return` (or `shift+Left`, `n`, …) and
   `partyface submit <text>` press keys and submit bar text; both return the face's state as JSON.

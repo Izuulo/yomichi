@@ -1,6 +1,8 @@
 // The Pokédex tab: every downloaded species (or the matches for `filter`) on the left, the preview of the current
-// one on the right. `joinableOnly` keeps first-of-chain species (choosing the first Pokémon).
+// one on the right. `joinableOnly` keeps first-of-chain species (choosing the first Pokémon). Once a game runs,
+// species not seen on a route yet are a silhouette and "???"; caught ones get a dot, seen ones a ring and a price.
 import QtQuick
+import QtQuick.Effects
 import "../../core"
 import "dex.js" as Dex
 
@@ -15,12 +17,17 @@ Item {
     readonly property var c: api ? api.colors : ({})
     readonly property string font: api ? api.font : ""
     readonly property var dex: party ? party.dex : ({})
-    readonly property var owned: party && party.state ? party.state.owned : []
+    readonly property var owned: party && party.state ? party.state.caught : []
+    readonly property var seen: party && party.state ? party.state.seen : []
+    readonly property bool playing: !!(party && party.state)        // a game runs: unseen species stay hidden
+    function known(id) { return !playing || seen.indexOf(id) >= 0 || owned.indexOf(id) >= 0 }
+    property var price: id => 0                                      // set by the face (shop.js speciesPrice)
     readonly property var ids: filter.trim() ? Dex.search(dex, filter, 1025, joinableOnly).map(r => r.id)
                                              : Dex.ids(dex).filter(id => !joinableOnly || Dex.canJoin(dex, id))
     readonly property int current: list.currentIndex >= 0 && list.currentIndex < ids.length ? ids[list.currentIndex] : 0
     onIdsChanged: {
-        const i = startAt ? ids.indexOf(startAt) : -1
+        // nothing asked for: the first species seen but not caught yet (the one to buy), else the top
+        const i = startAt ? ids.indexOf(startAt) : playing ? ids.findIndex(id => seen.indexOf(id) >= 0 && owned.indexOf(id) < 0) : -1
         list.currentIndex = i >= 0 ? i : 0
         list.positionViewAtIndex(list.currentIndex, ListView.Center)
     }
@@ -63,14 +70,16 @@ Item {
                     width: 32; height: 32
                     cache: dl.party ? dl.party.cache : ""
                     species: row.modelData
-                    playing: row.cur
+                    playing: row.cur && dl.known(row.modelData)
                     glyphColor: dl.c.on_surface_variant || "#888888"
+                    layer.enabled: !dl.known(row.modelData)
+                    layer.effect: MultiEffect { brightness: -1; opacity: 0.55 }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 120
                     elide: Text.ElideRight
-                    text: Dex.name(dl.dex, row.modelData)
+                    text: dl.known(row.modelData) ? Dex.name(dl.dex, row.modelData) : "???"
                     font.family: dl.font
                     font.pixelSize: 13
                     font.weight: row.cur ? Font.DemiBold : Font.Normal
@@ -78,6 +87,7 @@ Item {
                 }
                 TypePills {
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: dl.known(row.modelData)
                     types: dl.dex[row.modelData] ? dl.dex[row.modelData].types : []
                     font: dl.font
                     size: 9
@@ -85,8 +95,9 @@ Item {
             }
             Text {
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                visible: dl.owned.indexOf(row.modelData) >= 0
-                text: "●"
+                readonly property bool got: dl.owned.indexOf(row.modelData) >= 0
+                visible: got || (dl.playing && dl.seen.indexOf(row.modelData) >= 0)
+                text: got ? "●" : "○"
                 font.pixelSize: 10
                 color: dl.c.primary || "#aec9eb"
             }
@@ -112,8 +123,21 @@ Item {
         x: list.width + 24
         width: parent.width - x
         height: parent.height
+        visible: !dl.current || dl.known(dl.current)
         api: dl.api
         entry: dl.current ? { species: dl.current } : null
-        joinHint: "Enter adds it"
+        joinHint: dl.playing ? "Enter buys it" : "Enter adds it"
+    }
+    Text {
+        x: list.width + 24
+        width: parent.width - x
+        anchors.verticalCenter: parent.verticalCenter
+        visible: dl.current && !dl.known(dl.current)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        text: "Not seen yet.\nWalk the routes on the Map to meet it."
+        font.family: dl.font
+        font.pixelSize: 14
+        color: dl.c.on_surface_variant || "#c3c6cf"
     }
 }

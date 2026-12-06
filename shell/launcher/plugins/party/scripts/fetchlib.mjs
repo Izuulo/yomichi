@@ -53,7 +53,16 @@ export function speciesEntry(species, types) {
     genus: genus ? genus.genus : "",
     text,
     from: species.evolves_from_species ? idFromUrl(species.evolves_from_species.url) : null,
+    captureRate: typeof species.capture_rate === "number" ? species.capture_rate : null,
+    legendary: !!species.is_legendary,
+    mythical: !!species.is_mythical,
   }
+}
+
+// A dex.json written before the idle game lacks catch rates and the legendary flags: the species step runs again.
+export function needsTopUp(dex) {
+  const entries = Object.values(dex || {})
+  return entries.length > 0 && entries.some(e => !e || typeof e.captureRate !== "number")
 }
 
 // Where a sprite comes from, best first: gen-5 animated, Showdown's animated, then the plain front sprite.

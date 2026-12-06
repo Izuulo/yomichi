@@ -9,6 +9,9 @@ Item {
     id: bar
     required property var sp
     required property var api
+    property int leftInset: 0          // room a plugin's Bar.qml takes left and right of the field (BarHost)
+    property int rightInset: 0
+    property var plugBar: null         // that Bar.qml item: its barKey(event) sees keys first
     readonly property var c: api.colors
     readonly property var faceManifest: sp.face ? sp.manifestOf(sp.face) : null
     readonly property var barFace: sp.face && sp.faceItem && sp.faceItem.barHint !== undefined ? sp.faceItem : null
@@ -21,7 +24,7 @@ Item {
 
     Text {
         id: glyph
-        x: 20
+        x: 20 + bar.leftInset
         anchors.verticalCenter: parent.verticalCenter
         text: String.fromCodePoint(bar.faceManifest ? 0xF004D : 0xF0349)   // arrow-left : magnify
         font.family: bar.api.monoFont
@@ -32,7 +35,7 @@ Item {
 
     TextInput {
         id: input
-        anchors { left: glyph.right; leftMargin: 14; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+        anchors { left: glyph.right; leftMargin: 14; right: parent.right; rightMargin: 20 + bar.rightInset; verticalCenter: parent.verticalCenter }
         font.family: bar.api.font
         font.pixelSize: Math.round(22 * bar.api.textScale)
         color: bar.c.on_surface
@@ -76,6 +79,7 @@ Item {
             const app = bar.sp.settings.keybinds.app
             if (Kb.matches(app.guide, event)) { bar.sp.toggleGuide(); event.accepted = true; return }
             if (event.key === Qt.Key_Escape && bar.sp.guide) { bar.sp.guide = false; event.accepted = true; return }
+            if (bar.plugBar && !bar.barFace && typeof bar.plugBar.barKey === "function" && bar.plugBar.barKey(event)) { event.accepted = true; return }
             if (bar.barFace) {
                 if (enter && !ctrl && bar.barHint && input.text.trim()) {
                     if (!event.isAutoRepeat && bar.barFace.barSubmit(input.text)) input.text = ""

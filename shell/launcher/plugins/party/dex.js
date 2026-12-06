@@ -1,6 +1,6 @@
 .pragma library
 // Lookups over the cached Pokédex (~/.cache/yoru/pokemon/dex.json, built by scripts/party-fetch.mjs):
-// { "25": { name, types, genus, text, from, evolves: [{ to, level, how }] } }.
+// { "25": { name, types, genus, text, from, captureRate, legendary, mythical, evolves: [{ to, level, how }] } }.
 .import "../../lib/match.js" as Match
 
 // The series' usual type colours.
@@ -10,6 +10,20 @@ var TYPE_COLORS = {
     grass: "#7AC74C", electric: "#F7D02C", psychic: "#F95587", ice: "#8AC5D6", dragon: "#6F35FC",
     dark: "#705746", fairy: "#E08FAC"
 }
+// "fire" -> "fire"; "ele" -> "electric" (3+ letters that start exactly one type); anything else -> "".
+function typeOf(term) {
+    const q = String(term || "").trim().toLowerCase()
+    if (TYPE_COLORS.hasOwnProperty(q)) return q
+    if (q.length < 3) return ""
+    const hits = Object.keys(TYPE_COLORS).filter(function (t) { return t.indexOf(q) === 0 })
+    return hits.length === 1 ? hits[0] : ""
+}
+// Species of `type`, in Pokédex order.
+function byType(dex, type, limit) {
+    if (!type) return []
+    return ids(dex).filter(function (id) { return dex[id].types.indexOf(type) >= 0 })
+                   .slice(0, limit || 20).map(function (id) { return { id: id, score: 1 } })
+}
 function typeColor(t) { return TYPE_COLORS[t] || "#888888" }
 
 function ids(dex) {
@@ -18,6 +32,11 @@ function ids(dex) {
 function name(dex, id) { return dex && dex[id] ? dex[id].name : "#" + id }
 function number(id) { return "#" + String(id).padStart(3, "0") }
 function canJoin(dex, id) { return !!(dex && dex[id] && !dex[id].from) }
+// True when the dex was built before catch rates and legendary flags (party-fetch.mjs tops it up).
+function needsTopUp(dex) {
+    const keys = Object.keys(dex || {})
+    return keys.length > 0 && keys.some(function (k) { return !dex[k] || typeof dex[k].captureRate !== "number" })
+}
 
 // Best matches for `term` by name, or the one Pokémon when it's a number ("25", "#025").
 // joinable: only species that may join (first of their chain).

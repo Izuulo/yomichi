@@ -316,6 +316,13 @@ ShellRoot {
     // ---- faces ----
     function manifestOf(id) { return manifests.find(m => m.id === id) || null }
     function faceUrl(id) { const m = manifestOf(id); return m && m.face ? "file://" + m.dir + "/Face.qml" : "" }
+    // The plugin whose Bar.qml wraps the search field: its prefix is typed and no face is open.
+    readonly property string prefixBar: {
+        if (face || !parsed.prefix) return ""
+        const m = manifestOf(parsed.plugin)
+        return m && m.bar ? m.id : ""
+    }
+    function barUrl(id) { const m = manifestOf(id); return m && m.bar ? "file://" + m.dir + "/Bar.qml" : "" }
     function previewUrl(pluginId) { const m = manifestOf(pluginId); return m && m.preview ? "file://" + m.dir + "/Preview.qml" : "" }
     function openFace(id, arg) {
         if (!faceUrl(id)) { console.warn("spotlight: no face", id); return }
@@ -375,6 +382,7 @@ ShellRoot {
         function face(id: string): void { root.openFace(id) }
         function faceWith(id: string, arg: string): void { root.openFace(id, arg) }
         function setText(text: string): void { root.text = text }
+        function open(text: string): void { if (!root.open) root.show(); root.closeFace(); root.text = text }
         function guide(): void { root.toggleGuide() }
         function guideDump(): string {
             return JSON.stringify({ guide: root.guide, unreadable: root.hyprUnreadable, groups: root.guideGroups })
