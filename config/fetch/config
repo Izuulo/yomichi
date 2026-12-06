@@ -1,0 +1,26 @@
+# fetch (fetch-git): spinning 3D CachyOS logo + system info. `fetch --help` lists every option.
+# Colours are kitty palette numbers, so they follow theme mode with no template:
+# 12 = matugen primary (white in mono mode, the wallpaper accent otherwise), 8 = soft grey.
+label_color=12
+logo_inner=blue
+logo_outer=black
+shading_mode=sextants
+spin=y
+speed=0.8
+v_alignment=center
+# no user@host line: it would print the login name
+show_title=0
+
+os
+kernel
+wm
+shell
+uptime
+packages
+---
+cpu
+gpu
+memory
+disk
+---
+colors
