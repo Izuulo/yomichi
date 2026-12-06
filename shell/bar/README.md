@@ -27,27 +27,26 @@ Part of the Hyprland desktop in [Izuulo/yomichi](https://github.com/Izuulo/yomic
 | power (off by default) | lock, sleep, log out, restart, shut down (these three need a second click), power profile |
 
 ## Settings
-Type **bar settings** in Spotlight. The face grows to 70% of the screen and shows the chosen monitor's wallpaper with
-its bar on top. Drag pills along the bar to reorder them (the half you drop on picks the side), drag them down to the
-shelf to remove them, and drag shelf pills up to add them. The monitor cards on the right pick which monitor you are
-editing and turn its bar on or off; every monitor has its own layout. The same column switches whether menubar or mako
-shows notifications. Settings
-live in `~/.config/menubar/settings.json`, which you can edit by hand; it reloads live, and a broken edit keeps the last
-good settings.
+Type **bar settings** in Spotlight and press Enter (or run `scripts/bar.sh edit`). Every monitor's bar starts to
+wiggle and a panel opens in the middle of the screen. Drag pills along a bar to reorder them (past the middle they join
+the other side), drag them onto the other monitor's bar, press – or drag them onto the panel to remove them, and press
++ or drag a panel row onto a bar to add one. A monitor without a bar shows an empty strip: drop a pill there to give it
+a bar. Ctrl+Z undoes, Esc / Done / a click on the desktop leaves. The panel also switches whether menubar or mako shows
+notifications. Settings live in `~/.config/menubar/settings.json`, which you can edit by hand; it reloads live, and a
+broken edit keeps the last good settings.
 
 ## Running
 `~/.config/quickshell/menubar` is a symlink to this folder. Hyprland runs `scripts/bar.sh start` at login. Text uses Spotlight's font (Settings → Appearance → Fonts); icons fall back to JetBrainsMono Nerd Font Propo through `fonts/fonts.conf`, which bar.sh passes as `FONTCONFIG_FILE` so the rest of the system is untouched.
 - `scripts/bar.sh use menubar` switches to it now and keeps it after a restart. `scripts/bar.sh use waybar` switches back.
 - `scripts/bar.sh restart` restarts the bar (Ctrl+Super+R). If menubar doesn't come up, waybar starts instead.
-- IPC: `qs -c menubar ipc call menubar open <module>` | `toggle <module>` | `openWith tray <item id>` | `close` | `refresh` | `state`.
+- IPC: `qs -c menubar ipc call menubar open <module>` | `toggle <module>` | `openWith tray <item id>` | `close` | `refresh` | `state` | `edit` | `done`.
 
 ## Layout
 - `shell.qml` holds one bar and one dropdown window per monitor.
 - `services/` are singletons for data (Config, Hypr, Sys, Media, Audio, Net, Bt, Notifs, Display, Power, Cava, Ui).
 - `core/` holds the shared widgets. Panels load dynamically, so their helpers have to live here.
 - `modules/<id>/Pill.qml` and `Panel.qml`. `lib/modules.js` is the registry and `lib/settings.js` handles settings.
-- `spotlight-plugin/` is the Bar Settings face. Spotlight sees it through the symlink `spotlight/plugins/menubar`, which
-  `.git/info/exclude` keeps out of git there.
+- `spotlight-plugin/` is the "Edit Bar" Spotlight result (a Provider). Spotlight sees it through the symlink `spotlight/plugins/menubar`. Edit mode itself is `services/Edit.qml`, `core/EditOverlay.qml`, `core/AddPanel.qml` and `lib/edit.js`.
 
 ## Testing
 - Run the unit tests with `node --test tests/`.
