@@ -1,4 +1,5 @@
 .pragma library
+.import "tankobon.js" as T
 // Pure logic for the Tankobon panel (Face.qml): the tabs' tankobon-query calls, their answers as list rows, a show's
 // contents as a folding tree, the show's actions and the hero's facts. No Qt: tested with node (tests/panel.test.mjs).
 // JSON shapes: docs/superpowers/specs/2026-12-06-tankobon-panel-design.md §2 (Tankobon M209).
@@ -231,4 +232,40 @@ function step(rows, i, d) {
         if (rows[j].selectable) return j
     }
     return -1
+}
+
+// ---- the panel's search: one box for everything ----
+
+// Searching (text typed in the bar) → list rows under section headers: Go to (an episode/chapter/volume target),
+// Library, Commands, MyAnimeList. `search` and `mal` are parsed answers (or null while they run).
+function searchList(text, search, mal, malKind) {
+    const t = (text || "").trim()
+    if (!t) return []
+    const out = []
+    const section = (title, rows) => {
+        if (!rows.length) return
+        out.push({ key: "sec:" + title, header: true, title: title, selectable: false })
+        for (const r of rows) out.push(r)
+    }
+    const ok = search && !search.error
+    const tg = ok && search.target && search.target.route ? search.target : null
+    if (tg) section("Go to", [{ key: "target:" + tg.route, title: tg.label || "", note: "", route: tg.route, selectable: true,
+                               show: { kind: tg.seriesKind === "anime" ? "anime" : "manga", id: tg.seriesId } }])
+    section("Library", ok && Array.isArray(search.items) ? search.items.map(it => showRow(it)) : [])
+    section("Commands", T.commandRows(t).slice(0, 4).map(c => ({ key: c.id, title: c.title, note: "Tankobon",
+                                                                  route: c.route, selectable: true })))
+    section("MyAnimeList", mal && !mal.error ? T.malRows(mal, malKind || "anime").map(r => ({
+        key: r.id, title: r.title, note: r.subtitle, route: r.route, url: r.url, selectable: true })) : [])
+    if (search && search.error && !out.length)
+        section("Tankobon", T.errorRows(search, true).map(r => ({ key: r.id, title: r.title, note: r.subtitle,
+                                                                 route: r.route, selectable: !!r.route })))
+    return out
+}
+
+// Whether to ask MyAnimeList too: "mal …" always, otherwise once the library has fewer than 3 matches.
+function wantsMal(text, search) {
+    const t = (text || "").trim()
+    if (/^(mal|m)(\s|$)/i.test(t)) return true
+    if (t.length < 3 || !search || search.error) return false
+    return !Array.isArray(search.items) || search.items.length < 3
 }

@@ -127,3 +127,27 @@ test("step: moving skips headers and wraps", () => {
   assert.equal(P.step(rows, -1, 1), 1)
   assert.equal(P.step([], 0, 1), -1)
 })
+
+test("search: sections for a target, library, commands and MyAnimeList", () => {
+  const rows = P.searchList("frieren s2e3", json("search.json"), json("mal.json"), "anime")
+  const heads = rows.filter(r => r.header).map(r => r.title)
+  assert.deepEqual(plain(heads), ["Go to", "Library", "MyAnimeList"])
+  assert.equal(rows[1].route, "tankobon://watch/1234")
+  assert.deepEqual(plain(rows[1].show), { kind: "anime", id: -42 })
+  assert.equal(rows[3].key, "anime:-42")
+  const mal = rows.slice(rows.findIndex(r => r.title === "MyAnimeList") + 1)
+  assert.equal(mal[0].route, "tankobon://mal/anime/52991")
+  assert.equal(mal[0].url, "https://myanimelist.net/anime/52991")
+  const cmds = P.searchList("sync", { v: 1, items: [], target: null }, null)
+  assert.deepEqual(plain(cmds.map(r => r.title)).slice(0, 2), ["Commands", "Sync now"])
+  assert.deepEqual(plain(P.searchList("  ", null, null)), [])
+})
+
+test("search: a missing tool is one row; MyAnimeList only when the library is thin or asked", () => {
+  const rows = P.searchList("zzzz", { error: { kind: "missing", message: "" } }, null)
+  assert.match(rows[1].title, /tankobon-query/)
+  assert.equal(P.wantsMal("mal frieren", null), true)
+  assert.equal(P.wantsMal("frieren", json("search.json")), false)
+  assert.equal(P.wantsMal("frieren", { v: 1, items: [] }), true)
+  assert.equal(P.wantsMal("fr", { v: 1, items: [] }), false)
+})
