@@ -15,7 +15,7 @@ ShellRoot {
     id: root
 
     Variants {
-        model: Quickshell.screens.filter(s => s.name === Hypr.main || (Config.settings.lgBar && s.name === Hypr.side))
+        model: Quickshell.screens.filter(s => !!Config.bars[s.name])
         delegate: Component {
             Scope {
                 id: perScreen
@@ -36,10 +36,11 @@ ShellRoot {
         function toggle(id: string): void { root.openAt(id, false) }
         // open with an argument, e.g. `openWith tray <item id>` for that tray icon's menu, `openWith tray "*"` for hidden icons
         function openWith(id: string, arg: string): void {
-            const p = Ui.pills[id + "@" + Hypr.main]
+            const mon = root.monFor(id)
+            const p = mon ? Ui.pills[id + "@" + mon] : null
             if (!p || !p.visible) return
             const at = p.mapToItem(null, 0, 0)
-            Ui.open(id, Hypr.main, at.x, p.width, arg)
+            Ui.open(id, mon, at.x, p.width, arg)
         }
         function close(): void { Ui.close() }
         function refresh(): void { Hypr.refresh() }
@@ -48,10 +49,18 @@ ShellRoot {
         function state(): string { return JSON.stringify({ net: { iface: Net.iface, ip: Net.ip, active: Net.active ? Net.active.name : null, down: Net.down }, open: Ui.openId, tray: SystemTray.items.values.map(i => i.id), screen: Ui.screen, unlinked: Hypr.unlinked, spaces: Hypr.spaces, settings: Config.settings }) }
     }
     // the pill's position is only known to the pill; without one (module off), open at the right edge
+    // which bar to open a module on: the main monitor's if it has the pill, else the first bar that does
+    function monFor(id) {
+        const mons = Object.keys(Config.bars).sort((a, b) => (b === Hypr.main) - (a === Hypr.main))
+        return mons.find(m => { const p = Ui.pills[id + "@" + m]; return p && p.visible }) || mons[0] || ""
+    }
     function openAt(id, force) {
         if (!Modules.byId(id)) return
-        const p = Ui.pills[id + "@" + Hypr.main]
+        const mon = monFor(id)
+        if (!mon) return
+        const p = Ui.pills[id + "@" + mon]
         if (p && p.visible) { if (force && Ui.openId === id) return; p.toggle(); return }
-        Ui.open(id, Hypr.main, 2560 - 340, 300, "")
+        const scr = Quickshell.screens.find(s => s.name === mon)
+        Ui.open(id, mon, (scr ? scr.width : 2560) - 340, 300, "")
     }
 }

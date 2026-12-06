@@ -1,5 +1,5 @@
 // The bar on one monitor: two groups of pills (left / right), each pill loaded from modules/<id>/Pill.qml.
-// The order and what's shown come from Config.settings (left / right, or lgModules on the LG).
+// The order and what's shown come from Config.bars[<this monitor>] (settings.json "bars").
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -10,9 +10,9 @@ PanelWindow {
     required property var modelData
     screen: modelData
     readonly property string screenName: modelData.name
-    readonly property bool isMain: screenName === Hypr.main
-    readonly property var leftIds: isMain ? Config.settings.left : Config.settings.lgModules.filter(id => Config.settings.left.indexOf(id) >= 0 || ["workspaces"].indexOf(id) >= 0)
-    readonly property var rightIds: isMain ? Config.settings.right : Config.settings.lgModules.filter(id => leftIds.indexOf(id) < 0)
+    readonly property var layout: Config.bars[screenName] || ({ left: [], right: [] })
+    readonly property var leftIds: layout.left
+    readonly property var rightIds: layout.right
 
     color: "transparent"
     anchors { top: true; left: true; right: true }

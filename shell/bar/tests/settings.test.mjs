@@ -4,47 +4,71 @@ import { lib, plain } from "./load.mjs"
 const S = lib("settings")
 const M = lib("modules")
 
-test("defaults match waybar's layout", () => {
-  const d = plain(S.defaults())
-  assert.deepStrictEqual(d.left, ["workspaces", "cpu", "memory", "gpu", "media", "cava"])
-  assert.deepStrictEqual(d.right, ["tray", "network", "volume", "bluetooth", "notifications", "display", "clock"])
-  assert.equal(d.lgBar, false)
+const WAYBAR_L = ["workspaces", "cpu", "memory", "gpu", "media", "cava"]
+const WAYBAR_R = ["tray", "network", "volume", "bluetooth", "notifications", "display", "clock"]
+
+test("defaults: one bar on the given monitor with waybar's layout", () => {
+  const d = plain(S.defaults("HDMI-A-1"))
+  assert.deepStrictEqual(Object.keys(d.bars), ["HDMI-A-1"])
+  assert.deepStrictEqual(d.bars["HDMI-A-1"].left, WAYBAR_L)
+  assert.deepStrictEqual(d.bars["HDMI-A-1"].right, WAYBAR_R)
 })
 
-test("normalize drops unknown and duplicate ids", () => {
-  const n = plain(S.normalize({ left: ["cpu", "nope", "cpu"], right: ["cpu", "clock", 4] }))
-  assert.deepStrictEqual(n.left, ["cpu"])
-  assert.deepStrictEqual(n.right, ["clock"])
+test("normalize of garbage gives defaults on main", () => {
+  assert.deepStrictEqual(plain(S.normalize(null, "DP-3")), plain(S.defaults("DP-3")))
+  assert.deepStrictEqual(plain(S.normalize({ bars: "x" }, "DP-3")).bars, plain(S.defaults("DP-3")).bars)
 })
 
-test("normalize of garbage gives defaults", () => {
-  assert.deepStrictEqual(plain(S.normalize(null)), plain(S.defaults()))
-  assert.deepStrictEqual(plain(S.normalize({ lgBar: "yes" })).lgBar, false)
+test("normalize drops unknown and duplicate ids per bar, bars are independent", () => {
+  const n = plain(S.normalize({ bars: {
+    "DP-3": { left: ["cpu", "nope", "cpu"], right: ["cpu", "clock", 4] },
+    "DP-1": { left: ["cpu"], right: [] } } }, "DP-3"))
+  assert.deepStrictEqual(n.bars["DP-3"], { left: ["cpu"], right: ["clock"] })
+  assert.deepStrictEqual(n.bars["DP-1"], { left: ["cpu"], right: [] })
 })
 
-test("empty lists stay empty (everything off is allowed)", () => {
-  const n = plain(S.normalize({ left: [], right: [] }))
-  assert.deepStrictEqual(n.left, [])
-  assert.deepStrictEqual(plain(S.hidden(n)), plain(M.ids()))
+test("an explicitly empty bar map is kept (no bar anywhere is allowed)", () => {
+  assert.deepStrictEqual(plain(S.normalize({ bars: {} }, "DP-3")).bars, {})
 })
 
-test("toggle turns a module off and back on at its default side", () => {
-  let s = S.toggle(S.defaults(), "cpu")
-  assert.ok(!plain(s).left.includes("cpu"))
-  assert.ok(plain(S.hidden(s)).includes("cpu"))
-  s = S.toggle(s, "cpu")
-  assert.equal(plain(s).left.at(-1), "cpu")
-  s = S.toggle(s, "power")
-  assert.equal(plain(s).right.at(-1), "power")
+test("migrates schema 1: lists to main, the LG bar to its old monitor", () => {
+  const n = plain(S.normalize({ left: ["workspaces", "cpu"], right: ["clock"], lgBar: true,
+                                lgModules: ["workspaces", "clock", "cpu"], trayHidden: ["a"] }, "DP-3"))
+  assert.deepStrictEqual(n.bars["DP-3"], { left: ["workspaces", "cpu"], right: ["clock"] })
+  assert.deepStrictEqual(n.bars["DP-1"], { left: ["workspaces", "cpu"], right: ["clock"] })
+  assert.deepStrictEqual(n.trayHidden, ["a"])
+  assert.equal(n.left, undefined)
+  const off = plain(S.normalize({ left: ["cpu"], right: [], lgBar: false }, "DP-3"))
+  assert.deepStrictEqual(Object.keys(off.bars), ["DP-3"])
 })
 
-test("move crosses between groups", () => {
-  let s = S.normalize({ left: ["workspaces", "cpu"], right: ["clock"] })
-  s = S.move(s, "cpu", 1)
-  assert.deepStrictEqual(plain(s).left, ["workspaces"])
-  assert.deepStrictEqual(plain(s).right, ["cpu", "clock"])
-  s = S.move(s, "cpu", -1)
-  assert.deepStrictEqual(plain(s).left, ["workspaces", "cpu"])
-  s = S.move(s, "workspaces", -1)
-  assert.deepStrictEqual(plain(s).left, ["workspaces", "cpu"])
+test("hidden lists the modules not on that bar", () => {
+  const s = S.normalize({ bars: { "DP-3": { left: [], right: [] } } }, "DP-3")
+  assert.deepStrictEqual(plain(S.hidden(s, "DP-3")), plain(M.ids()))
+  assert.deepStrictEqual(plain(S.hidden(s, "DP-9")), plain(M.ids()))
+})
+
+test("place moves within and across groups, and adds from the shelf", () => {
+  let s = S.normalize({ bars: { m: { left: ["workspaces", "cpu", "gpu"], right: ["clock"] } } }, "m")
+  s = S.place(s, "m", "gpu", "left", 0)
+  assert.deepStrictEqual(plain(s).bars.m.left, ["gpu", "workspaces", "cpu"])
+  s = S.place(s, "m", "cpu", "right", 1)
+  assert.deepStrictEqual(plain(s).bars.m, { left: ["gpu", "workspaces"], right: ["clock", "cpu"] })
+  s = S.place(s, "m", "power", "right", 99)
+  assert.deepStrictEqual(plain(s).bars.m.right, ["clock", "cpu", "power"])
+  // moving later in the same group: index counts the list without the dragged item
+  s = S.place(s, "m", "gpu", "left", 1)
+  assert.deepStrictEqual(plain(s).bars.m.left, ["workspaces", "gpu"])
+})
+
+test("remove and setBar", () => {
+  let s = S.normalize({ bars: { m: { left: ["cpu"], right: ["clock"] } } }, "m")
+  s = S.remove(s, "m", "cpu")
+  assert.deepStrictEqual(plain(s).bars.m.left, [])
+  s = S.setBar(s, "n", true)
+  assert.deepStrictEqual(plain(s).bars.n, { left: WAYBAR_L, right: WAYBAR_R })
+  s = S.setBar(s, "m", false)
+  assert.deepStrictEqual(Object.keys(plain(s).bars), ["n"])
+  s = S.setBar(s, "n", true)   // already on: unchanged
+  assert.deepStrictEqual(plain(s).bars.n.left, WAYBAR_L)
 })

@@ -37,7 +37,16 @@ Singleton {
     }
 
     readonly property string settingsPath: Quickshell.env("MENUBAR_SETTINGS") || root.home + "/.config/menubar/settings.json"
-    property var settings: Settings.defaults()
+    property var settings: Settings.defaults(Hypr.main)
+    // monitor -> { left, right }. The dev copy (MENUBAR_DEV) shows the first configured layout on its own monitor
+    // only, so it never draws over the real bar.
+    readonly property var bars: {
+        if (!dev) return settings.bars
+        const k = Object.keys(settings.bars)[0]
+        const o = {}
+        o[Hypr.main] = k ? settings.bars[k] : { left: [], right: [] }
+        return o
+    }
     FileView {
         id: settingsFile
         path: root.settingsPath
@@ -46,13 +55,17 @@ Singleton {
         printErrors: false
         onLoaded: {
             const t = text()
-            if (!t.trim()) { root.settings = Settings.defaults(); return }
-            try { root.settings = Settings.normalize(JSON.parse(t)) }
+            if (!t.trim()) { root.settings = Settings.defaults(Hypr.main); return }
+            try {
+                const raw = JSON.parse(t)
+                root.settings = Settings.normalize(raw, Hypr.main)
+                if (!raw.bars) root.save(root.settings)   // schema 1 -> 2, written once
+            }
             catch (e) { console.warn("menubar: settings.json is not valid JSON, keeping the last good settings:", e) }
         }
     }
     function save(next) {
-        settings = Settings.normalize(next)
+        settings = Settings.normalize(next, Hypr.main)
         Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")"', "sh", root.settingsPath])
         settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
     }

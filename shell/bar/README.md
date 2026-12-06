@@ -27,8 +27,11 @@ Part of the Hyprland desktop in [Izuulo/dotfiles](https://github.com/Izuulo/dotf
 | power (off by default) | lock, sleep, log out, restart, shut down (these three need a second click), power profile |
 
 ## Settings
-Type **bar settings** in Spotlight. You can turn modules on or off, reorder them (↑ ↓ on the row, or Ctrl+↑/↓; moving
-past "Right side" changes side), add a bar on the LG, and choose whether menubar or mako shows notifications. Settings
+Type **bar settings** in Spotlight. The face grows to 70% of the screen and shows the chosen monitor's wallpaper with
+its bar on top. Drag pills along the bar to reorder them (the half you drop on picks the side), drag them down to the
+shelf to remove them, and drag shelf pills up to add them. The monitor cards on the right pick which monitor you are
+editing and turn its bar on or off; every monitor has its own layout. The same column switches whether menubar or mako
+shows notifications. Settings
 live in `~/.config/menubar/settings.json`, which you can edit by hand; it reloads live, and a broken edit keeps the last
 good settings.
 

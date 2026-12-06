@@ -2,21 +2,24 @@
 .import "modules.js" as Modules
 // menubar's settings (~/.config/menubar/settings.json): defaults and cleaning a hand-edited file.
 // Pure functions returning new plain objects; nothing here touches files.
-//   left / right : module ids in bar order (a module is shown iff it's in one of them)
-//   lgBar        : also show a bar on the LG (DP-1)
-//   lgModules    : module ids on the LG bar
+//   bars         : { <monitor connector>: { left: [ids], right: [ids] } } — a monitor has a bar iff it's a key
 //   trayHidden   : tray item ids that go behind the ⌃ overflow
 //   notifications: { server: own the notification daemon (instead of mako), dnd }
+// `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
-function defaults() {
+var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
+
+function layout() {
     return {
         left: Modules.LIST.filter(function (m) { return m.side === "left" && m.on; }).map(function (m) { return m.id; }),
-        right: Modules.LIST.filter(function (m) { return m.side === "right" && m.on; }).map(function (m) { return m.id; }),
-        lgBar: false,
-        lgModules: ["workspaces", "clock"],
-        trayHidden: [],
-        notifications: { server: false, dnd: false }
+        right: Modules.LIST.filter(function (m) { return m.side === "right" && m.on; }).map(function (m) { return m.id; })
     };
+}
+
+function defaults(main) {
+    var bars = {};
+    bars[main] = layout();
+    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false } };
 }
 
 function cleanIds(list, seen) {
@@ -31,58 +34,79 @@ function cleanIds(list, seen) {
     return out;
 }
 
-function normalize(raw) {
-    var d = defaults();
-    if (!raw || typeof raw !== "object") return d;
+function cleanBar(b) {
     var seen = {};
+    b = b && typeof b === "object" ? b : {};
+    return { left: cleanIds(b.left, seen), right: cleanIds(b.right, seen) };
+}
+
+// schema 1 (left/right/lgBar/lgModules) -> bars
+function migrate(raw, main) {
+    var bars = {};
+    var d = layout();
     var hasLists = Array.isArray(raw.left) || Array.isArray(raw.right);
-    var out = {
-        left: hasLists ? cleanIds(raw.left, seen) : d.left,
-        right: hasLists ? cleanIds(raw.right, seen) : d.right,
-        lgBar: typeof raw.lgBar === "boolean" ? raw.lgBar : d.lgBar,
-        lgModules: Array.isArray(raw.lgModules) ? cleanIds(raw.lgModules, {}) : d.lgModules,
+    var left = hasLists ? raw.left || [] : d.left, right = hasLists ? raw.right || [] : d.right;
+    bars[main] = { left: left, right: right };
+    if (raw.lgBar === true && main !== LEGACY_SIDE) {
+        var lg = Array.isArray(raw.lgModules) ? raw.lgModules : ["workspaces", "clock"];
+        var l = lg.filter(function (id) { return left.indexOf(id) >= 0 || id === "workspaces"; });
+        bars[LEGACY_SIDE] = { left: l, right: lg.filter(function (id) { return l.indexOf(id) < 0; }) };
+    }
+    return bars;
+}
+
+function normalize(raw, main) {
+    var d = defaults(main);
+    if (!raw || typeof raw !== "object") return d;
+    var src = raw.bars && typeof raw.bars === "object" && !Array.isArray(raw.bars) ? raw.bars
+            : "left" in raw || "right" in raw || "lgBar" in raw ? migrate(raw, main) : d.bars;
+    var bars = {};
+    Object.keys(src).forEach(function (k) { bars[k] = cleanBar(src[k]); });
+    return {
+        bars: bars,
         trayHidden: Array.isArray(raw.trayHidden) ? raw.trayHidden.filter(function (x) { return typeof x === "string"; }) : [],
         notifications: {
             server: !!(raw.notifications && raw.notifications.server),
             dnd: !!(raw.notifications && raw.notifications.dnd)
         }
     };
-    return out;
 }
 
-// Modules that are in neither list (off), in registry order.
-function hidden(s) {
+function copy(s) { return JSON.parse(JSON.stringify(s)); }
+
+// Modules that aren't on `mon`'s bar, in registry order.
+function hidden(s, mon) {
+    var b = s.bars[mon] || { left: [], right: [] };
     var on = {};
-    s.left.concat(s.right).forEach(function (id) { on[id] = true; });
+    b.left.concat(b.right).forEach(function (id) { on[id] = true; });
     return Modules.ids().filter(function (id) { return !on[id]; });
 }
 
-// Turn a module on (appended to its default side) or off.
-function toggle(s, id) {
-    var n = normalize(JSON.parse(JSON.stringify(s)));
-    var li = n.left.indexOf(id), ri = n.right.indexOf(id);
-    if (li >= 0) n.left.splice(li, 1);
-    else if (ri >= 0) n.right.splice(ri, 1);
-    else {
-        var m = Modules.byId(id);
-        if (!m) return n;
-        (m.side === "left" ? n.left : n.right).push(id);
-    }
+// Put `id` on `mon`'s bar in `side` at `index` (counted without `id` itself); moves it if it's already there.
+function place(s, mon, id, side, index) {
+    var n = copy(s);
+    if (!Modules.byId(id) || !n.bars[mon]) return n;
+    var b = n.bars[mon];
+    b.left = b.left.filter(function (x) { return x !== id; });
+    b.right = b.right.filter(function (x) { return x !== id; });
+    var list = side === "left" ? b.left : b.right;
+    list.splice(Math.max(0, Math.min(list.length, index)), 0, id);
     return n;
 }
 
-// Move a module one step: dir -1 = left, +1 = right. Crosses from the end of the left group to the start of the
-// right group and back, so every module can reach every slot.
-function move(s, id, dir) {
-    var n = normalize(JSON.parse(JSON.stringify(s)));
-    var all = n.left.concat(["|"]).concat(n.right);
-    var i = all.indexOf(id);
-    if (i < 0) return n;
-    var j = i + dir;
-    if (j < 0 || j >= all.length) return n;
-    var t = all[j]; all[j] = all[i]; all[i] = t;
-    var bar = all.indexOf("|");
-    n.left = all.slice(0, bar);
-    n.right = all.slice(bar + 1);
+function remove(s, mon, id) {
+    var n = copy(s);
+    var b = n.bars[mon];
+    if (!b) return n;
+    b.left = b.left.filter(function (x) { return x !== id; });
+    b.right = b.right.filter(function (x) { return x !== id; });
+    return n;
+}
+
+// Turn `mon`'s bar on (with the default layout) or off.
+function setBar(s, mon, on) {
+    var n = copy(s);
+    if (on && !n.bars[mon]) n.bars[mon] = layout();
+    if (!on) delete n.bars[mon];
     return n;
 }
