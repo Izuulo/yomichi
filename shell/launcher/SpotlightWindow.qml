@@ -26,6 +26,7 @@ PanelWindow {
         id: panel
         sp: win.sp
         api: win.api
+        onSpotlightScreen: win.screenName === win.sp.screenName
         x: Math.round((win.width - width) / 2)
         // "center": the bar sits mid-screen and results unfold below it, so it doesn't jump as they arrive.
         y: win.sp.settings.appearance.position === "center" ? Math.round((win.height - panel.barH) / 2)

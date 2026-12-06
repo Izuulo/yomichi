@@ -5,6 +5,7 @@ Rectangle {
     id: panel
     required property var sp
     required property var api
+    property bool onSpotlightScreen: true   // only this monitor's panel loads the open face
     readonly property var c: api.colors
     readonly property bool faceOpen: sp.face !== ""
     readonly property bool hasResults: !faceOpen && sp.view.items.length > 0
@@ -56,6 +57,7 @@ Rectangle {
     FaceHost {
         id: faceHost
         sp: panel.sp; api: panel.api
+        active: panel.onSpotlightScreen
         x: 0; y: panel.barH + 1
         width: panel.width
         height: implicitHeight
