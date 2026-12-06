@@ -1,0 +1,2 @@
+{ "id": "clipboard", "name": "Clipboard", "prefix": "#", "order": 35, "preview": true, "bar": true,
+  "glyph": "󰅌", "hint": "Search clipboard history" }

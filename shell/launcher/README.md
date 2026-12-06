@@ -16,6 +16,7 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `?` | Lumen (if the plugin is installed) | |
 | `:` | the Pokémon party (`plugins/party/README.md`) | opens the face on it; Ctrl+Enter adds a Pokémon |
 | `~` | Tankobon (`plugins/tankobon/README.md`): your library, `~mal …` MyAnimeList, `~>` commands; `~` alone = Continue | opens it in Tankobon; Ctrl+Enter resumes |
+| `#` | clipboard history (cliphist), newest first; Super+V opens it. Shift+Delete removes the selected entry; the last row clears it all (Enter twice) | copies it back |
 
 ## Guide
 **Ctrl+/** (rebindable in Settings → Keybinds) opens a card under the bar: the prefixes, Spotlight's own keys, the faces
@@ -95,7 +96,7 @@ Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kil
 | `id` | required | `[a-z][a-z0-9-]*`, the folder's name |
 | `name` | id | shown name |
 | `section` | name | header above this plugin's results |
-| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ? : ~`) |
+| `prefix` | none | one character that sends the query to this plugin only (taken: `= @ / > ! ? : ~ #`) |
 | `keywords` | [] | for faces: typing one offers "Open <faceTitle>" |
 | `order` | 50 | section order (apps 10, shortcuts 12, panels 15, calc 20, windows 25, actions 30, files 40, web 99) |
 | `weight` | 1 | multiplies scores (Top Hit competition) |
@@ -136,7 +137,7 @@ Open it from a keybind with `qs -c spotlight ipc call spotlight face <id>`.
 `api`: `home`, `colors` (matugen), `font`, `close()`, `openFace(id, arg)`, `closeFace()`, `run(argv)`, `openUrl(url)` (a new tab in the browser's
 window on this workspace, or a new window if it has none here), `copy(text)`,
 `hypr(lua)`, `usageBoost(key)`, `bumpUsage(key)`, `icon(name)`, `settings` (see Settings; `settings.web` has the browser
-and engine), `saveSettings(next)`, `manifests`, `provider(id)` (another plugin's provider, or null), `font` (the user's font), `monoFont` (the Nerd Font: use it for icon
+and engine), `saveSettings(next)`, `manifests`, `provider(id)` (another plugin's provider, or null), `selectedItem` (the highlighted row), `font` (the user's font), `monoFont` (the Nerd Font: use it for icon
 glyphs and code), `textScale`.
 
 Clickable things use `core/Press.qml` instead of a bare `MouseArea` (`import "../../core"`): it grows a little on
