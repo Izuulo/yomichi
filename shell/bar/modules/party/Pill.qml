@@ -1,4 +1,4 @@
-// The Pokémon party's leader: its sprite and level. Click opens the party face in Spotlight.
+// The Pokémon party's leader: its sprite and level. Click opens Spotlight at `:` (the party bar and the team).
 // Reads the save Spotlight writes (~/.local/state/yoru/party.json, $PARTY_STATE) and follows its changes;
 // hidden until a party exists. Sprites come from ~/.cache/yoru/pokemon ($PARTY_CACHE).
 import QtQuick
@@ -15,7 +15,7 @@ Pill {
     readonly property string cache: Quickshell.env("PARTY_CACHE") || home + "/.cache/yoru/pokemon"
     property var leader: null
     shown: !!leader
-    onClicked: Quickshell.execDetached(["qs", "-c", "spotlight", "ipc", "call", "spotlight", "face", "party"])
+    onClicked: Quickshell.execDetached(["qs", "-c", "spotlight", "ipc", "call", "spotlight", "open", ":"])
 
     FileView {
         path: Quickshell.env("PARTY_STATE") || pill.home + "/.local/state/yoru/party.json"
