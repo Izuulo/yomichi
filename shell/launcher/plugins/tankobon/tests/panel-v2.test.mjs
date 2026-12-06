@@ -8,34 +8,47 @@ import { load, plain } from "../../../tests/load.mjs"
 const P = load(new URL("../panel.js", import.meta.url).pathname)
 const json = name => JSON.parse(fs.readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"))
 
-test("tabs: Anime and Manga also ask for the library folders", () => {
-  assert.deepEqual(plain(P.tabCalls("/b/tq", "anime")), [["/b/tq", "library", "anime", "--sort", "activity", "--limit", "300"],
-                                                        ["/b/tq", "folders", "anime"]])
+test("tabs: Folders asks for the anime and the manga folders; Anime and Manga don't", () => {
+  assert.deepEqual(plain(P.tabCalls("/b/tq", "folders")), [["/b/tq", "folders", "anime"], ["/b/tq", "folders", "manga"]])
+  assert.deepEqual(plain(P.tabCalls("/b/tq", "anime")), [["/b/tq", "library", "anime", "--sort", "activity", "--limit", "300"]])
 })
 
-test("folders: folder rows first, then the shows that aren't filed", () => {
-  const rows = P.listRows("anime", [json("library-anime.json"), json("folders-anime.json")], 0)
-  assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren", "Empty", "Frieren: Beyond Journey's End", "Your Name"])
-  assert.equal(rows[0].key, "folder:1")
-  assert.equal(rows[0].folder.id, 1)
-  assert.deepEqual(plain(rows[0].covers), ["/covers/specials.webp"])
-  assert.equal(rows[0].note, "1 show")
-  assert.equal(rows[1].note, "Empty")
-  assert.equal(rows[0].selectable, true)
+test("folders: the Folders tab lists each kind's folders under a header", () => {
+  const manga = { v: 1, folders: [{ id: 1, name: "Seinen", count: 2, covers: [], items: [] }] }
+  const rows = P.listRows("folders", [json("folders-anime.json"), manga], 0)
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren", "Empty", "Manga", "Seinen"])
+  assert.equal(rows[0].header, true)
+  assert.equal(rows[1].key, "folder:anime:1")
+  assert.equal(rows[1].folder.id, "anime:1")
+  assert.equal(rows[4].folder.id, "manga:1")      // same Tankobon id, other kind
+  assert.deepEqual(plain(rows[1].covers), ["/covers/specials.webp"])
+  assert.equal(rows[1].note, "1 show")
+  assert.equal(rows[2].note, "Empty")
+  assert.equal(rows[1].selectable, true)
+})
+
+test("folders: a kind without folders gets no header", () => {
+  const rows = P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0)
+  assert.deepEqual(plain(rows.map(r => r.title)), ["Anime", "Frieren", "Empty"])
 })
 
 test("folders: an open folder lists its shows under a back header", () => {
-  const rows = P.listRows("anime", [json("library-anime.json"), json("folders-anime.json")], 0, 1)
+  const rows = P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, "anime:1")
   assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren", "Frieren Specials"])
   assert.equal(rows[0].header, true)
   assert.equal(rows[0].back, true)
   assert.equal(rows[0].selectable, false)
   assert.equal(rows[1].kind, "anime")
+  assert.deepEqual(plain(P.listRows("folders", [json("folders-anime.json"), json("folders-manga.json")], 0, "manga:1")), [])
 })
 
-test("folders: without the folders command (old Tankobon) every show is listed", () => {
-  const rows = P.listRows("anime", [json("library-anime.json"), { error: { kind: "usage" } }], 0)
+test("folders: Anime lists every show, filed or not", () => {
+  const rows = P.listRows("anime", [json("library-anime.json")], 0)
   assert.deepEqual(plain(rows.map(r => r.title)), ["Frieren: Beyond Journey's End", "Frieren Specials", "Your Name"])
+})
+
+test("folders: without the folders command (old Tankobon) the tab is empty", () => {
+  assert.deepEqual(plain(P.listRows("folders", [{ error: { kind: "usage" } }, { error: { kind: "usage" } }], 0)), [])
 })
 
 test("completed: done when every episode or chapter is", () => {

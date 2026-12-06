@@ -9,8 +9,7 @@ const json = name => JSON.parse(fs.readFileSync(new URL(`fixtures/${name}`, impo
 
 test("tabs: each tab's tankobon-query calls", () => {
   assert.deepEqual(plain(P.tabCalls("/b/tq", "continue")), [["/b/tq", "continue", "--limit", "30"]])
-  assert.deepEqual(plain(P.tabCalls("/b/tq", "manga")), [["/b/tq", "library", "manga", "--sort", "activity", "--limit", "300"],
-                                                        ["/b/tq", "folders", "manga"]])
+  assert.deepEqual(plain(P.tabCalls("/b/tq", "manga")), [["/b/tq", "library", "manga", "--sort", "activity", "--limit", "300"]])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "recent")), [["/b/tq", "library", "anime", "--sort", "recent", "--limit", "30"],
                                                          ["/b/tq", "library", "manga", "--sort", "recent", "--limit", "30"]])
   assert.deepEqual(plain(P.tabCalls("/b/tq", "calendar")), [["/b/tq", "calendar", "--days", "7"]])

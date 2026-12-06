@@ -8,6 +8,7 @@ const TABS = [
     { id: "continue", title: "Continue" },
     { id: "anime", title: "Anime" },
     { id: "manga", title: "Manga" },
+    { id: "folders", title: "Folders" },
     { id: "recent", title: "Recent" },
     { id: "calendar", title: "Calendar" }
 ]
@@ -15,7 +16,8 @@ const TABS = [
 function tabCalls(bin, tab) {
     switch (tab) {
     case "continue": return [[bin, "continue", "--limit", "30"]]
-    case "anime": case "manga": return [[bin, "library", tab, "--sort", "activity", "--limit", "300"], [bin, "folders", tab]]
+    case "anime": case "manga": return [[bin, "library", tab, "--sort", "activity", "--limit", "300"]]
+    case "folders": return [[bin, "folders", "anime"], [bin, "folders", "manga"]]
     case "recent": return [[bin, "library", "anime", "--sort", "recent", "--limit", "30"],
                            [bin, "library", "manga", "--sort", "recent", "--limit", "30"]]
     case "calendar": return [[bin, "calendar", "--days", "7"]]
@@ -43,10 +45,12 @@ function isComplete(it) {
     return !!p && p.total > 0 && p.done >= p.total
 }
 
-// A library folder (Tankobon's M150 folders: labels, not folders on disk) as a list row.
-function folderRow(f) {
+// A library folder (Tankobon's M150 folders: labels, not folders on disk) as a list row. Anime and manga folders
+// number their ids apart, so the row's id is "anime:1" / "manga:1".
+function folderRow(f, kind) {
     const n = f.count !== undefined ? f.count : (f.items || []).length
-    return { key: "folder:" + f.id, folder: { id: f.id, name: f.name || "" }, title: f.name || "", selectable: true,
+    const id = kind + ":" + f.id
+    return { key: "folder:" + id, folder: { id: id, name: f.name || "" }, title: f.name || "", selectable: true,
              covers: (f.covers || []).filter(x => x).slice(0, 4), note: n ? n + (n === 1 ? " show" : " shows") : "Empty" }
 }
 
@@ -67,22 +71,27 @@ function dayTitle(date, now) {
 }
 
 // One tab's answers (parsed JSON, one per tabCalls call) → rows for the list. Calendar rows carry day headers.
-// Anime and Manga: the library folders first, then the shows not in one; `folder` (an id) lists that folder instead.
+// Folders: the anime folders, then the manga ones, each under a header; `folder` (a folderRow id) lists that folder.
 function listRows(tab, answers, now, folder) {
     answers = answers || []
-    if ((tab === "anime" || tab === "manga") && answers[0] && !answers[0].error) {
-        const lib = Array.isArray(answers[0].items) ? answers[0].items : []
-        const fa = answers[1] && !answers[1].error && Array.isArray(answers[1].folders) ? answers[1].folders : null
-        if (!fa) return lib.map(it => showRow(it))
+    if (tab === "folders") {
+        const kinds = ["anime", "manga"]
+        const of = i => answers[i] && !answers[i].error && Array.isArray(answers[i].folders) ? answers[i].folders : []
         if (folder !== undefined && folder !== null) {
-            const f = fa.find(x => x.id === folder)
+            const i = kinds.indexOf(String(folder).split(":")[0])
+            const f = i < 0 ? null : of(i).find(x => kinds[i] + ":" + x.id === folder)
             if (!f) return []
-            return [{ key: "back:" + f.id, header: true, back: true, title: f.name || "", selectable: false }]
+            return [{ key: "back:" + folder, header: true, back: true, title: f.name || "", selectable: false }]
                 .concat((f.items || []).map(it => showRow(it)))
         }
-        const filed = {}
-        for (const f of fa) for (const it of f.items || []) filed[it.kind + ":" + it.id] = true
-        return fa.map(folderRow).concat(lib.filter(it => !(it.folder !== undefined && it.folder !== null) && !filed[it.kind + ":" + it.id]).map(it => showRow(it)))
+        const out = []
+        kinds.forEach((kind, i) => {
+            const fs = of(i)
+            if (!fs.length) return
+            out.push({ key: "sec:" + kind, header: true, title: kind === "anime" ? "Anime" : "Manga", selectable: false })
+            for (const f of fs) out.push(folderRow(f, kind))
+        })
+        return out
     }
     const ok = answers.filter(a => a && !a.error)
     if (!ok.length) return []
