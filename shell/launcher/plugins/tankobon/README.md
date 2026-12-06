@@ -19,7 +19,7 @@ and your status, the airing countdown, genres and the synopsis.
 - **`tankobon-query`** (Tankobon M208, installed to `~/.local/bin` by Tankobon's `scripts/install-linux.sh desktop`):
   read-only JSON for `search`, `continue`, `detail` and `mal`. `$TANKOBON_QUERY` points at another build.
   Without it, `~` shows an install hint and plain searches show nothing.
-- **`tankobon://` links**, opened by `open.sh`: it runs `xdg-open` (which starts Tankobon if it isn't running) and then
+- **`tankobon://` links**, opened by `open.sh`: it runs `gio open` (which starts Tankobon if it isn't running; plain `xdg-open` can't on Hyprland, see the script) and then
   focuses the window, because Hyprland may refuse Tankobon's own focus request.
 
 ## Files
