@@ -51,6 +51,8 @@ FocusScope {
     property var seasonOf: ({})             // "dk:id" → the picked season
     property var unfoldedOf: ({})           // "dk:id" → read volumes unfolded
     property int ti: -1                     // the selected episode or chapter cell
+    property bool slide: false              // the list's highlight slides only when you move it, never on a rebuild
+    property bool chose: false              // you picked a row since the last keystroke: rebuilds keep it
     property bool argShow: false            // opened on a show (arg): the list doesn't replace it until you move
     readonly property string showKey: show ? show.detailKind + ":" + show.id : ""
     readonly property bool anime: !!show && show.kind === "anime"
@@ -77,6 +79,7 @@ FocusScope {
     function rowsFor(t) { return P.listRows(t, tabAnswers[t] || [], now, folderOf[t]) }
     // Show `r` as the list, keeping the selection on `keepKey` when it's still there.
     function setRows(r, keepKey) {
+        slide = false
         rows = r
         const k = keepKey ? r.findIndex(x => x.key === keepKey) : -1
         li = k >= 0 ? k : P.step(r, -1, 1)
@@ -120,6 +123,7 @@ FocusScope {
     // The bar.
     function barText(text) {
         query = text.trim()
+        chose = false
         if (query) argShow = false
         malRes = null
         malWait.stop()
@@ -140,9 +144,11 @@ FocusScope {
     }
     function rebuildSearch() {
         if (!query) return
-        const keep = li >= 0 && li < rows.length ? rows[li].key : ""
+        const keep = chose && li >= 0 && li < rows.length ? rows[li].key : ""
         if (filtering) { setRows(libItems ? P.filteredList(libItems, filter) : [], keep); return }
         const q = T.mode(query, true)
+        // The first letter: wait for the library's answer instead of showing Commands alone, which then get pushed down.
+        if (!searchRes && q.mode !== "mal" && q.mode !== "commands") return
         setRows(P.searchList(q.mode === "commands" || q.mode === "mal" ? q.text || query : query, searchRes, malRes, malKind), keep)
     }
     function barSubmit(text) { enter(false); return false }
@@ -176,6 +182,7 @@ FocusScope {
     function switchCol() { if (col === "list") toShow(); else col = "list" }
     function move(d) {
         argShow = false
+        if (col === "list") { slide = true; chose = true }
         if (col === "list") { const j = P.step(rows, li, d); if (j >= 0) { li = j; pick(rows[j]) } return }
         if (anime) ti = Math.max(0, Math.min(eps.length - 1, ti + d))
         else ti = P.gridMove(layout, ti, d > 0 ? "down" : "up")
@@ -433,10 +440,11 @@ FocusScope {
             // ListView moves its own currentIndex when the model changes; keep it on li.
             Connections { target: face; function onLiChanged() { list.currentIndex = face.li } }
             onCountChanged: currentIndex = face.li
+            onModelChanged: currentIndex = face.li
             boundsBehavior: Flickable.StopAtBounds
             // The selection slides and the list scrolls smoothly to keep it in view.
             highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
+            highlightMoveDuration: face.slide ? 160 : 0
             highlightResizeDuration: 0
             highlightRangeMode: ListView.ApplyRange
             preferredHighlightBegin: 52
@@ -544,7 +552,7 @@ FocusScope {
                     anchors.fill: parent; hoverEnabled: true
                     enabled: !lr.modelData.header
                     onClicked: {
-                        face.col = "list"; face.li = lr.index
+                        face.col = "list"; face.li = lr.index; face.chose = true
                         if (lr.fold) face.openFolder(lr.modelData.folder.id)
                         else face.pick(lr.modelData)
                     }
