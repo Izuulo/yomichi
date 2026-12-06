@@ -1,7 +1,7 @@
 // node --test plugins/party/tests
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { idFromUrl, walkChain, speciesEntry, spriteUrls } from "../scripts/fetchlib.mjs"
+import { idFromUrl, walkChain, speciesEntry, spriteUrls, needsTopUp } from "../scripts/fetchlib.mjs"
 
 const sp = (id, name) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${id}/` })
 
@@ -50,11 +50,30 @@ test("speciesEntry takes the English name, genus and newest text, and the types"
       { flavor_text: "Alt", language: { name: "de" } },
       { flavor_text: "When it is\fangered,\nit discharges.", language: { name: "en" } }],
     evolves_from_species: sp(172, "pichu"),
+    capture_rate: 190, is_legendary: false, is_mythical: false,
   }
   assert.deepEqual(speciesEntry(species, ["electric"]), {
     name: "Pikachu", types: ["electric"], genus: "Mouse Pokémon", text: "When it is angered, it discharges.", from: 172,
+    captureRate: 190, legendary: false, mythical: false,
   })
-  assert.equal(speciesEntry({ id: 1, names: [], genera: [], flavor_text_entries: [], evolves_from_species: null }, []).name, "#1")
+  const bare = speciesEntry({ id: 1, names: [], genera: [], flavor_text_entries: [], evolves_from_species: null }, [])
+  assert.equal(bare.name, "#1")
+  assert.equal(bare.captureRate, null)
+})
+
+test("speciesEntry reads catch rate and the legendary / mythical flags", () => {
+  const base = { names: [], genera: [], flavor_text_entries: [], evolves_from_species: null }
+  const mewtwo = speciesEntry({ ...base, id: 150, capture_rate: 3, is_legendary: true, is_mythical: false }, ["psychic"])
+  assert.deepEqual([mewtwo.captureRate, mewtwo.legendary, mewtwo.mythical], [3, true, false])
+  const mew = speciesEntry({ ...base, id: 151, capture_rate: 45, is_legendary: false, is_mythical: true }, ["psychic"])
+  assert.deepEqual([mew.captureRate, mew.legendary, mew.mythical], [45, false, true])
+})
+
+test("needsTopUp: a dex without catch rates gets the species step again", () => {
+  assert.equal(needsTopUp({}), false)
+  assert.equal(needsTopUp({ 1: { name: "Bulbasaur" } }), true)
+  assert.equal(needsTopUp({ 1: { captureRate: 45 }, 2: { captureRate: null } }), true)
+  assert.equal(needsTopUp({ 1: { captureRate: 45 }, 2: { captureRate: 0 } }), false)
 })
 
 test("spriteUrls: gen-5 animated, then Showdown, then the plain sprite", () => {

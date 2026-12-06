@@ -67,3 +67,11 @@ test("byType lists species of a type in id order", () => {
   assert.deepEqual(plain(D.byType(DEX, "grass", 2)).map(r => r.id), [1, 2])
   assert.deepEqual(plain(D.byType(DEX, "", 5)), [])
 })
+
+test("needsTopUp: true for a dex built before catch rates", () => {
+  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", types: ["grass"], from: null, evolves: [] } }), true)
+  assert.equal(D.needsTopUp({}), false)
+  assert.equal(D.needsTopUp(null), false)
+  assert.equal(D.needsTopUp({ 1: { name: "Bulbasaur", captureRate: 45, legendary: false, mythical: false } }), false)
+  assert.equal(D.needsTopUp({ 1: { captureRate: 45 }, 2: { name: "Ivysaur" } }), true)
+})
