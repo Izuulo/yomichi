@@ -1,0 +1,186 @@
+// Bar edit mode's panel, centred on the monitor Spotlight was on: search, the modules not on this monitor's bar (+ or
+// drag onto any bar), the layout pieces (repeatable), the Bar section and Done. A pill dragged onto it is removed.
+// Styled like a Spotlight face (Config reads Spotlight's font; colours are the shared matugen ones).
+import QtQuick
+import Quickshell
+import qs.services
+import "../lib/edit.js" as E
+import "../lib/modules.js" as Modules
+
+Item {
+    id: panel
+    required property string mon
+    readonly property var c: Config.colors
+    readonly property string key: Edit.key(mon)
+    readonly property bool hot: !!Edit.drag && !!Edit.drag.target && Edit.drag.target.kind === "panel"
+    width: 560
+    height: Math.min(560, col.implicitHeight + 32)
+
+    // rows: section headers, then modules / layout pieces matching the search
+    readonly property string q: search.text.trim().toLowerCase()
+    function hit(m) { return !!m && (!q || m.name.toLowerCase().indexOf(q) >= 0 || (m.note || "").toLowerCase().indexOf(q) >= 0) }
+    readonly property var rows: {
+        const mods = E.available(Edit.bars, key).map(id => Modules.byId(id)).filter(hit)
+        const extras = Modules.EXTRAS.filter(hit)
+        let out = []
+        if (mods.length) out = out.concat([{ header: "Modules" }], mods)
+        if (extras.length) out = out.concat([{ header: "Layout" }], extras)
+        return out
+    }
+
+    function report() {
+        // a hidden panel (another monitor's, or a closed session) only clears its own rectangle
+        if (!visible) { if (Edit.panelRect && Edit.panelRect.mon === mon) Edit.setPanel(null); return }
+        const p = mapToItem(null, 0, 0)
+        Edit.setPanel({ mon: mon, x: p.x, y: p.y, w: width, h: height })
+    }
+    onXChanged: report()
+    onYChanged: report()
+    onWidthChanged: report()
+    onHeightChanged: report()
+    onVisibleChanged: report()
+    Component.onCompleted: report()
+
+    Rectangle {
+        anchors.fill: parent
+        radius: 16
+        color: Qt.alpha(panel.c.surface_container, 0.96)
+        border.width: panel.hot ? 2 : 1
+        border.color: panel.hot ? panel.c.error : Qt.alpha(panel.c.on_surface, 0.12)
+        Behavior on border.color { ColorAnimation { duration: 120 } }
+    }
+    // eat clicks so they don't reach the overlay's leave-on-click
+    MouseArea { anchors.fill: parent }
+
+    Label {
+        visible: panel.hot
+        anchors.centerIn: parent
+        z: 5
+        text: "Drop to remove"
+        size: 16
+        color: panel.c.error
+    }
+
+    Column {
+        id: col
+        x: 16; y: 16
+        width: parent.width - 32
+        spacing: 10
+        opacity: panel.hot ? 0.25 : 1
+
+        // search
+        Rectangle {
+            width: parent.width; height: 36; radius: 10
+            color: Qt.alpha(panel.c.on_surface, 0.06)
+            border.width: 1; border.color: Qt.alpha(panel.c.outline, 0.3)
+            Label { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "\u{F0349}"; size: 15; color: panel.c.on_surface_variant }
+            TextInput {
+                id: search
+                x: 36; width: parent.width - 48
+                anchors.verticalCenter: parent.verticalCenter
+                focus: true
+                color: panel.c.on_surface
+                font.family: Config.font; font.pixelSize: 14
+                Label { visible: !search.text; text: "Search modules"; size: 14; color: panel.c.on_surface_variant; opacity: 0.6 }
+                Keys.onPressed: e => {
+                    if (e.key === Qt.Key_Escape) { if (Edit.drag) Edit.cancel(); else Edit.done(); e.accepted = true }
+                    else if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) { Edit.undo(); e.accepted = true }
+                }
+            }
+        }
+
+        // modules and layout pieces
+        ListView {
+            id: list
+            width: parent.width
+            height: Math.min(contentHeight, 340)
+            clip: true
+            interactive: contentHeight > height
+            model: panel.rows
+            delegate: Item {
+                id: r
+                required property var modelData
+                width: list.width
+                height: modelData.header ? 28 : 44
+                Label {
+                    visible: !!r.modelData.header
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 4
+                    text: r.modelData.header || ""
+                    size: 11; color: panel.c.on_surface_variant
+                }
+                Rectangle {
+                    visible: !r.modelData.header
+                    anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: 2
+                    radius: 10
+                    color: ma.containsMouse ? Qt.alpha(panel.c.on_surface, 0.08) : "transparent"
+                    Label {
+                        x: 12; anchors.verticalCenter: parent.verticalCenter
+                        text: r.modelData.glyph ? String.fromCodePoint(r.modelData.glyph) : "\u{F0C62}"
+                        size: 16; color: panel.c.primary
+                    }
+                    Column {
+                        x: 44; anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 44 - 48
+                        Label { width: parent.width; text: r.modelData.name || ""; size: 13 }
+                        Label { width: parent.width; text: r.modelData.note || ""; size: 11; color: panel.c.on_surface_variant; font.weight: Font.Normal }
+                    }
+                    MouseArea {
+                        id: ma
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: Qt.OpenHandCursor
+                        property real px: 0
+                        property real py: 0
+                        property bool down: false
+                        function g(m) {
+                            const p = mapToItem(null, m.x, m.y)
+                            return { x: panel.QsWindow.window.screen.x + p.x, y: panel.QsWindow.window.screen.y + p.y }
+                        }
+                        onPressed: m => { down = true; px = m.x; py = m.y }
+                        onPositionChanged: m => {
+                            if (!down) return
+                            const p = g(m)
+                            if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6) Edit.begin(r.modelData.id, null, 80, p.x, p.y)
+                            else if (Edit.drag) Edit.track(p.x, p.y)
+                        }
+                        onReleased: { if (Edit.drag) Edit.finish(); down = false }
+                        onCanceled: { Edit.cancel(); down = false }
+                    }
+                    Btn {
+                        anchors.right: parent.right; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: 0xF0415   // nf-md-plus
+                        onClicked: Edit.plus(r.modelData.id)
+                    }
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: Qt.alpha(panel.c.on_surface, 0.08) }
+
+        // Bar section
+        Item {
+            width: parent.width; height: 30
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Notifications in the bar"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                checked: Config.settings.notifications.server
+                onToggled: {
+                    const on = !Config.settings.notifications.server
+                    // only one program can own the notification bus: stop mako first, start it again when switching back
+                    Quickshell.execDetached(["sh", "-c", on ? "pkill -x mako; true" : "sleep 1; pgrep -x mako >/dev/null || setsid -f mako"])
+                    Config.set("notifications.server", on)
+                }
+            }
+        }
+        Row {
+            width: parent.width
+            spacing: 8
+            layoutDirection: Qt.RightToLeft
+            Btn { text: "Done"; filled: true; onClicked: Edit.done() }
+            Btn { visible: !!Edit.bars[panel.key]; text: "Remove this bar"; onClicked: Edit.removeBar(panel.mon) }
+            Btn { visible: Edit.undoStack.length > 0; text: "Undo"; glyph: 0xF054C; onClicked: Edit.undo() }
+        }
+    }
+}
