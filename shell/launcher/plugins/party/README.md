@@ -8,7 +8,20 @@ While `:` is typed the search bar grows: on the left our pixel trainer walks the
 under a sky that follows the clock (faster on days with contributions: up to 2x at 10); on the right a menu opens the
 face's tabs (Team, Bag, Dex, Map, Battle: click, or Ctrl+1…5) above the wallet, eggs, route and badges. When the
 team meets a wild Pokémon (in the last 30 min), the scene shows it once: a "!", the wild one hops in, then a ball
-wobbles (caught) or it runs off.
+wobbles (caught) or it runs off. After a gym battle (in the last 30 min, since Spotlight started) the scene replays
+it once: each round your Pokémon (left) and the gym's (right) clash and the loser drops, with a ✓/✗ per round,
+then the badge or "lost".
+
+## The walking leader
+The leader also lives on the desktop, shimeji-style: it walks on the tops of windows and along the bottom of the
+screen, hops from window to window, sits now and then, rides a window that moves and falls when its window closes.
+It is on the focused monitor only (it drops in from the top when focus moves) and hides behind fullscreen windows.
+Window tops high enough that it would cover the menubar are not walkable. It never takes the keyboard; only its own
+box takes clicks, and a click opens Spotlight at `:`.
+- On/off: Super+Shift+D, the `>` action "Toggle Walking Leader", or `qs -c spotlight ipc call party leader toggle`.
+  Kept in `~/.local/state/yoru/party-leader` (`on`/`off`, `$PARTY_LEADER`), not in the save. On by default.
+- `Walker.qml` (a layer window, namespace `party-leader`) polls `hyprctl -j clients`/`monitors` once a second and
+  after window events; the rules are in `walker.js` (pure, tested). Spec: `docs/specs/2026-12-06-party-leader-design.md`.
 
 ## The idle game
 The team walks its route all the time, one minute at a time, also while Spotlight was off (up to 24 h are caught up
@@ -102,7 +115,8 @@ the team's total level.
 | `Face.qml` | the face: tabs, keys, the Team and Box grids |
 | `BagTab.qml`, `MapTab.qml`, `BattleTab.qml`, `LogTab.qml` | the other tabs |
 | `Preview.qml` | the preview for Pokédex and member rows |
-| `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer) and the menu |
+| `Bar.qml`, `Scene.qml`, `Menu.qml`, `trainer.js` | the `:` bar: the walking scene (Canvas; our own 16x24 trainer), the gym replay and the menu |
+| `Walker.qml`, `walker.js` | the leader walking on the desktop |
 | `MemberCard.qml`, `DexList.qml`, `PokeSprite.qml`, `TypePills.qml` | pieces of the face (`PokeSprite`, because QtQuick has its own `Sprite`) |
 | `scripts/party-fetch.mjs`, `scripts/fetchlib.mjs` | the PokéAPI download |
 
@@ -110,7 +124,8 @@ the team's total level.
 - `node --test plugins/party/tests/` (rules, save, fetch helpers).
 - Try it on a scratch save with a dev daemon: `PARTY_STATE=/tmp/x/party.json SPOTLIGHT_NOFOCUS=1 scripts/start.sh`.
   Put the normal daemon back afterwards.
-- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>` and
+- IPC without opening anything: `qs -c spotlight ipc call party status|dump|sync|start <id>|tick|journal <n>`,
+  `party leader on|off|toggle|dump` (the walker's state, monitor and platforms) and
   `party act <fn> <a> <b>` (the face's actions: `buy poke 5`, `route woods ""`, `battle meadow ""`, `candy <uid> ""` …).
 - To see a long time away, move `lastTick` back in a scratch save and restart the dev daemon.
 - With the face open: `qs -c spotlight ipc call partyface key Return` (or `shift+Left`, `n`, …) and

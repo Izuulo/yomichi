@@ -18,6 +18,8 @@ ProviderBase {
           argv: ["skwd", "wall", "toggle"] },
         { key: "waybar", icon: "reload", title: "Restart Waybar", words: "bar reload", glyph: 0xF0450,
           argv: ["sh", "-c", "pkill waybar; exec waybar"] },
+        { key: "leader", icon: "applications-games", title: "Toggle Walking Leader", words: "pokemon party walk desktop shimeji", glyph: 0xF041D,
+          argv: ["qs", "-c", "spotlight", "ipc", "call", "party", "leader", "toggle"] },
         { key: "picker", icon: "color-picker", title: "Colour Picker", words: "color pick hyprpicker", glyph: 0xF0266,
           argv: ["hyprpicker", "-a"], delay: true },
         { key: "shot", icon: "applets-screenshooter", title: "Screenshot Region", words: "screenshot capture", glyph: 0xF0100,

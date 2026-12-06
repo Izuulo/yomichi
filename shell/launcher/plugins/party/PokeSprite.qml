@@ -13,6 +13,8 @@ Item {
     readonly property var sources: !cache || species <= 0 ? [] : (shiny ? [cache + "/shiny/" + species + ".gif"] : []).concat(
         [cache + "/sprites/" + species + ".gif", cache + "/sprites/" + species + ".png"])
     property int tryIndex: 0
+    readonly property real naturalWidth: img.status === Image.Ready ? img.implicitWidth : 0     // the gif's own size
+    readonly property real naturalHeight: img.status === Image.Ready ? img.implicitHeight : 0
     onSourcesChanged: tryIndex = 0
 
     AnimatedImage {

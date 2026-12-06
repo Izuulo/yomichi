@@ -81,3 +81,15 @@ var THEMES = {
     summit:  { ground: "#e8eef2", grass: "#b8c6d0", mid: "#9fb0c0", midKind: "peaks" }
 }
 function theme(routeId) { return THEMES[routeId] || THEMES.meadow }
+
+// A gym battle replayed in the scene: for each round the two meet, clash, and the loser drops; then the end card
+// (badge or lost). -> [{ round, phase, ms }]
+var REPLAY_MS = { meet: 550, clash: 450, result: 900, end: 2200 }
+function replaySteps(rounds) {
+    const out = []
+    if (!rounds || !rounds.length) return out
+    for (let i = 0; i < rounds.length; i++)
+        for (const phase of ["meet", "clash", "result"]) out.push({ round: i, phase: phase, ms: REPLAY_MS[phase] })
+    out.push({ round: rounds.length - 1, phase: "end", ms: REPLAY_MS.end })
+    return out
+}
