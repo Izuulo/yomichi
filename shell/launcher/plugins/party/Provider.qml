@@ -1,4 +1,5 @@
 // Pokémon party: owns the game state for as long as the Spotlight daemon runs (the only writer of the save).
+// The idle game (idle.js) advances it every minute while Spotlight runs; shop.js and gym.js are the face's actions.
 // Loads ~/.local/state/yoru/party.json ($PARTY_STATE), syncs GitHub contributions every 15 min with `gh api graphql`,
 // saves atomically with a daily backup (last 7), notifies level-ups / evolutions / badges, and publishes Pokédex and
 // team rows. Every rule is in party.js; the face reaches this object through api.provider("party").
@@ -9,6 +10,10 @@ import "../../core"
 import "../../lib/match.js" as Match
 import "party.js" as Party
 import "dex.js" as Dex
+import "idle.js" as Idle
+import "shop.js" as Shop
+import "gym.js" as Gym
+import "routes.js" as Routes
 
 ProviderBase {
     id: party
@@ -34,6 +39,9 @@ ProviderBase {
     property bool authNotified: false
     property string lastBackup: ""
     property var pendingStart: null             // species waiting for today's baseline
+    property var lastEvent: null                // the newest encounter / catch / egg of the last tick (the bar's scene)
+    property var lastBattle: null               // the last gym battle's journal entry (the Battle tab)
+    property double lastTickRun: 0
 
     signal changed()                            // after every save (the face repaints)
 
@@ -96,6 +104,7 @@ ProviderBase {
         status = r.status
         state = r.state
         changed()
+        Qt.callLater(tick)
         // Shinies whose sprite isn't fetched yet (the fetch skips the ones it has).
         const shinies = r.state ? r.state.team.concat(r.state.box).filter(m => m.shiny).map(m => m.species) : []
         if (shinies.length) { shinyProc.command = ["node", fetchScript, "--shiny", shinies.join(",")]; shinyProc.running = true }
@@ -140,6 +149,7 @@ ProviderBase {
         onLoaded: {
             try { party.dex = JSON.parse(text()) } catch (e) { party.dex = ({}) }
             stillsProc.running = true
+            Qt.callLater(party.tick)
         }
         onLoadFailed: err => party.dex = ({})
     }
@@ -212,10 +222,70 @@ ProviderBase {
             else if (e.type === "level" && top[e.uid] === e.to && m) lines.push(name(m) + " → Lv " + e.to)
             else if (e.type === "evolved") lines.push(Party.speciesName(dex, e.from) + " evolved into " + Party.speciesName(dex, e.to) + "!")
             else if (e.type === "canEvolve" && m) lines.push(name(m) + " is ready to evolve")
-            else if (e.type === "badge") lines.push("New badge: " + e.name)
+            else if (e.type === "badge") lines.push("New badge: " + (e.route ? routeName(e.route) + " Badge" : e.name))
+            else if (e.type === "caught" && e.shiny) lines.push("✨ Caught a shiny " + Party.speciesName(dex, e.species) + "!")
+            else if (e.type === "hatched") lines.push((e.shiny ? "✨ A shiny " : "") + Party.speciesName(dex, e.species) + " hatched from an egg!")
             else if (e.type === "rank") lines.push("You're now: " + e.name)
         }
         if (lines.length) notify("Party", lines.join("\n"), icon)
+    }
+
+    // ---- the idle game: the team walks its route a minute at a time (idle.js) ----
+    function tzOffset() { return -new Date().getTimezoneOffset() }
+    function routeName(id) { const r = Routes.route(id); return r ? r.name : id }
+    // Runs the minutes since the last tick. Saves when something happened, or every 5 min of quiet walking
+    // (so the save isn't rewritten every minute for nothing; the dice are per minute, so re-running is the same).
+    function tick() {
+        if (!state || status !== "ok" || !hasDex) return
+        lastTickRun = Date.now()
+        const r = Idle.advance(state, Date.now(), dex, tzOffset())
+        if (!r.ticks) return
+        const shown = r.events.filter(e => ["encounter", "caught", "fled", "egg", "hatched"].indexOf(e.type) >= 0)
+        if (shown.length) lastEvent = shown[shown.length - 1]
+        if (r.events.length || r.state.lastTick - (state.lastTick || 0) >= 300000)
+            save(r.state, r.events.filter(e => e.type !== "level" || r.events.length < 40))
+    }
+    Timer { interval: 60000; running: party.status === "ok"; repeat: true; onTriggered: party.tick() }
+    // The "While you were away" row and the Log tab have shown everything up to now.
+    function markSeen() {
+        if (!state || status !== "ok" || !state.journal || !state.journal.length) return
+        const last = state.journal[state.journal.length - 1].t
+        if ((state.seenUntil || 0) >= last) return
+        const s = JSON.parse(JSON.stringify(state))
+        s.seenUntil = last
+        save(s, [])
+    }
+    function money(n) { return "₽ " + Math.round(n || 0).toLocaleString(Qt.locale("en_US"), "f", 0) }
+    function clock(ms) { return Qt.formatTime(new Date(ms), "HH:mm") }
+    function awayText(sm) {
+        const parts = []
+        if (sm.encounters) parts.push(sm.encounters + (sm.encounters === 1 ? " encounter" : " encounters") + ", " + sm.wins + (sm.wins === 1 ? " win" : " wins"))
+        for (const c of sm.caught.slice(0, 3)) parts.push("caught " + Party.speciesName(dex, c.species) + (c.shiny ? " ✨" : ""))
+        if (sm.caught.length > 3) parts.push("+" + (sm.caught.length - 3) + " more caught")
+        if (sm.eggs) parts.push(sm.eggs + (sm.eggs === 1 ? " egg" : " eggs") + " found")
+        for (const h of sm.hatched) parts.push(Party.speciesName(dex, h.species) + (h.shiny ? " ✨" : "") + " hatched")
+        if (sm.money) parts.push("+" + money(sm.money))
+        return "Since " + clock(sm.since) + ": " + parts.join(", ")
+    }
+    // One journal entry in words (the Log tab).
+    function journalText(e) {
+        const sp = id => Party.speciesName(dex, id)
+        const m = e.uid ? memberByUid(e.uid) : null
+        const who = m ? name(m) : e.species ? sp(e.species) : ""
+        switch (e.type) {
+        case "encounter": return (e.won ? "Beat" : "Lost to") + " a wild " + sp(e.species) + " Lv " + e.level + (e.money ? " · +" + money(e.money) : "")
+        case "caught": return (e.shiny ? "✨ " : "") + "Caught " + sp(e.species) + " Lv " + e.level + " (" + (e.where === "box" ? "to the box" : "joined the team") + ")"
+        case "fled": return sp(e.species) + " broke free of the " + (Shop.ITEMS[e.ball] ? Shop.ITEMS[e.ball].name : "ball")
+        case "noThrow": return e.why === "box" ? "The box is full: no more catching" : "Out of Poké Balls: buy some in the Bag"
+        case "egg": return e.kept ? "Found an egg" : "Found an egg but can't carry more: sold for " + money(e.money)
+        case "hatched": return (e.shiny ? "✨ " : "") + sp(e.species) + " hatched (" + (e.where === "box" ? "to the box" : "joined the team") + ")"
+        case "level": return who + " grew to Lv " + e.to
+        case "evolved": return sp(e.from) + " evolved into " + sp(e.to)
+        case "canEvolve": return who + " is ready to evolve"
+        case "badge": return "Won the " + routeName(e.route) + " Badge!"
+        case "gymLost": return "Lost at the " + routeName(e.route) + " Gym (open again at " + clock(e.until) + ")"
+        }
+        return e.type
     }
 
     // ---- syncing with GitHub ----
@@ -225,7 +295,7 @@ ProviderBase {
         ghProc.command = ["timeout", "30", "gh", "api", "graphql", "-f", "query=" + Party.contributionQuery(state.start, today())]
         ghProc.running = true
     }
-    function onFaceOpened() { if (now - lastSyncMs > 60000) syncNow() }
+    function onFaceOpened() { tick(); if (now - lastSyncMs > 60000) syncNow() }
     function errorText(code, err) {
         if (code === 127) return "Install gh to earn XP"
         if (/auth login|401|Bad credentials|not logged/i.test(err)) return "Log in with gh auth login to earn XP"
@@ -305,6 +375,7 @@ ProviderBase {
         if (!state) return "No team yet"
         if (status !== "ok") return "The save is read-only"
         let r
+        tick()                                       // act on the state as of now
         if (fn === "evolve") r = Party.evolve(state, a, b, dex)
         else if (fn === "moveSlot") r = Party.moveSlot(state, a, b)
         else if (fn === "makeLeader") r = Party.makeLeader(state, a)
@@ -312,11 +383,44 @@ ProviderBase {
         else if (fn === "fromBox") r = Party.fromBox(state, a)
         else if (fn === "rename") r = Party.rename(state, a, b)
         else if (fn === "setExpShare") r = Party.setExpShare(state, a)
+        else if (fn === "buy") r = Shop.buy(state, a, b || 1, Date.now(), dex, Math.random, eggPool())
+        else if (fn === "buySpecies") r = Shop.buySpecies(state, a, dex, Party.roll(Math.random), today())
+        else if (fn === "candy") r = Shop.useCandy(state, a, dex)
+        else if (fn === "release") r = Shop.release(state, a)
+        else if (fn === "route") r = setRoute(a)
+        else if (fn === "catchRule") r = setCatchRule(a)
+        else if (fn === "battle") {
+            r = Gym.battle(state, a, Date.now(), dex)
+            if (!r.error) lastBattle = r.events[0]
+        }
         else return "Unknown action"
         if (r.error) return r.error
         save(r.state, r.events)
         return ""
     }
+
+    function eggPool() {
+        let out = []
+        for (const r of Routes.unlocked(state)) out = out.concat(Routes.pool(dex, r.id))
+        return out
+    }
+    function setRoute(id) {
+        const r = Routes.route(id)
+        if (!r) return { error: "No such route" }
+        if (r.badges > state.badges.length) return { error: r.name + " needs " + r.badges + (r.badges === 1 ? " badge" : " badges") }
+        const s = JSON.parse(JSON.stringify(state))
+        s.route = id
+        return { state: s, events: [] }
+    }
+    readonly property var catchRules: ["new", "always", "off"]
+    function setCatchRule(rule) {
+        if (catchRules.indexOf(rule) < 0) return { error: "No such rule" }
+        const s = JSON.parse(JSON.stringify(state))
+        s.catchRule = rule
+        return { state: s, events: [] }
+    }
+    // The Pokédex lacks catch rates (downloaded before the idle game): no routes or buying until the top-up.
+    readonly property bool needsTopUp: hasDex && Dex.needsTopUp(dex)
 
     // ---- downloading the Pokédex ----
     function fetchData() {
@@ -363,10 +467,14 @@ ProviderBase {
     function search(term, prefixed) {
         const q = term.trim()
         const out = []
+        if (prefixed && Date.now() - lastTickRun > 10000) tick()
         if (prefixed && !q) {
+            const sm = state ? Idle.summary(state) : null
+            if (sm) out.push({ id: "party:away", title: "While you were away", subtitle: awayText(sm), score: 1,
+                               glyph: String.fromCodePoint(0xF0954), face: "party", faceArg: "log" })
             if (!state) out.push({ id: "party:start", title: "Choose your first Pokémon", subtitle: "Start your party",
                                    glyph: String.fromCodePoint(0xF041D), score: 1, face: "party", faceArg: "dex" })
-            else state.team.forEach((m, i) => out.push(memberRow(m, i, 1 - i * 0.01)))
+            else state.team.forEach((m, i) => out.push(memberRow(m, i, 0.99 - i * 0.01)))
             publish(queryKey, out)
             return
         }
@@ -403,10 +511,10 @@ ProviderBase {
     }
     // Spotlight opens the face on Enter; this runs for Ctrl+Enter: a Pokédex row that may join, joins.
     function activate(item, mods) {
-        if (item && item.species && !item.uid && Dex.canJoin(dex, item.species)) {
-            const err = join(item.species)
-            if (err) notify("Party", err)
-        }
+        if (item && item.id === "party:away") { markSeen(); return }
+        if (!item || !item.species || item.uid) return
+        const err = !state ? (Dex.canJoin(dex, item.species) ? start(item.species) : "") : act("buySpecies", item.species)
+        if (err) notify("Party", err)
     }
 
     // ---- testing without the face: qs -c spotlight ipc call party <fn> ----
@@ -415,13 +523,26 @@ ProviderBase {
         function sync(): void { party.syncNow() }
         function status(): string { return party.syncText }
         function start(species: int): string { return party.start(species) }
+        function tick(): void { party.tick() }
+        // act("route", "woods"), act("buy", "poke", "5"), act("battle", "meadow"): "" or the error
+        function act(fn: string, a: string, b: string): string {
+            const v = x => /^[0-9]+$/.test(x) ? Number(x) : x === "true" ? true : x === "false" ? false : x
+            return party.act(fn, v(a), v(b))
+        }
+        function journal(n: int): string {
+            const j = party.state ? party.state.journal : []
+            return j.slice(-Math.max(1, n)).map(e => party.clock(e.t) + " " + party.journalText(e)).join("\n")
+        }
         function dump(): string {
             const s = party.state
             return JSON.stringify({
                 status: party.status, hasDex: party.hasDex, syncing: party.syncing, streak: party.streak,
                 team: s ? s.team.map(m => [party.name(m), m.level, m.species, m.waiting]) : [],
                 box: s ? s.box.length : 0, xpHanded: s ? s.xpHanded : 0, contributions: s ? s.contributions : 0,
-                lastSync: s ? s.lastSync : "", lastError: s ? s.lastError : "", save: party.savePath
+                lastSync: s ? s.lastSync : "", lastError: s ? s.lastError : "", save: party.savePath,
+                wallet: s ? s.wallet : 0, bag: s ? s.bag : {}, route: s ? s.route : "", eggs: s ? s.eggs : [],
+                badges: s ? s.badges : [], journal: s ? s.journal.length : 0, lastTick: s ? s.lastTick : 0,
+                needsTopUp: party.needsTopUp, seen: s ? s.seen.length : 0, caught: s ? s.caught.length : 0
             })
         }
     }
