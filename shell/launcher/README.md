@@ -15,6 +15,18 @@ Type to search apps, windows, actions, files and the web at once. Start the text
 | `!` | the web (Brave Search), or a URL (`! github.com`) | opens the search or site in Brave |
 | `?` | Lumen (if the plugin is installed) | |
 
+## Guide
+**Ctrl+/** (rebindable in Settings → Keybinds) opens a card under the bar: the prefixes, Spotlight's own keys, the faces
+and shortcut keywords, then the desktop's Hyprland keys. Typing filters it (`vol`, `screenshot`, `super shift`); Esc or
+Ctrl+/ again closes it. Rows are hints, not buttons. Built by `lib/guide.js`; `ipc call spotlight guide` toggles it and
+`guideDump` prints what it shows.
+
+- **Desktop keys** come from `~/.config/hypr/hyprland.lua`: every `bind("KEYS", …)` line, grouped under the last
+  `-- ## Name` header and described by its trailing `-- comment` (without one: a guess from the action). A new bind
+  should get both.
+- **A face's own keys**: give `Face.qml` a `guideKeys` property (`[{ keys: ["Ctrl", "Tab"], text: "Next tab" }]`) and
+  they are shown first while the face is open (see `plugins/settings/Face.qml`).
+
 ## Settings
 Type `settings` (or bind `qs -c spotlight ipc call spotlight face settings`; `faceWith settings shortcuts` opens a tab).
 Ctrl+Tab switches tabs (rebindable in Keybinds), ↑ ↓ move, ← → change, Esc goes back to the search. Every change is saved at once to
