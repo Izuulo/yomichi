@@ -53,12 +53,7 @@ Item {
         Behavior on color { ColorAnimation { duration: 120 } }
         Behavior on border.color { ColorAnimation { duration: 120 } }
     }
-    Row {
-        id: row
-        x: pill.padL
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
-    }
+    // Under the content, so icons with their own MouseArea (tray, desktops) get their clicks first.
     MouseArea {
         id: press
         anchors.fill: parent
@@ -72,5 +67,11 @@ Item {
             else pill.clicked(mouse)
         }
         onWheel: ev => { if (ev.angleDelta.y !== 0) pill.wheel(ev.angleDelta.y > 0 ? -1 : 1) }
+    }
+    Row {
+        id: row
+        x: pill.padL
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
     }
 }
