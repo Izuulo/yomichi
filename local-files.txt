@@ -16,3 +16,4 @@ config/skwd-wall/config.json
 config/skwd-wall/.bootstrapped
 themes/brave-theme/manifest.json
 shell/lockscreen/colors.json
+config/btop/themes/matugen.theme

@@ -78,3 +78,8 @@ output_path = "~/.config/luciole/colors.toml"
 input_path  = "~/.config/matugen/templates/brave-theme.json"
 output_path = "~/.config/brave-theme/manifest.json"
 post_hook   = "~/.config/brave-theme/refresh.sh"
+
+# btop: color_theme = "matugen" in btop.conf; btop reads the theme at start (restart btop to see a new one)
+[templates.btop]
+input_path  = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/matugen.theme"
