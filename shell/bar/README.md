@@ -31,7 +31,8 @@ Type **bar settings** in Spotlight and press Enter (or run `scripts/bar.sh edit`
 wiggle and a panel opens in the middle of the screen. Drag pills along a bar to reorder them (past the middle they join
 the other side), drag them onto the other monitor's bar, press – or drag them onto the panel to remove them, and press
 + or drag a panel row onto a bar to add one. A monitor without a bar shows an empty strip: drop a pill there to give it
-a bar. Ctrl+Z undoes, Esc / Done / a click on the desktop leaves. The panel also switches whether pills wiggle and whether menubar or mako shows
+a bar. While editing, spacers show as gray bars and modules with nothing to show right now (nothing playing, an
+empty tray) as gray chips, so they can be moved or removed too. Ctrl+Z undoes, Esc / Done / a click on the desktop leaves. The panel also switches whether pills wiggle and whether menubar or mako shows
 notifications. Settings live in `~/.config/menubar/settings.json`, which you can edit by hand; it reloads live, and a
 broken edit keeps the last good settings.
 
