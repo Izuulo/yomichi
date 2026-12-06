@@ -6,6 +6,7 @@
 //                  ids are modules (once each) or Modules.EXTRAS (spacer / stretch / separator, any number)
 //   trayHidden   : tray item ids that go behind the ⌃ overflow
 //   notifications: { server: own the notification daemon (instead of mako), dnd }
+//   edit         : { wiggle: pills wiggle in edit mode (on unless set to false) }
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
 var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
@@ -20,7 +21,7 @@ function layout() {
 function defaults(main) {
     var bars = {};
     bars[main] = layout();
-    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false } };
+    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false }, edit: { wiggle: true } };
 }
 
 function cleanIds(list, seen) {
@@ -71,7 +72,8 @@ function normalize(raw, main) {
         notifications: {
             server: !!(raw.notifications && raw.notifications.server),
             dnd: !!(raw.notifications && raw.notifications.dnd)
-        }
+        },
+        edit: { wiggle: !(raw.edit && raw.edit.wiggle === false) }
     };
 }
 

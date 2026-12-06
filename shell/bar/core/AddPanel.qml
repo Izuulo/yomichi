@@ -178,6 +178,15 @@ Item {
                 }
             }
         }
+        Item {
+            width: parent.width; height: 30
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Wiggle while editing"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                checked: Config.settings.edit.wiggle
+                onToggled: Config.set("edit.wiggle", !Config.settings.edit.wiggle)
+            }
+        }
         Row {
             width: parent.width
             spacing: 8

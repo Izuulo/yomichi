@@ -95,7 +95,7 @@ PanelWindow {
 
         // wiggle, out of step with the neighbours
         SequentialAnimation on rotation {
-            running: Edit.active && !slot.isLifted
+            running: Edit.active && !slot.isLifted && Config.settings.edit.wiggle
             loops: Animation.Infinite
             NumberAnimation { to: 1.4; duration: 120 + (slot.index * 37) % 60; easing.type: Easing.InOutSine }
             NumberAnimation { to: -1.4; duration: 120 + (slot.index * 53) % 60; easing.type: Easing.InOutSine }
@@ -158,18 +158,26 @@ PanelWindow {
         property real py: 0
         function gx(x) { return bar.screen.x + x }
         function gy(y) { return bar.screen.y + bar.yOff + y }
+        // the slot whose – badge is under (x, y): the badge sits at the slot's top-left corner, 5 px outside it (bar y 2..16)
+        function badgeAt(x, y) {
+            const b = y < 16 ? bar.slotAt(x + 5) : null
+            return b && x < b.x + 9 ? b : null
+        }
+        property bool onBadge: false
+        cursorShape: onBadge && !Edit.drag ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onExited: onBadge = false
         onWheel: w => w.accepted = true
         onPressed: m => {
             if (m.button !== Qt.LeftButton) return   // another button mid-drag must not drop the left press
             pressed = null
             started = false
-            // the badge sits at the slot's top-left corner, 5 px outside it (bar y 2..16)
-            const b = m.y < 16 ? bar.slotAt(m.x + 5) : null
-            if (b && m.x < b.x + 9) { Edit.removeAt(bar.screenName, b.side, b.index); return }
+            const b = badgeAt(m.x, m.y)
+            if (b) { Edit.removeAt(bar.screenName, b.side, b.index); onBadge = !!badgeAt(m.x, m.y); return }
             pressed = bar.slotAt(m.x)
             px = m.x; py = m.y
         }
         onPositionChanged: m => {
+            onBadge = !!badgeAt(m.x, m.y)
             if (!pressed) return
             if (started && !Edit.drag) return   // cancelled (Esc): stay out until the button is released
             if (!Edit.drag && Math.abs(m.x - px) + Math.abs(m.y - py) > 6) {
