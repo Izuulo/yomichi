@@ -1,49 +1,167 @@
-# yoru: Hyprland desktop shell (CachyOS)
+<div align="center">
 
-The whole desktop in one repo: the Quickshell shell (menubar, Spotlight, lock screen, greeter, Mission Control),
-the Lumen search app, themes, and the app configs. The folder is live: `~/.config/<x>` are symlinks into it,
-so an edit here changes the running desktop. Agents: start with `CLAUDE.md`, then `docs/STATE.md`.
+# yoru 夜
 
+**A whole desktop, written from scratch.** yoru is a Hyprland shell built in Quickshell: a menubar whose pills
+drop into panels, a Spotlight that searches everything and unfolds into full-size faces, Mission Control,
+a lock screen that is also the login screen, and one wallpaper that recolours all of it.
+
+[![CachyOS](https://img.shields.io/badge/CachyOS%20%2F%20Arch-1793D1?style=for-the-badge&logo=archlinux&logoColor=white)](https://cachyos.org)
+[![Hyprland](https://img.shields.io/badge/Hyprland_0.57+-58E1FF?style=for-the-badge&logo=hyprland&logoColor=black)](https://hypr.land)
+[![Quickshell](https://img.shields.io/badge/Quickshell-2F4F6F?style=for-the-badge)](https://quickshell.org)
+[![MIT](https://img.shields.io/badge/License-MIT-A42E2B?style=for-the-badge)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Izuulo/yoru-shell?style=for-the-badge&logo=github&color=E3B341&labelColor=24292F)](https://github.com/Izuulo/yoru-shell/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Izuulo/yoru-shell?style=for-the-badge&logo=git&color=3FB950&labelColor=24292F)](https://github.com/Izuulo/yoru-shell/commits/main)
+
+<sub>Screenshots and a tour are coming once the last pieces settle. Until then, the words below have to do.</sub>
+
+[The pieces](#the-pieces) · [One wallpaper, every colour](#one-wallpaper-every-colour) · [Install](#install) · [Update](#update) · [Keys](#keys) · [Licence](#licence) · [Credits](#credits)
+
+</div>
+
+## The pieces
+
+**Menubar.** A Quickshell top bar with Plasma-style dropdowns under every pill. Click a pill and its panel drops
+down beneath it; click another and the panel moves there. Desktops, CPU, memory and GPU with top processes, now playing
+with a visualizer, the system tray with inline submenus, Wi-Fi, per-app volume, Bluetooth with battery levels,
+notification history with Do Not Disturb, DDC/CI brightness per monitor and a calendar. Every monitor has its own
+layout, edited by dragging pills along a live preview of that monitor. [More](shell/bar/README.md)
+
+**Spotlight.** Tap <kbd>Super</kbd> and type. Apps, windows, actions, files and the web come back at once, and a
+prefix narrows it to one: `=` is a calculator, `@` open windows, `>` desktop actions, `/` files, `!` the web.
+Results preview on the right, and some open into **faces** that take over the window: Settings, the bar editor,
+a Pokémon party that walks along the bottom of your screen, a manga and anime library. <kbd>Ctrl</kbd> <kbd>/</kbd>
+opens the guide, every prefix and every Hyprland bind, searchable, read straight from `hyprland.lua`.
+[More](shell/launcher/README.md)
+
+**Mission Control.** <kbd>Super</kbd> <kbd>Tab</kbd> spreads every window of every desktop out as live thumbnails.
+Drag windows between desktops, add and remove desktops, and on two monitors switch them together or apart.
+
+**Lock and login.** One QML lock screen, a big clock with media controls and a small guard cat under the password box.
+greetd runs the same screen at boot, so the login looks like the lock. A watchdog falls back to hyprlock if the
+Quickshell lock ever dies, so you are never left at an unlocked desktop.
+
+**Lumen.** A Tauri app for questions: it searches the web and writes a cited answer, in frosted glass that follows
+your terminal colours. In Spotlight, `?` and a question answers it in place. [More](apps/lumen/README.md)
+
+**The rest.** kitty, fish and starship, LazyVim, the Luciole file manager, mako, cava with custom shaders, fastfetch,
+Brave and Spotify themed to match, and Kvantum glass for the Qt apps that remain.
+
+## One wallpaper, every colour
+
+**Pick a wallpaper and the whole desktop follows.** [matugen](https://github.com/InioX/matugen) builds a palette from
+it and rewrites the colours of Hyprland, the menubar, Spotlight, the lock and login screens, kitty, Neovim, mako,
+fuzzel, rofi, Luciole, cava, fastfetch, Brave and Spotify. Open apps reload live; nothing restarts.
+<kbd>Super</kbd> <kbd>Shift</kbd> <kbd>W</kbd> picks a random wallpaper,
+<kbd>Alt</kbd> <kbd>X</kbd> opens the [skwd-wall](https://github.com/liixini/skwd-wall) picker, and a static
+wallpaper fades in by tracing its subject's outline first. <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>T</kbd> swaps the
+wallpaper colours for monochrome and back.
+
+## Install
+
+```sh
+git clone https://github.com/Izuulo/yoru-shell.git ~/yoru
+cd ~/yoru
+./install.sh all
 ```
-shell/        bar (menubar), launcher (Spotlight), lockscreen, greeter (greetd login), overview (Mission Control)
-apps/         lumen (Tauri search app, plugin for Spotlight)
-themes/       matugen + templates, Kvantum/KDE KittyGlass, Brave theme
-config/       ~/.config/<app>: hypr, kitty, nvim, fish, mako, fuzzel, waybar (fallback), ...
-home/         ~/.Xresources, ~/.icons cursor theme
-bin/          own scripts from ~/.local/bin
-wallpapers/   ~/Pictures/Wallpapers
-external/     upstream forks with their own git (skwd-wall, luciole), cloned by external/fetch.sh, gitignored here
-system/       SDDM fuji-dusk theme (old), udev rules (MCHOSE keyboard WebHID, Wooting)
-packages/     pacman.txt (repo packages), aur.txt, flatpak.txt
-docs/         STATE.md (what exists now, start here), hyprland-setup-notes.md (changelog), notes/ (gotchas), apps.md
-scripts/      snapshot.sh (copies in what can't be linked)
-install.sh    links the components into the live system (backs up anything it replaces)
+
+Needs **CachyOS or Arch** and **Hyprland 0.57+**. The live config is `hyprland.lua`, not `hyprland.conf`.
+
+**Packages first.** The lists in `packages/` are a complete machine, so read them before installing all of it:
+
+```sh
+sudo pacman -S --needed - < packages/pacman.txt   # drop what you don't need, e.g. NVIDIA
+yay -S --needed - < packages/aur.txt
+xargs -a packages/flatpak.txt flatpak install -y flathub
 ```
 
-Components (`./install.sh --list`): bar, launcher, lockscreen, greeter, overview, lumen, themes, config, bin, home,
-wallpapers, external.
+**What it touches.** `install.sh` symlinks each piece into place (`~/.config/<app>` points into the repo, so an
+edit in `~/yoru` is live), builds Lumen and clones the two forks in `external/`. Anything it replaces is moved to
+`~/.yoru-backup/<time>/` first.
 
-## New machine
-1. Install CachyOS (or Arch) and log in once.
-2. `git clone https://github.com/Izuulo/yoru-shell.git ~/yoru && cd ~/yoru`
-3. Install the packages:
-   - repo packages: `sudo pacman -S --needed - < packages/pacman.txt` (drop any the laptop doesn't need, e.g. NVIDIA)
-   - AUR: `yay -S --needed - < packages/aur.txt`
-   - Flatpak: `xargs -a packages/flatpak.txt flatpak install -y flathub`
-   - `sudo pacman -S --needed gitleaks`: the secret scanner behind the pre-commit hook (`.githooks/pre-commit`) and `scripts/snapshot.sh`.
-     `./install.sh` enables the hook (`core.hooksPath .githooks`), so commits are scanned on every machine.
-4. `./install.sh all`. It links every component into place (and builds Lumen, clones the `external/` forks),
-   keeps backups of anything it replaces in `~/.yoru-backup/<time>/`, and prints the root step for the greeter
-   for you to run. The udev rules in `system/udev/` are not linked: copy them to `/etc/udev/rules.d/` yourself. One component only: `./install.sh bar`. `./install.sh --check` lists links that don't point into the repo.
-5. Machine-specific fixes:
-   - Monitors: `hl.monitor` lines and `MAIN`/`SIDE` in `config/hypr/hyprland.lua`. A laptop has one screen (`eDP-1`); set `SIDE` to nil or drop the linked-workspaces block.
-   - skwd-wall: `cp config/skwd-wall/config.example.json config/skwd-wall/config.json`, then add your API keys (wallhaven/steam).
-     `config.json` is machine-local and gitignored.
-   - `shell/overview/shell.qml`: `sideMonitor`.
-6. Log out and in, then pick a wallpaper (Super+Shift+W) so matugen generates the colour files. They are gitignored
-   (`local-files.txt`), so a fresh clone has none until you do.
+| | |
+|---|---|
+| `./install.sh all` | everything |
+| `./install.sh bar` | one piece: `bar`, `launcher`, `lockscreen`, `greeter`, `overview`, `lumen`, `themes`, `config`, `bin`, `home`, `wallpapers`, `external` |
+| `./install.sh --list` | the pieces and what each links |
+| `./install.sh --check` | links that don't point into the repo |
 
-## Updating the repo
-Edits are live, so there is nothing to sync for linked files. To copy in what isn't linked (package lists, notes,
-wallpapers, udev rules, systemd units) and commit:
-`scripts/snapshot.sh && git add -A && git commit && git push`
+**What it leaves to you.** The greeter replaces your display manager, so `install.sh` only prints its root step for you
+to run. The udev rules in `system/udev/` are not copied. Monitors are set in `config/hypr/hyprland.lua` (`hl.monitor`
+lines and `MAIN`/`SIDE`); on a laptop, set `SIDE` to nil. skwd-wall wants API keys:
+`cp config/skwd-wall/config.example.json config/skwd-wall/config.json` and fill them in. That file is gitignored.
+
+**First steps.** Log out and back in, then press <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>W</kbd>. The colour files are
+generated from the wallpaper and are not in the repo, so a fresh clone has none until you pick one.
+
+## Update
+
+```sh
+cd ~/yoru && git pull
+```
+
+Linked files are live, so a pull is the update. A new piece needs `./install.sh <piece>` once. Restart what changed:
+<kbd>Ctrl</kbd> <kbd>Super</kbd> <kbd>R</kbd> for the bar, `hyprctl reload` for Hyprland.
+
+## Keys
+
+<kbd>Ctrl</kbd> <kbd>/</kbd> in Spotlight shows all of them, live. The main ones:
+
+| | |
+|---|---|
+| <kbd>Super</kbd> tap or <kbd>Super</kbd> <kbd>Space</kbd> | Spotlight |
+| <kbd>Super</kbd> <kbd>Tab</kbd> | Mission Control |
+| <kbd>Super</kbd> <kbd>T</kbd> · <kbd>N</kbd> · <kbd>W</kbd> · <kbd>E</kbd> | kitty · Neovim · browser · files |
+| <kbd>Super</kbd> <kbd>Q</kbd> · <kbd>F</kbd> | close · fullscreen |
+| <kbd>Super</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> | float |
+| <kbd>Ctrl</kbd> <kbd>Super</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>Super</kbd> scroll | switch desktop |
+| <kbd>Super</kbd> <kbd>K</kbd> | link or unlink the two monitors' desktops |
+| <kbd>Super</kbd> <kbd>M</kbd> · <kbd>A</kbd> | music · cava |
+| <kbd>Super</kbd> <kbd>V</kbd> | clipboard |
+| <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>S</kbd> · <kbd>A</kbd> | region screenshot · screenshot and annotate |
+| <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>W</kbd> · <kbd>T</kbd> | random wallpaper · monochrome theme |
+| <kbd>Super</kbd> <kbd>L</kbd> | lock |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Del</kbd> | power menu |
+
+<details>
+<summary><b>What is inside</b></summary>
+
+| Piece | Program | Where |
+|---|---|---|
+| Bar | Quickshell (`qs -c menubar`) | `shell/bar` |
+| Launcher | Quickshell (`qs -c spotlight`) | `shell/launcher` |
+| Mission Control | Quickshell (`qs -c overview`) | `shell/overview` |
+| Lock screen | Quickshell, hyprlock as fallback | `shell/lockscreen` |
+| Login screen | greetd + Quickshell | `shell/greeter` |
+| Search app | Lumen (Tauri) | `apps/lumen` |
+| Colours | matugen templates, Kvantum and KDE KittyGlass, Brave theme | `themes/` |
+| Window manager | Hyprland, Lua config | `config/hypr` |
+| Terminal and shell | kitty, fish, starship | `config/kitty`, `config/fish` |
+| Editor | LazyVim | `config/nvim` |
+| Files | Luciole, with a glass patch | `external/luciole`, `patches/` |
+| Wallpapers | skwd-wall fork, matugen | `external/skwd-wall`, `wallpapers/` |
+| Notifications | mako | `config/mako` |
+| Scripts | own helpers for `~/.local/bin` | `bin/` |
+
+</details>
+
+## Licence
+
+**MIT**, see [LICENSE](LICENSE). Use any piece in your own setup, keep the notice.
+
+Some parts carry their own licence: `config/nvim` started from the LazyVim starter (Apache-2.0, its `LICENSE` is
+kept), and the Orion cava shaders in `config/cava/shaders` are MIT by rezky_nightky. The forks in `external/` are not
+part of this repo and keep their upstream licences.
+
+## Credits
+
+- [Hyprland](https://hypr.land) · [Quickshell](https://quickshell.org): the compositor and the toolkit everything is built on
+- [matugen](https://github.com/InioX/matugen): palettes from wallpapers
+- [skwd-wall](https://github.com/liixini/skwd-wall) by liixini: the wallpaper picker this fork is based on
+- [Luciole](https://github.com/noctalia-dev/luciole) by noctalia: the file manager
+- [pocket-dots](https://github.com/diegoMalagrida/pocket-dots) by diegoMalagrida: the outline-first wallpaper transition is a port of theirs
+- [LazyVim](https://github.com/LazyVim/LazyVim) · [Catppuccin](https://catppuccin.com) · [starship](https://starship.rs) · [cava](https://github.com/karlstav/cava)
+- Wallpapers from [wallhaven.cc](https://wallhaven.cc) belong to their artists and are linked in
+  [wallpapers/SOURCES.md](wallpapers/SOURCES.md), not shipped.
+
+Pokémon is a trademark of Nintendo, Creatures and Game Freak. This project is not affiliated with them.
