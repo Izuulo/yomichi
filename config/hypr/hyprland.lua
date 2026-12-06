@@ -485,6 +485,7 @@ bind("ALT + X",           exec("skwd wall toggle"))   -- skwd-wall picker (same 
 bind("SUPER + V",      exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist decode | wl-copy"))   -- clipboard history
 bind("SUPER + ALT + V", exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist delete"))   -- delete from clipboard history
 bind("SUPER + Period", exec("plasma-emojier"))   -- emoji picker
+bind("SUPER + SHIFT + D", exec("qs -c spotlight ipc call party leader toggle"))   -- the walking Pokémon leader on/off
 bind("SUPER + SHIFT + C", exec("hyprpicker -a"))   -- colour picker
 bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)   -- screenshot: screen
 bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))   -- screenshot: region
