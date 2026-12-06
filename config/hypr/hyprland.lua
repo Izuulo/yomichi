@@ -486,8 +486,7 @@ bind("SUPER + ALT + W",   exec("skwd wall toggle"))   -- skwd-wall picker
 bind("ALT + X",           exec("skwd wall toggle"))   -- skwd-wall picker (same key as in Plasma)
 
 -- ## Utilities
-bind("SUPER + V",      exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist decode | wl-copy"))   -- clipboard history
-bind("SUPER + ALT + V", exec("pkill fuzzel || cliphist list | fuzzel --dmenu --prompt '  ' | cliphist delete"))   -- delete from clipboard history
+bind("SUPER + V",      exec(scripts .. "clipboard.sh"))   -- clipboard history in Spotlight (fuzzel if its daemon is down)
 bind("SUPER + Period", exec("plasma-emojier"))   -- emoji picker
 bind("SUPER + SHIFT + D", exec("qs -c spotlight ipc call party leader toggle"))   -- the walking Pokémon leader on/off
 bind("SUPER + SHIFT + C", exec("hyprpicker -a"))   -- colour picker
