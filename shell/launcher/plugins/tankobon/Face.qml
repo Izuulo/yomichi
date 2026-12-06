@@ -27,7 +27,7 @@ FocusScope {
     readonly property string barHint: "Search Tankobon, or filter: tv, movie, completed, airing…"
     readonly property var guideKeys: [
         { keys: ["↑", "↓"], text: "Move" }, { keys: ["Tab"], text: "List ⇄ the show" },
-        { keys: ["→", "←"], text: "Open a folder · seasons · chapters" }, { keys: ["Enter"], text: "Play, read, or open" },
+        { keys: ["←", "→"], text: "Tabs · seasons · chapters" }, { keys: ["Enter"], text: "Play, read, or open" },
         { keys: ["Ctrl", "Enter"], text: "The show's page in Tankobon" }, { keys: ["Ctrl", "1…5"], text: "Tabs" },
         { keys: ["Ctrl", "O"], text: "Open the folder on disk" }, { keys: ["Ctrl", "G"], text: "Get… (Tankobon's Get sheet)" },
         { keys: ["Ctrl", "M"], text: "MyAnimeList" }, { keys: ["Esc"], text: "Back" }
@@ -199,22 +199,19 @@ FocusScope {
         setSeason(seasons[j].key)
         return true
     }
+    // ←/→ in the list switch the tabs (wrapping); while typing they never get here (the bar's cursor has them).
+    function stepTab(d) {
+        if (query) return
+        const n = P.TABS.length
+        loadTab(P.TABS[(P.TABS.findIndex(t => t.id === tab) + d + n) % n].id)
+    }
     function right() {
-        if (col === "list") {
-            const r = rows[li]
-            if (r && r.folder) openFolder(r.folder.id)
-            else toShow()
-            return
-        }
+        if (col === "list") { stepTab(1); return }
         if (anime) stepSeason(1)
         else ti = P.gridMove(layout, ti, "right")
     }
     function left() {
-        if (col === "list") {
-            if (inFolder) closeFolder()
-            else if (!query) loadTab(P.TABS[(P.TABS.findIndex(t => t.id === tab) + P.TABS.length - 1) % P.TABS.length].id)
-            return
-        }
+        if (col === "list") { stepTab(-1); return }
         if (anime) { if (!stepSeason(-1)) col = "list"; return }
         const j = P.gridMove(layout, ti, "left")
         if (j < 0) col = "list"

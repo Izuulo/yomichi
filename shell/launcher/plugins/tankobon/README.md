@@ -16,13 +16,13 @@ and your status, the airing countdown, genres and the synopsis.
 
 ## The panel (`Face.qml`)
 A big face (~1100 × 640): the library on the left (Continue · Anime · Manga · Folders · Calendar, Ctrl+1…5,
-shown as Tankobon's text tabs). Folders lists Tankobon's library folders, each holding its anime and manga (→/Enter opens one,
-←/Esc/Backspace goes back); Anime and Manga list every show, filed or not; Continue shows 5 anime, then 5 manga, under headers. Finished shows are faded with a green tick. The selected show is on the right: hero art, facts and actions,
+shown as Tankobon's text tabs). Folders lists Tankobon's library folders, each holding its anime and manga (Enter opens one,
+Esc/Backspace goes back); Anime and Manga list every show, filed or not; Continue shows 5 anime, then 5 manga, under headers. Finished shows are faded with a green tick. The selected show is on the right: hero art, facts and actions,
 then a seasons bar over episode thumbnails (anime) or Tankobon's volume page (manga: read volumes folded into one row,
 then each volume's cover beside its chapters in 3 columns). The keyboard stays in the bar: typing searches everything
 (Go to · Library · Commands · MyAnimeList), and filter words (`tv movie ova ona special manga novel oneshot completed
 watching unstarted airing finished upcoming`) filter the whole library, the other words matching titles. Keys: ↑/↓ move,
-Tab list ⇄ show, ←/→ seasons or chapters, Enter plays/reads (on the folded row: unfolds it), Ctrl+Enter the show page,
+Tab list ⇄ show, ←/→ the tabs (in the list; while typing they move the cursor) or seasons and chapters (on the show), Enter plays/reads (on the folded row: unfolds it), Ctrl+Enter the show page,
 Ctrl+O the folder, Ctrl+G Get… (Tankobon's Get sheet; nothing downloads from Spotlight), Ctrl+M MyAnimeList. Open it
 with `~` (typed into an empty bar), Ctrl+Enter on a show, "tankobon" in the plain search, or
 `qs -c spotlight ipc call spotlight faceWith tankobon anime:<id>`. Seasons, volumes, tabs and the calendar need Tankobon
