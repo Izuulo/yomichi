@@ -74,7 +74,7 @@ Item {
             return true
         }
         if (!row || row.kind !== "cheat") return false
-        const p = Cheats.parse(row.name, text, pv.state, pv.dex)
+        const p = Cheats.parse(row.name, text, pv.state, pv.dex, pv.moves)
         if (p.error) { said(p.error); return false }
         const err = pv.act("cheat:" + row.name, p.a, p.b)
         said(err || row.title + ": done")
