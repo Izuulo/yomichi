@@ -25,7 +25,7 @@ function row(e) {
         return { title: "Image", subtitle: e.w + "×" + e.h + " · " + String(e.mime).toUpperCase() + " · " + e.size,
                  icon: "image-x-generic" }
     const t = String(e.text || "").trim()
-    return { title: t || "(blank)", subtitle: "Text", icon: "edit-paste" }
+    return { title: t || "(blank)", subtitle: "Text", icon: "text-x-generic" }
 }
 
 // "2 lines · 5 chars" for the full decoded text (a trailing newline doesn't start a line).

@@ -141,6 +141,7 @@ ShellRoot {
         readonly property var manifests: root.manifests
         // A plugin's own Provider (its face uses it to reach the state the provider owns); null when it has none.
         function provider(id) { return root.providers[id] || null }
+        readonly property var selectedItem: root.selectedItem   // the highlighted row (a Bar.qml acting on it)
         function saveSettings(next) { root.saveSettings(next) }
         readonly property var hyprBindList: root.hyprBindList
         readonly property string hyprError: root.hyprError
