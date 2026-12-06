@@ -2,9 +2,10 @@
 
 # yoru 夜
 
-**A whole desktop, written from scratch.** yoru is a Hyprland shell built in Quickshell: a menubar whose pills
-drop into panels, a Spotlight that searches everything and unfolds into full-size faces, Mission Control,
-a lock screen that is also the login screen, and one wallpaper that recolours all of it.
+**A Hyprland desktop, its shell built by hand.** yoru's own Quickshell pieces are a menubar whose pills drop
+into panels, a Spotlight that searches everything and unfolds into full-size faces, Mission Control, and a lock screen
+that is also the login screen. Around them sit configs and themes for well-known apps and two forks, and one wallpaper
+recolours all of it.
 
 [![CachyOS](https://img.shields.io/badge/CachyOS%20%2F%20Arch-1793D1?style=for-the-badge&logo=archlinux&logoColor=white)](https://cachyos.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland_0.57+-58E1FF?style=for-the-badge&logo=hyprland&logoColor=black)](https://hypr.land)
