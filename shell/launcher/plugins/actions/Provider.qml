@@ -10,6 +10,8 @@ ProviderBase {
     readonly property var all: [
         { key: "lock", icon: "system-lock-screen", title: "Lock Screen", words: "lock", glyph: 0xF033E, argv: [scripts + "lock.sh"] },
         { key: "suspend", icon: "xfsm-suspend", title: "Suspend", words: "sleep", glyph: 0xF0904, argv: ["systemctl", "suspend"] },
+        { key: "peek", icon: "user-desktop", title: "Peek at Desktop", words: "show desktop hide windows wallpaper minimise minimize", glyph: 0xF01C4,
+          argv: ["hyprctl", "eval", "peek_desktop()"], delay: true },
         { key: "theme", icon: "preferences-desktop-theme", title: "Toggle Theme", words: "mono wallpaper colours colors dark", glyph: 0xF03D8,
           argv: [api.home + "/.local/bin/theme-mode", "toggle"] },
         { key: "wall-random", icon: "preferences-desktop-wallpaper", title: "Random Wallpaper", words: "wallpaper background", glyph: 0xF0E09,

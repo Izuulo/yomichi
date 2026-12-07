@@ -448,6 +448,37 @@ end
 bind("SUPER + TAB", hl.dsp.global("quickshell:overview"))   -- Mission Control (qs -c overview daemon; scripts/overview.sh starts it by hand)
 bind("SUPER + K", toggle_link)   -- link / unlink the two monitors' workspaces (toast says which)
 toggle_workspace_link = toggle_link   -- global, so scripts can run: hyprctl eval "toggle_workspace_link()"
+-- Peek at the desktop: every monitor jumps to its own empty workspace so only the wallpaper shows; again puts
+-- each monitor back. No window moves, so tiling layouts come back exactly. Anything opened while peeking is
+-- carried back with you. Global so Spotlight ("> Peek at Desktop") can run: hyprctl eval "peek_desktop()"
+local PEEK = { [MAIN] = "peek-main", [SIDE] = "peek-side" }
+local peek_saved = {}
+for mon, name in pairs(PEEK) do hl.workspace_rule({ workspace = "name:" .. name, monitor = mon }) end
+function peek_desktop()
+    local peeking = false
+    for mon, name in pairs(PEEK) do
+        local m = hl.get_monitor(mon)
+        if m and m.active_workspace and m.active_workspace.name == name then peeking = true end
+    end
+    syncing = true
+    for mon, name in pairs(PEEK) do
+        local m = hl.get_monitor(mon)
+        local ws = m and m.active_workspace
+        if m and ws then
+            if not peeking then
+                peek_saved[mon] = ws.id
+                m:set_workspace("name:" .. name)
+            elseif ws.name == name and peek_saved[mon] then
+                for _, w in ipairs(ws:get_windows()) do
+                    hl.dispatch(hl.dsp.window.move({ workspace = peek_saved[mon], window = "address:" .. w.address, follow = false }))
+                end
+                m:set_workspace(peek_saved[mon])
+            end
+        end
+    end
+    syncing = false
+end
+bind("SUPER + H", peek_desktop)   -- peek at the desktop (hide all windows), again to bring them back
 bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))   -- next workspace
 bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))   -- previous workspace
 -- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor.
