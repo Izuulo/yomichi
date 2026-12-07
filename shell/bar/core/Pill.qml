@@ -23,9 +23,12 @@ Item {
 
     implicitWidth: row.implicitWidth + padL + padR
     implicitHeight: 28
-    width: implicitWidth
+    // The bar's slot sizes from slotWidth, not width: its Loader writes the layout's width back into the pill,
+    // which broke a `width:` binding mid-animation and froze the pill narrower than its content.
+    property real slotWidth: implicitWidth
+    Behavior on slotWidth { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+    width: slotWidth
     height: implicitHeight
-    Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
 
     Component.onCompleted: Ui.register(moduleId, screenName, pill)
     Component.onDestruction: Ui.unregister(moduleId, screenName, pill)
