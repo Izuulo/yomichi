@@ -313,7 +313,7 @@ hl.window_rule({ match = { class = "^(com.gabm.satty)$" }, float = true, center 
 hl.window_rule({ match = { class = "^(kdesystemsettings|systemsettings)$" }, opacity = "0.94 0.94" })   -- kitty-like glass (Dolphin gets it from Kvantum KittyGlass instead)
 hl.window_rule({ match = { class = "^(brave-browser)$" }, opacity = "0.90 0.82" })   -- glass like kitty (0.82 unfocused), a bit more solid while focused (colours: ~/.config/brave-theme, matugen)
 hl.window_rule({ match = { class = "^(obsidian|md\\.obsidian\\.Obsidian)$" }, opacity = "0.82 0.75" })   -- glass like kitty (0.82 focused, 0.75 unfocused) (colours: Obsidian theme "Kitty", matugen)
-hl.window_rule({ match = { class = "^(spotifast)$" }, opacity = "0.88 0.82" })   -- glass like kitty (theme alpha flickered: keep the Spotifast theme opaque, colours: matugen templates/spotifast.json)
+hl.window_rule({ match = { class = "^(spotifast)$" }, opacity = "0.78 0.72" })   -- glass like kitty (theme alpha flickered: keep the Spotifast theme opaque, colours: matugen templates/spotifast.json)
 -- ...but solid while watching video: opacity is per window, so go opaque when the active tab is a video site
 -- (rules re-check on title change), when Brave is fullscreen, and for the picture-in-picture window.
 hl.window_rule({ name = "brave-video-opaque", match = { class = "^(brave-browser)$", title = ".* - (Twitch|YouTube|Netflix|Crunchyroll|Disney\\+|Prime Video) - Brave$" }, opacity = "1.0 1.0" })
