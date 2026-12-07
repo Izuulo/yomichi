@@ -31,8 +31,10 @@ PanelWindow {
         // centred on the text field: a plugin bar (BarHost) grows to the left and right of it
         x: Math.round((win.width - width + panel.rightInset - panel.leftInset) / 2)
         // "center": the bar sits mid-screen and results unfold below it, so it doesn't jump as they arrive.
-        y: win.sp.settings.appearance.position === "center" ? Math.round((win.height - panel.barH) / 2)
-                                                            : Math.round(win.height * 0.22)
+        // A tall panel (a plugin face asking for most of the screen) is centred instead, so it never runs off the bottom.
+        y: Math.min(win.sp.settings.appearance.position === "center" ? Math.round((win.height - panel.barH) / 2)
+                                                                     : Math.round(win.height * 0.22),
+                    Math.max(0, Math.round((win.height - height) / 2)))
         opacity: win.p
         scale: 0.96 + 0.04 * win.p
         transformOrigin: Item.Top
