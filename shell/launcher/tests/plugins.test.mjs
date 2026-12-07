@@ -7,11 +7,13 @@ test("normalize fills defaults", () => {
   const r = P.normalize("/p/apps", { id: "apps", name: "Applications" })
   assert.equal(r.ok, true)
   assert.deepStrictEqual(plain(r.manifest), { id: "apps", dir: "/p/apps", name: "Applications", section: "Applications",
-    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, prefixFace: false, bar: false, icon: "", glyph: "", faceTitle: "Applications", hint: "", sections: [] })
+    prefix: "", keywords: [], order: 50, weight: 1, provider: true, preview: false, face: false, prefixFace: false, bar: false, dock: false, icon: "", glyph: "", faceTitle: "Applications", hint: "", sections: [] })
 })
 test("normalize keeps a prefix bar", () => {
   assert.equal(P.normalize("/p/party", { id: "party", prefix: ":", bar: true }).manifest.bar, true)
   assert.equal(P.normalize("/p/party", { id: "party", bar: "yes" }).manifest.bar, false)
+  assert.equal(P.normalize("/p/party", { id: "party", dock: true }).manifest.dock, true)
+  assert.equal(P.normalize("/p/party", { id: "party", dock: "yes" }).manifest.dock, false)
 })
 test("normalize rejects bad ids and long prefixes", () => {
   assert.equal(P.normalize("/p", { id: "Bad Id" }).ok, false)
