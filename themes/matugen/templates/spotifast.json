@@ -1,8 +1,8 @@
 {
   "base": "dark",
   "colors": {
-    "window": "{{colors.surface.default.hex}}",
-    "panel": "{{colors.surface_container_low.default.hex}}",
+    "window": "{{colors.surface.default.hex}}c0",
+    "panel": "{{colors.surface_container_low.default.hex}}c0",
     "surface": "{{colors.surface_container.default.hex}}",
     "surface_hover": "{{colors.surface_container_high.default.hex}}",
     "surface_active": "{{colors.surface_container_highest.default.hex}}",
