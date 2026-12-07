@@ -95,3 +95,9 @@ post_hook   = "~/.config/matugen/obsidian/sync.sh"
 input_path  = "~/.config/matugen/templates/wooting.json"
 output_path = "~/.cache/yomichi/wooting.json"
 post_hook   = "~/.local/bin/wooting-sync apply >/dev/null 2>&1 || true"
+
+# Spotifast: watches its themes folder and retints live. Pick "Yomichi" in Settings > Appearance > Theme
+# (custom_theme = "Yomichi.json" in ~/.config/spotifast/settings.json).
+[templates.spotifast]
+input_path  = "~/.config/matugen/templates/spotifast.json"
+output_path = "~/.config/spotifast/themes/Yomichi.json"
