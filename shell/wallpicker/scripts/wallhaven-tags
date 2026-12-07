@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Tag downloaded Wallhaven wallpapers with their Wallhaven tags.
+
+  wallhaven-tags [--query WORDS] [--wait SECONDS] ID [ID...]
+
+The picker saves downloads as wallhaven-<id>.<ext> and the daemon turns them into
+.webp, so the name says nothing about the picture and the search can't find it.
+For each id this fetches https://wallhaven.cc/api/v1/w/<id>, takes its tag names
+(lower-case, e.g. "frieren", "sousou no frieren"), adds the search words the
+picture was found with, merges them with any tags it already has, and saves them
+through the daemon (`skwd wall update_analysis`) with analyzed_by "wallhaven".
+Ollama only tags wallpapers that have no tags, so it leaves these alone.
+
+--wait: how long to wait for the daemon to list a fresh download (default 60 s).
+Prints one JSON line per tagged wallpaper: {"key": ..., "tags": [...]}.
+Exit 0 when every id was tagged or is gone from Wallhaven (404, marked done so it
+isn't retried); 1 when some failed (network, daemon) and are worth retrying.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+API = "https://wallhaven.cc/api/v1/w/"
+UA = "skwd-wall"
+GAP = 1.4  # Wallhaven allows 45 API calls a minute
+
+
+def build_tags(api_data, query, existing):
+    """Wallhaven tag names + the search words, after the tags it already has."""
+    out, seen = [], set()
+
+    def add(t):
+        t = " ".join(str(t or "").lower().split())
+        if t and t not in seen:
+            seen.add(t)
+            out.append(t)
+
+    for t in existing or []:
+        add(t)
+    q = (query or "").strip()
+    # "@user" and "id:123" are Wallhaven search syntax, not words about the picture
+    if q and not q.startswith("@") and not q.lower().startswith("id:"):
+        add(q)
+    for t in (api_data or {}).get("tags") or []:
+        add(t.get("name") if isinstance(t, dict) else t)
+    return out
+
+
+def safe_id(s):
+    return "".join(c for c in str(s) if c.isalnum())
+
+
+def api_key():
+    cfg = os.environ.get("SKWD_WALL_CONFIG") or os.path.expanduser("~/.config/skwd-wall")
+    try:
+        with open(os.path.join(cfg, "config.json")) as f:
+            return (json.load(f).get("wallhaven") or {}).get("apiKey") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def fetch(wid, key):
+    """Wallhaven's data for one id; None when it doesn't exist (404)."""
+    req = urllib.request.Request(API + wid, headers={"User-Agent": UA})
+    if key:
+        req.add_header("X-API-Key", key)  # a header, so the key stays out of logs
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r).get("data") or {}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def skwd(cmd, params=None):
+    args = ["skwd"] + cmd.split() + ([json.dumps(params)] if params is not None else [])
+    r = subprocess.run(args, capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        raise RuntimeError("skwd %s: %s" % (cmd, (r.stderr or r.stdout).strip()))
+    return r.stdout
+
+
+def find_item(wid):
+    stem = "wallhaven-" + wid
+    for it in json.loads(skwd("wall list")).get("wallpapers") or []:
+        name = it.get("name") or ""
+        if it.get("type") == "static" and name.rsplit(".", 1)[0] == stem:
+            return it
+    return None
+
+
+def wait_item(wid, wait):
+    end = time.monotonic() + wait
+    while True:
+        it = find_item(wid)
+        if it or time.monotonic() >= end:
+            return it
+        time.sleep(1)
+
+
+def parse_tags(raw):
+    if isinstance(raw, list):
+        return raw
+    try:
+        v = json.loads(raw or "[]")
+        return v if isinstance(v, list) else []
+    except ValueError:
+        return []
+
+
+def main(argv):
+    query, wait, ids = "", 60.0, []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--query" and i + 1 < len(argv):
+            query = argv[i + 1]; i += 2; continue
+        if a == "--wait" and i + 1 < len(argv):
+            wait = float(argv[i + 1]); i += 2; continue
+        if a in ("-h", "--help"):
+            print(__doc__.strip()); return 0
+        ids.append(safe_id(a)); i += 1
+    ids = [w for w in ids if w]
+    if not ids:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+
+    key, failed = api_key(), 0
+    for n, wid in enumerate(ids):
+        if n:
+            time.sleep(GAP)
+        try:
+            item = wait_item(wid, wait)
+            if not item:
+                print("wallhaven-tags: %s not in the daemon's list" % wid, file=sys.stderr)
+                failed += 1
+                continue
+            existing = parse_tags(item.get("tags"))
+            data = fetch(wid, key)
+            tags = build_tags(data, query, existing) if data is not None else existing
+            skwd("wall update_analysis", {"key": item["key"], "tags": json.dumps(tags),
+                                          "analyzed_by": "wallhaven"})
+            print(json.dumps({"key": item["key"], "tags": tags}), flush=True)
+        except Exception as e:  # network or daemon trouble: leave it for the next run
+            print("wallhaven-tags: %s: %s" % (wid, e), file=sys.stderr)
+            failed += 1
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

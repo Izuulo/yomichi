@@ -1,0 +1,114 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import "qml"
+import "qml/services"
+import "qml/wallpaper"
+import "qml/minimal"
+
+// Offscreen render of the minimal picker to a PNG (tests/preview/run.sh; lives at repo root so qs can resolve qml/).
+// Never applies anything: MinimalScene.previewMode is on.
+ShellRoot {
+  id: root
+  readonly property string outFile: Quickshell.env("SKWD_MINIMAL_PREVIEW_OUT") || "/tmp/skwd-minimal-preview.png"
+  readonly property string state: Quickshell.env("SKWD_MINIMAL_PREVIEW_STATE") || ""
+  readonly property int pw: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_W") || "2560")
+  readonly property int ph: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_H") || "1440")
+
+  MatugenColors { id: mc; filePath: Config.resolvePath(Config.minimalUi.colorsFile) }
+
+  WallhavenService { id: wh; wallpaperDir: Config.wallpaperDir; apiKey: "" }
+  SteamWorkshopService { id: sw; weDir: Config.weDir; apiKey: "" }
+
+  property bool started: false
+  readonly property var whRef: wh
+  readonly property var swRef: sw
+  Loader {
+    active: Config.configLoaded
+    sourceComponent: Component {
+      FloatingWindow {
+        id: win
+        implicitWidth: root.pw
+        implicitHeight: root.ph
+        color: "black"
+        visible: true
+
+        WallpaperSelectorService {
+          id: svc
+          scriptsDir: Config.scriptsDir
+          homeDir: Config.homeDir
+          wallpaperDir: Config.wallpaperDir
+          videoDir: Config.videoDir
+          cacheBaseDir: Config.cacheDir
+          weDir: Config.weDir
+          weAssetsDir: Config.weAssetsDir
+          showing: true
+          onRequestFilterUpdate: commitFilteredModel()
+          onModelUpdated: if (!shotTimer.running && !root.started) { root.started = true; shotTimer.restart() }
+          Component.onCompleted: startCacheCheck()
+        }
+
+        // stands in for the real desktop (the picker itself is transparent on Hyprland)
+        Backdrop {
+          anchors.fill: parent
+          colors: mc
+          item: scene.currentPath ? { type: scene.currentType, path: scene.currentPath, thumb: "" } : null
+          tint: 0
+        }
+
+        MinimalScene {
+          id: scene
+          anchors.fill: parent
+          colors: mc
+          service: svc
+          whService: root.whRef
+          swService: root.swRef
+          previewMode: true
+        }
+
+        Timer { id: fallback; interval: 8000; running: true; onTriggered: if (!root.started) { root.started = true; shotTimer.restart() } }
+        Timer {
+          id: shotTimer
+          interval: 1500
+          onTriggered: {
+            var s = root.state
+            if (s === "filter" || s === "audio" || s === "settings") scene.panel = s
+            else if (s === "wallhaven" || s === "steam" || s === "effects" || s === "advanced") scene.sheet = s
+            else if (s === "menu" || s === "flip") {
+              var it = scene.plain(scene.model.get(Math.min(2, scene.model.count - 1)))
+              menuTimer.it = it
+              menuTimer.start()
+            } else if (s === "monitors" || s === "monitors-video") {
+              var want = s === "monitors" ? "static" : "video"
+              var pick = null
+              for (var i = 0; i < scene.model.count && !pick; i++) if (scene.model.get(i).type === want) pick = scene.plain(scene.model.get(i))
+              scene.openMonitorSheet(pick || scene.plain(scene.model.get(0)))
+            } else if (s === "scrolled") {
+              scene.forceActiveFocus()
+            }
+            grabTimer.restart()
+          }
+        }
+        Timer {
+          id: menuTimer
+          property var it
+          interval: 10
+          onTriggered: {
+            var i = Math.min(2, scene.model.count - 1)
+            if (scene.view) scene.view.currentIndex = i
+            scene.flipCurrent()
+          }
+        }
+        Timer {
+          id: grabTimer
+          interval: parseInt(Quickshell.env("SKWD_PREVIEW_SHOT_DELAY") || "1500")
+          onTriggered: scene.grabToImage(function(r) {
+            var ok = r.saveToFile(root.outFile)
+            console.log("PREVIEW " + (ok ? "saved " : "FAILED ") + root.outFile + " items=" + svc.filteredModel.count)
+            Qt.quit()
+          })
+        }
+      }
+    }
+  }
+}

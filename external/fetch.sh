@@ -6,11 +6,10 @@ get() {  # get <dir> <url> <branch>
   if [ -d "$X/$1/.git" ]; then
     local cur remote
     cur=$(git -C "$X/$1" branch --show-current)
-    remote=$(git -C "$X/$1" config --get "branch.$cur.remote" 2>/dev/null || true)  # the branch's own remote (skwd-wall's tracks "fork")
+    remote=$(git -C "$X/$1" config --get "branch.$cur.remote" 2>/dev/null || true)  # the branch's own remote
     git -C "$X/$1" fetch -q --tags "${remote:-origin}" && echo "  $1: fetched ${remote:-origin} (on ${cur:-detached HEAD})"
   else git clone -q -b "$3" "$2" "$X/$1" && echo "  $1: cloned $3"; fi
 }
-get skwd-wall https://github.com/Izuulo/skwd-wall-minimal.git custom
 get luciole   https://github.com/noctalia-dev/luciole.git     main
 # The kitty-glass patch only applies on the v1.0.0 tag, so the branch is cut from there, not from main's tip.
 if ! git -C "$X/luciole" rev-parse -q --verify kitty-glass >/dev/null; then

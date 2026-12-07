@@ -3,13 +3,13 @@
 #   ./install.sh all | <component>...   link/copy those components (replaced files go to ~/.yomichi-backup/<time>/)
 #   ./install.sh --check                list live paths that no longer point into this repo
 #   ./install.sh --list                 list components
-# Components: bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external
+# Components: bar launcher lockscreen greeter overview wallpicker lumen themes config bin home wallpapers external
 # YOMICHI_NO_ACTIONS=1 skips the build/system steps (lumen build, fetching forks, gsettings, rsync of wallpapers).
 set -euo pipefail
 Y=$(cd "$(dirname "$0")" && pwd)
 BK=${YOMICHI_BACKUP:-$HOME/.yomichi-backup/$(date +%Y%m%d-%H%M%S)}
 FAILED=0
-ORDER="bar launcher lockscreen greeter overview lumen themes config bin home wallpapers external"
+ORDER="bar launcher lockscreen greeter overview wallpicker lumen themes config bin home wallpapers external"
 
 # component  path-in-repo  path-under-$HOME   (live symlinks: edits in the repo are live)
 links() {
@@ -41,8 +41,8 @@ config   local/share/applications/nvim.desktop .local/share/applications/nvim.de
 home     home/.Xresources                .Xresources
 home     home/.icons/default             .icons/default
 home     home/.icons/WhiteSur-cursors    .icons/WhiteSur-cursors
-external systemd/skwd-daemon.service.d   .config/systemd/user/skwd-daemon.service.d
-external systemd/skwd-wallfx.service     .config/systemd/user/skwd-wallfx.service
+wallpicker systemd/skwd-daemon.service.d .config/systemd/user/skwd-daemon.service.d
+wallpicker systemd/skwd-wallfx.service   .config/systemd/user/skwd-wallfx.service
 EOT
 }
 
@@ -94,8 +94,8 @@ actions() {  # build/system steps; skipped with YOMICHI_NO_ACTIONS=1
     lumen)    (cd "$Y/apps/lumen" && scripts/lumen-install) ;;
     home)     gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true ;;
     wallpapers) mkdir -p "$HOME/Pictures/Wallpapers" && rsync -a "$Y/wallpapers/" "$HOME/Pictures/Wallpapers/" && echo "  wallpapers synced" ;;
-    external) "$Y/external/fetch.sh" &&
-              echo "  then: systemctl --user daemon-reload && systemctl --user restart skwd-daemon skwd-wallfx" ;;
+    wallpicker) echo "  then: systemctl --user daemon-reload && systemctl --user restart skwd-daemon skwd-wallfx" ;;
+    external) "$Y/external/fetch.sh" ;;
   esac
 }
 

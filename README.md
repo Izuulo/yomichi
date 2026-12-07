@@ -54,7 +54,7 @@ Brave and Spotify themed to match, and Kvantum glass for the Qt apps that remain
 it and rewrites the colours of Hyprland, the menubar, Spotlight, the lock and login screens, kitty, Neovim, mako,
 fuzzel, rofi, Luciole, cava, fastfetch, Brave and Spotify. Open apps reload live; nothing restarts.
 <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>W</kbd> picks a random wallpaper,
-<kbd>Alt</kbd> <kbd>X</kbd> opens the [skwd-wall](https://github.com/liixini/skwd-wall) picker, and a static
+<kbd>Alt</kbd> <kbd>X</kbd> opens the wallpaper picker (`shell/wallpicker`, based on [skwd-wall](https://github.com/liixini/skwd-wall)), and a static
 wallpaper fades in by tracing its subject's outline first. <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>T</kbd> swaps the
 wallpaper colours for monochrome and back.
 
@@ -77,13 +77,13 @@ xargs -a packages/flatpak.txt flatpak install -y flathub
 ```
 
 **What it touches.** `install.sh` symlinks each piece into place (`~/.config/<app>` points into the repo, so an
-edit in `~/yomichi` is live), builds Lumen and clones the two forks in `external/`. Anything it replaces is moved to
+edit in `~/yomichi` is live), builds Lumen and clones the Luciole fork into `external/`. Anything it replaces is moved to
 `~/.yomichi-backup/<time>/` first.
 
 | | |
 |---|---|
 | `./install.sh all` | everything |
-| `./install.sh bar` | one piece: `bar`, `launcher`, `lockscreen`, `greeter`, `overview`, `lumen`, `themes`, `config`, `bin`, `home`, `wallpapers`, `external` |
+| `./install.sh bar` | one piece: `bar`, `launcher`, `lockscreen`, `greeter`, `overview`, `wallpicker`, `lumen`, `themes`, `config`, `bin`, `home`, `wallpapers`, `external` |
 | `./install.sh --list` | the pieces and what each links |
 | `./install.sh --check` | links that don't point into the repo |
 
@@ -140,7 +140,7 @@ Linked files are live, so a pull is the update. A new piece needs `./install.sh 
 | Terminal and shell | kitty, fish, starship | `config/kitty`, `config/fish` |
 | Editor | LazyVim | `config/nvim` |
 | Files | Luciole, with a glass patch | `external/luciole`, `patches/` |
-| Wallpapers | skwd-wall fork, matugen | `external/skwd-wall`, `wallpapers/` |
+| Wallpapers | wallpicker (based on skwd-wall v1), matugen | `shell/wallpicker`, `wallpapers/` |
 | Notifications | mako | `config/mako` |
 | Scripts | own helpers for `~/.local/bin` | `bin/` |
 
@@ -151,14 +151,14 @@ Linked files are live, so a pull is the update. A new piece needs `./install.sh 
 **MIT**, see [LICENSE](LICENSE). Use any piece in your own setup, keep the notice.
 
 Some parts carry their own licence: `config/nvim` started from the LazyVim starter (Apache-2.0, its `LICENSE` is
-kept), and the Orion cava shaders in `config/cava/shaders` are MIT by rezky_nightky. The forks in `external/` are not
-part of this repo and keep their upstream licences.
+kept), and the Orion cava shaders in `config/cava/shaders` are MIT by rezky_nightky. `shell/wallpicker` is based on skwd-wall (MIT, its `LICENSE` is kept) and its
+`wallfx/` is GPL-3.0 (its own `LICENSE`). The fork in `external/` is not part of this repo and keeps its upstream licence.
 
 ## Credits
 
 - [Hyprland](https://hypr.land) · [Quickshell](https://quickshell.org): the compositor and the toolkit everything is built on
 - [matugen](https://github.com/InioX/matugen): palettes from wallpapers
-- [skwd-wall](https://github.com/liixini/skwd-wall) by liixini: the wallpaper picker this fork is based on
+- [skwd-wall](https://github.com/liixini/skwd-wall) by liixini: the wallpaper picker `shell/wallpicker` is based on
 - [Luciole](https://github.com/noctalia-dev/luciole) by noctalia: the file manager
 - [pocket-dots](https://github.com/diegoMalagrida/pocket-dots) by diegoMalagrida: the outline-first wallpaper transition is a port of theirs
 - [LazyVim](https://github.com/LazyVim/LazyVim) · [Catppuccin](https://catppuccin.com) · [starship](https://starship.rs) · [cava](https://github.com/karlstav/cava)

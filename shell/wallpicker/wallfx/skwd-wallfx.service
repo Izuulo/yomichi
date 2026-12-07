@@ -1,0 +1,16 @@
+# Draws skwd-wall's wallpaper transitions (wallfx/ in the skwd-wall fork).
+# Install: cp to ~/.config/systemd/user/ && systemctl --user enable --now skwd-wallfx
+# Off without uninstalling: "paper": {"wallfx": false} in ~/.config/skwd-wall/config.json
+[Unit]
+Description=skwd-wall wallpaper transitions (wallfx)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/quickshell -p %h/yomichi/shell/wallpicker/wallfx/shell.qml
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
