@@ -7,6 +7,14 @@ gsr() { env -u LD_PRELOAD -u LD_LIBRARY_PATH flatpak run --command=gsr-ui-cli co
 # polling of the Wooting keyboard (winedevice.exe was burning ~6% of a core on it).
 export PROTON_USE_XALIA=0 PROTON_DISABLE_HIDRAW=0x31E3/0x1342
 
+# 4:3 stretched: while ~/.config/finals-43 exists, run the game inside gamescope at
+# 1920x1440 (the largest 4:3 that fits 1440p) stretched to the 2560x1440 360 Hz panel.
+# Gamescope is a compositor outside the game process, so anti-cheat never sees it.
+# Turn it off with: rm ~/.config/finals-43
+if [ -e "$HOME/.config/finals-43" ]; then
+  set -- gamescope -w 1920 -h 1440 -W 2560 -H 1440 -r 360 -S stretch -f --force-grab-cursor -- "$@"
+fi
+
 # Replay already off: leave it off afterwards too.
 pgrep -f 'gpu-screen-recorder .*-replay-storage' >/dev/null || exec game-performance "$@"
 
