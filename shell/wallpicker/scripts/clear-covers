@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Stop wallpaper renderers that skwd-daemon (upstream r93) forgets to stop.
+
+  clear-covers static|video|we [OUTPUT...]     (no outputs = every screen)
+
+Two daemon gaps leave an old wallpaper drawn on top of the new one:
+  * With paper.engine "awww", static and video applies never stop
+    linux-wallpaperengine, so a scene keeps covering the new wallpaper.
+  * Workshop *video* items are started as bare `skwd-paper OUT file.mp4`
+    processes the daemon doesn't track, so no later apply ever stops them.
+
+static/video: stop both on the target outputs. we: stop only the untracked
+Workshop video players (the daemon restarts linux-wallpaperengine itself).
+linux-wallpaperengine is one process for all its screens, so it is only
+stopped when every screen it draws on is a target.
+"""
+import os
+import signal
+import sys
+
+WORKSHOP = "/steamapps/workshop/content/431960/"
+
+
+def procs():
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if argv:
+            yield int(pid), argv
+
+
+def main(argv):
+    if not argv or argv[0] not in ("static", "video", "we"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    kind, targets = argv[0], set(argv[1:])
+    everywhere = not targets or "*" in targets
+
+    def hits(out):
+        return everywhere or out == "*" or out in targets
+
+    for pid, args in procs():
+        exe = os.path.basename(args[0])
+        if exe == "skwd-paper" and len(args) >= 3 and WORKSHOP in args[2]:
+            if hits(args[1]):
+                os.kill(pid, signal.SIGKILL)
+        elif kind != "we" and exe == "linux-wallpaperengine":
+            screens = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--screen-root"]
+            if everywhere or all(s in targets for s in screens):
+                os.kill(pid, signal.SIGKILL)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

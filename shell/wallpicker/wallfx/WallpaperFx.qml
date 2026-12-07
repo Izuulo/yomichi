@@ -1,0 +1,280 @@
+// WallpaperFx.qml — wallpaper transitions drawn by Quickshell instead of awww.
+//
+// Ported from pocket-dots by diegoMalagrida (GPL-3.0, see LICENSE in this
+// folder): https://github.com/diegoMalagrida/pocket-dots
+// (home/.config/quickshell/WallpaperFx.qml @ f1480297).
+//
+//   contagio  colonies land at random places and eat through the old wallpaper
+//             in crisp 4 px cells, each burning for an instant in the new
+//             wallpaper's most vivid colour.
+//   perfil    when the new wallpaper has a character: a thin line draws its
+//             outline, it fills in, and the rest of the image spreads out of it.
+//
+// HAND-OVER WITH AWWW. awww stays the wallpaper; this layer only exists for the
+// length of a change, on the Bottom layer (above awww, below windows):
+//   1. load both images and the maps off the main thread;
+//   2. start the transition and fade in over awww. At t≈0 the transition IS
+//      the old wallpaper, so the fade is invisible;
+//   3. once covered, switch awww instantly (transition none) underneath, then
+//      tell skwd-daemon (matugen, events, state) — its own awww transition then
+//      runs new→new, which is invisible;
+//   4. the transition ends on the new image, which awww now shows too;
+//   5. fade out and release the textures.
+// If anything fails to load within 2.5 s, the daemon applies the wallpaper on
+// its own: the wallpaper must change even if the effect can't be shown.
+//
+// IPC (wallfx/wallfx apply calls it):
+//   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
+//     KIND     contagio | perfil
+//     EMBER    #rrggbb, the new image's most vivid colour (contagion edge)
+//     INK      #rrggbb, its lightest tone (the outline)
+//     OLDS     JSON {"DP-1": "/old/path", ...} — what awww shows now, per output
+//     OUTPUTS  comma-separated outputs to change, or "" for all
+//     EXTRA    JSON of more wall.apply params for the daemon (neighbors, screens)
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import QtQuick
+
+Scope {
+    id: root
+
+    readonly property string helper: Qt.resolvedUrl("wallfx").toString().replace(/^file:\/\//, "")
+
+    // ─── tuning (`ipc call wallfx tune KEY VALUE`) ───
+    property int msContagio: 1800
+    property int msPerfil: 2000
+    property int msFade: 130
+    property real glow: 0.9
+    property real lineW: 1.5
+
+    // ─── one change ───
+    property string newPath: ""
+    property var oldPaths: ({})
+    property var outputs: []          // [] = every screen
+    property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
+    property string kind: "contagio"
+    property string fieldPath: ""
+    property string linePath: ""
+    // idle → loading → run (→ held, until awww has switched) → fadeout → idle
+    property string phase: "idle"
+    property real t: 0
+    property real fade: 0
+    property bool swapped: false
+    property int gen: 0
+    property int swapGen: -1
+    property color ember: "orange"
+    property color ink: "white"
+    property real seed: 0
+    property int readyCount: 0
+    readonly property int screenCount: screens.instances.length
+    readonly property bool active: phase !== "idle"
+
+    // The phase, for the picker (it can keep the windows away until we are done).
+    // Not atomic: a rename would leave a watcher on the old file.
+    FileView { id: stateFile; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/skwd-wallfx.state"; atomicWrites: false }
+    onPhaseChanged: stateFile.setText(root.phase)
+    Component.onCompleted: stateFile.setText(root.phase)
+
+    function lifted(c) {
+        // the burning edge has to light up even when the colour is dark
+        return Qt.hsla(c.hslHue, Math.max(c.hslSaturation, 0.55),
+                       Math.min(Math.max(c.hslLightness, 0.62), 0.82), 1)
+    }
+    function covers(name) { return root.outputs.length === 0 || root.outputs.indexOf(name) >= 0 }
+
+    function prepare(n, k, f, l, em, ik, olds, outs, ex) {
+        if (root.active) root.finish()
+        root.newPath = n
+        root.kind = k === "perfil" ? "perfil" : "contagio"
+        root.fieldPath = f; root.linePath = l || f
+        try { root.oldPaths = JSON.parse(olds || "{}") } catch (e) { root.oldPaths = {} }
+        root.outputs = (outs || "").split(",").filter(s => s !== "")
+        root.extra = ex || "{}"
+        root.ember = root.lifted(Qt.color(em || "orange"))
+        root.ink = Qt.color(ik || "white")
+        root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
+        root.gen++
+        root.phase = "loading"
+        watchdog.restart()
+    }
+    function screenReady() {
+        if (root.phase !== "loading") return
+        root.readyCount++
+        if (root.readyCount < root.screenCount) return
+        watchdog.stop()
+        root.go()
+    }
+    function go() {
+        if (root.phase !== "loading") return
+        root.seed = Math.random() * 100
+        root.phase = "run"
+        run.duration = root.kind === "perfil" ? root.msPerfil : root.msContagio
+        run.restart()
+        fadeIn.restart()
+    }
+    // Uncover only when the transition has ended AND awww shows the new one.
+    function maybeFinish() {
+        if (run.running) return
+        if (!root.swapped) { root.phase = "held"; watchdog.restart(); return }
+        root.phase = "fadeout"
+        fadeOut.restart()
+    }
+    function outputArgs() {
+        return root.outputs.length ? ["--outputs", root.outputs.join(",")] : []
+    }
+    function swap() {
+        root.swapGen = root.gen
+        awww.command = ["awww", "img"].concat(root.outputArgs(), ["--transition-type", "none", root.newPath])
+        awww.running = true
+    }
+    // The daemon still does the "apply": state, matugen, skwd.wall.applied.
+    function daemonApply(path) {
+        Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
+    }
+    function finish() {
+        fadeIn.stop(); run.stop(); fadeOut.stop(); watchdog.stop(); settle.stop()
+        root.phase = "idle"; root.fade = 0; root.t = 0
+        root.newPath = ""; root.fieldPath = ""; root.linePath = ""; root.oldPaths = ({})
+    }
+
+    NumberAnimation { id: fadeIn; target: root; property: "fade"; from: 0; to: 1
+        duration: root.msFade; easing.type: Easing.OutQuad
+        onFinished: root.swap() }
+    // `t` is time, linear; the shader eases each phase itself.
+    NumberAnimation { id: run; target: root; property: "t"; from: 0; to: 1
+        easing.type: Easing.Linear
+        onFinished: root.maybeFinish() }
+    NumberAnimation { id: fadeOut; target: root; property: "fade"; from: 1; to: 0
+        duration: root.msFade; easing.type: Easing.OutQuad
+        onFinished: root.finish() }
+
+    // `ipc call wallfx stats`: how the last transition actually ran.
+    property int statFrames: 0
+    property real statWorst: 0
+    property string lastStats: ""
+    FrameAnimation {
+        running: root.phase === "run"
+        onRunningChanged: if (running) { root.statFrames = 0; root.statWorst = 0 }
+                          else if (root.statFrames > 0)
+                              root.lastStats = root.kind + ": " + root.statFrames + " frames in "
+                                  + run.duration + " ms (" + Math.round(root.statFrames * 1000 / run.duration)
+                                  + " fps), worst " + Math.round(root.statWorst * 1000) + " ms"
+        onTriggered: { root.statFrames++; if (root.statFrames > 2) root.statWorst = Math.max(root.statWorst, frameTime) }
+    }
+
+    Process {
+        id: awww
+        // If awww did not switch, uncovering would bring the old one back:
+        // stop and let the daemon apply it its own way.
+        onExited: (code) => {
+            if (root.swapGen !== root.gen) return
+            const n = root.newPath
+            if (code === 0) { root.daemonApply(n); settle.restart(); return }
+            root.finish()
+            root.daemonApply(n)
+        }
+    }
+    // awww has the new image; give it a couple of frames to present it.
+    Timer { id: settle; interval: 40; onTriggered: { root.swapped = true; root.maybeFinish() } }
+
+    // Images never load → the daemon applies on its own; awww never answers →
+    // the layer (already showing the new wallpaper) steps aside anyway.
+    Timer {
+        id: watchdog; interval: 2500
+        onTriggered: {
+            const n = root.newPath, loading = root.phase === "loading"
+            root.finish()
+            if (loading && n) root.daemonApply(n)
+        }
+    }
+
+    IpcHandler {
+        target: "wallfx"
+        function play(newImg: string, kind: string, field: string, line: string,
+                      ember: string, ink: string, olds: string, outputs: string, extra: string): string {
+            root.prepare(newImg, kind, field, line, ember, ink, olds, outputs, extra); return "ok"
+        }
+        function state(): string { return root.phase }
+        function stats(): string { return root.lastStats }
+        function stop(): string { root.finish(); return "ok" }
+        function tune(key: string, value: string): string {
+            root[key] = Number(value)
+            return key + "=" + root[key]
+        }
+    }
+
+    Variants {
+        id: screens
+        model: Quickshell.screens.filter(s => root.covers(s.name))
+
+        PanelWindow {
+            id: win
+            required property var modelData
+            screen: modelData
+            visible: root.active
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region {}                       // clicks go through to the desktop
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "quickshell:wallfx"
+
+            // This output's current wallpaper; if awww had none, start from the new one.
+            readonly property string oldPath: root.oldPaths[modelData.name] || root.newPath
+            readonly property bool loaded: oldImg.status === Image.Ready && newImg.status === Image.Ready
+                && fieldImg.status === Image.Ready && lineImg.status === Image.Ready
+            onLoadedChanged: if (loaded) root.screenReady()
+
+            // Decoded at screen size (cover), not file size.
+            Image { id: oldImg; visible: false; asynchronous: true; cache: false
+                source: win.oldPath ? "file://" + win.oldPath : ""
+                sourceSize: Qt.size(win.width, win.height); fillMode: Image.PreserveAspectCrop }
+            Image { id: newImg; visible: false; asynchronous: true; cache: false
+                source: root.newPath ? "file://" + root.newPath : ""
+                sourceSize: Qt.size(win.width, win.height); fillMode: Image.PreserveAspectCrop }
+            // The maps hold numbers, not colours: contagion's are read texel by
+            // texel (no filtering), the outline's are interpolated on purpose.
+            Image { id: fieldImg; visible: false; asynchronous: true; cache: false
+                smooth: root.kind === "perfil"
+                source: root.fieldPath ? "file://" + root.fieldPath : "" }
+            Image { id: lineImg; visible: false; asynchronous: true; cache: false
+                source: root.linePath ? "file://" + root.linePath : "" }
+
+            // awww's "crop": scale to cover the screen, centred.
+            function crop(img) {
+                const iw = Math.max(img.implicitWidth, 1), ih = Math.max(img.implicitHeight, 1)
+                const s = Math.max(win.width / iw, win.height / ih)
+                const w = win.width / (iw * s), h = win.height / (ih * s)
+                return Qt.vector4d((1 - w) / 2, (1 - h) / 2, w, h)
+            }
+
+            ShaderEffect {
+                anchors.fill: parent
+                visible: win.loaded
+                opacity: root.fade
+                property var oldTex: oldImg
+                property var newTex: newImg
+                property var fieldTex: fieldImg
+                property var lineTex: lineImg
+                property real t: root.t
+                property real mode: root.kind === "perfil" ? 1 : 0
+                property real sw: win.width
+                property real sh: win.height
+                property real fw: Math.max(fieldImg.implicitWidth, 1)
+                property real fh: Math.max(fieldImg.implicitHeight, 1)
+                property real lw: Math.max(lineImg.implicitWidth, 1)
+                property real lh: Math.max(lineImg.implicitHeight, 1)
+                property real glow: root.glow
+                property real lineW: root.lineW
+                property real sdRange: 16
+                property real seed: root.seed
+                property vector4d cropOld: win.crop(oldImg)
+                property vector4d cropNew: win.crop(newImg)
+                property color ember: root.ember
+                property color ink: root.ink
+                fragmentShader: Qt.resolvedUrl("shaders/wallfx.frag.qsb")
+            }
+        }
+    }
+}
