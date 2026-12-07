@@ -1,8 +1,0 @@
-{ "id": "party", "name": "Party", "prefix": ":", "order": 60, "weight": 0.9,
-  "preview": true, "face": true, "bar": true, "faceTitle": "Party", "glyph": "󰐝",
-  "hint": "Find a Pokémon or a team member",
-  "keywords": ["party", "team", "pokemon", "pokémon", "pokedex", "pokédex"],
-  "sections": [
-    { "title": "Box", "arg": "box", "glyph": "󰆧", "keywords": ["pc", "storage"] },
-    { "title": "Pokédex", "arg": "dex", "glyph": "󰂺", "keywords": ["dex", "species"] }
-  ] }

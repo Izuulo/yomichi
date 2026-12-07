@@ -194,7 +194,9 @@ ShellRoot {
     readonly property var prefixes: Plugins.prefixMap(live)
     Process {
         running: true
-        command: ["sh", "-c", 'for f in "$1"/plugins/*/plugin.json; do [ -e "$f" ] || continue; printf "%s\\t" "$(dirname "$f")"; tr -d "\\n" < "$f"; echo; done', "sh", root.dir]
+        // A plugin linked into vendor/ (a repository of its own, such as vendor/tallgrass) loads from its vendor path, so its
+        // own relative imports resolve; other links keep their plugins/<id> path.
+        command: ["sh", "-c", 'for f in "$1"/plugins/*/plugin.json; do [ -e "$f" ] || continue; d=$(dirname "$f"); case "$(readlink "$d")" in *vendor/*) d=$(cd -P "${d%/*}" && cd "$(readlink "$d")" && pwd) ;; esac; printf "%s\\t" "$d"; tr -d "\\n" < "$f"; echo; done', "sh", root.dir]
         stdout: StdioCollector { onStreamFinished: root.loadPlugins(text) }
     }
     function loadPlugins(out) {

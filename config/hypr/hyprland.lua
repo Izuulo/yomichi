@@ -489,7 +489,7 @@ bind("ALT + X",           exec("skwd wall toggle"))   -- skwd-wall picker (same 
 -- ## Utilities
 bind("SUPER + V",      exec(scripts .. "clipboard.sh"))   -- clipboard history in Spotlight (fuzzel if its daemon is down)
 bind("SUPER + Period", exec("plasma-emojier"))   -- emoji picker
-bind("SUPER + SHIFT + D", exec("qs -c spotlight ipc call party leader toggle"))   -- the walking Pokémon leader on/off
+bind("SUPER + SHIFT + D", exec("qs -c spotlight ipc call tallgrass leader toggle"))   -- the walking Pokémon leader on/off
 bind("SUPER + SHIFT + C", exec("hyprpicker -a"))   -- colour picker
 bind("Print",             exec(scripts .. "screenshot.sh screen"), locked)   -- screenshot: screen
 bind("SUPER + SHIFT + S", exec(scripts .. "screenshot.sh region"))   -- screenshot: region
