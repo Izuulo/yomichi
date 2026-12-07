@@ -319,7 +319,7 @@ hl.window_rule({ name = "brave-video-opaque", match = { class = "^(brave-browser
 hl.window_rule({ name = "brave-fullscreen-opaque", match = { class = "^(brave-browser)$", fullscreen = true }, opacity = "1.0 1.0" })
 hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 1.0" })
 -- Scratch apps
-hl.window_rule({ match = { class = "^([Ss]potify)$" }, workspace = "special:music" })
+hl.window_rule({ match = { class = "^([Ss]potify|spotifast)$" }, workspace = "special:music" })
 hl.window_rule({ match = { initial_title = "^(Spotify|Spotify Free)$" }, workspace = "special:music" })
 hl.window_rule({ match = { class = "^(discord|vesktop|equibop)$" }, workspace = "special:communication" })
 hl.window_rule({ match = { class = "^(sysmon)$" }, workspace = "special:sysmon" })
