@@ -37,15 +37,15 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
 ---------------------------------------------------------------------------
--- Look: opaque windows, thin accent border, small gaps. Blur only shows behind see-through things
+-- Look: opaque windows, 3px fully opaque accent border (was 1px at 60%: invisible on light windows), small gaps. Blur only shows behind see-through things
 -- (bar pills, rofi, fuzzel, mako, kitty at 0.82); opaque windows skip it, fullscreen games bypass it.
 ---------------------------------------------------------------------------
 hl.config({
     general = {
         layout = "dwindle",
         gaps_in = 4, gaps_out = 8, gaps_workspaces = 20,
-        border_size = 1,
-        col = { active_border = "rgba(" .. c.primary .. "99)", inactive_border = "rgb(" .. c.outline_variant .. ")" },
+        border_size = 3,
+        col = { active_border = "rgb(" .. c.primary .. ")", inactive_border = "rgb(" .. c.outline_variant .. ")" },
         resize_on_border = true,
         allow_tearing = false,
     },
