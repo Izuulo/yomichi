@@ -25,7 +25,9 @@ Rectangle {
 
     width: Math.max(faceOpen ? Math.max(listW, faceHost.implicitWidth) : showPreview ? listW + previewW : listW,
                     listW + leftInset + rightInset)
-    height: barH + (bodyH > 0 ? bodyH + 1 : 0)
+    // A plugin's Dock.qml (DockHost) can add a strip at the foot while no face is open.
+    readonly property int dockH: faceOpen || sp.guide ? 0 : dockHost.wantH
+    height: barH + (bodyH > 0 ? bodyH + 1 : 0) + (dockH > 0 ? dockH + 1 : 0)
     Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
     radius: 18
@@ -53,7 +55,7 @@ Rectangle {
         sp: panel.sp; api: panel.api
         x: 0; y: panel.barH + 1
         width: panel.showPreview ? panel.width - panel.previewW : panel.width
-        height: Math.max(0, panel.height - panel.barH - 1)
+        height: Math.max(0, panel.height - panel.barH - 1 - (panel.dockH > 0 ? panel.dockH + 1 : 0))
         visible: !panel.faceOpen && !panel.sp.guide
     }
 
@@ -61,8 +63,22 @@ Rectangle {
         sp: panel.sp; api: panel.api
         x: panel.width - panel.previewW; y: panel.barH + 1
         width: panel.previewW
-        height: Math.max(0, panel.height - panel.barH - 1)
+        height: Math.max(0, panel.height - panel.barH - 1 - (panel.dockH > 0 ? panel.dockH + 1 : 0))
         visible: panel.showPreview
+    }
+
+    Rectangle {
+        y: panel.height - panel.dockH - 1; width: panel.width; height: 1
+        visible: panel.dockH > 0 && panel.height > panel.barH + panel.dockH + 1
+        color: Qt.alpha(panel.c.outline, 0.25)
+    }
+    DockHost {
+        id: dockHost
+        sp: panel.sp; api: panel.api
+        active: panel.onSpotlightScreen
+        x: 0; y: panel.height - panel.dockH
+        width: panel.width
+        visible: panel.dockH > 0
     }
 
     FaceHost {

@@ -22,6 +22,7 @@ function normalize(dir, obj) {
         face: obj.face === true,
         prefixFace: obj.face === true && obj.prefixFace === true,   // the bare prefix opens Face.qml instead of a list
         bar: obj.bar === true,        // Bar.qml: paints around the search field while its prefix is typed
+        dock: obj.dock === true,      // Dock.qml: a strip under the results while no face is open (it hides itself when unpinned)
         icon: obj.icon ? String(obj.icon) : "",
         glyph: obj.glyph ? String(obj.glyph) : "",
         faceTitle: obj.faceTitle ? String(obj.faceTitle) : name,
