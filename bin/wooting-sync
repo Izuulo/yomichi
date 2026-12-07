@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""wooting-sync [apply|on|off|toggle|status] -> paint a Wooting keyboard in the wallpaper colours.
+
+apply   paint the keys from ~/.cache/yomichi/wooting.json (matugen writes it on every wallpaper change,
+        then runs this as its post_hook). Does nothing while sync is off.
+on/off  turn the sync on (paints now) or off (hands the lighting back to the keyboard's own profile).
+toggle  flip it. `tm wooting [on|off|toggle|status]` runs this.
+
+Talks to the keyboard directly over hidraw, using the protocol of WootingKb/wooting-rgb-sdk, so no
+Wootility, OpenRGB or SDK library is needed. Access comes from system/udev/70-wooting.rules (uaccess).
+The colours stay until the keyboard is unplugged or the PC restarts; login runs wallpaper.sh --restore,
+which repaints them."""
+import fcntl, glob, json, os, select, sys
+
+HOME = os.path.expanduser("~")
+STATE = f"{HOME}/.local/state/yomichi/wooting-sync"        # "on" / "off"; missing = on
+COLOURS = f"{HOME}/.cache/yomichi/wooting.json"            # written by matugen (themes/matugen/templates/wooting.json)
+
+WOOTING_VIDS = {0x31E3, 0x03EB}
+CFG_USAGE_PAGES = {0x1337: False, 0xFF55: True}            # usage page -> "multi report" (v3) protocol
+RAW_COLORS, RESET_ALL, COLOR_INIT = 11, 32, 33
+ROWS, COLS = 6, 21
+
+
+def usage_page(desc):
+    # the config interface starts with Usage Page (0x06, 2 bytes little-endian)
+    return desc[1] | desc[2] << 8 if len(desc) >= 3 and desc[0] == 0x06 else None
+
+
+def find_keyboard():
+    """-> (hidraw path, multi_report) of the first Wooting config interface, or None."""
+    for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            uevent = open(f"{d}/device/uevent").read()
+            desc = open(f"{d}/device/report_descriptor", "rb").read()
+        except OSError:
+            continue
+        hid_id = next((l.split("=", 1)[1] for l in uevent.splitlines() if l.startswith("HID_ID=")), "")
+        try:
+            vid = int(hid_id.split(":")[1], 16)
+        except (IndexError, ValueError):
+            continue
+        page = usage_page(desc)
+        if vid in WOOTING_VIDS and page in CFG_USAGE_PAGES:
+            return "/dev/" + os.path.basename(d), CFG_USAGE_PAGES[page]
+    return None
+
+
+def hidiocsfeature(n):
+    return (3 << 30) | (n << 16) | (ord("H") << 8) | 0x06
+
+
+def drain(fd, timeout=0.0):
+    while select.select([fd], [], [], timeout)[0]:
+        try:
+            os.read(fd, 4096)
+        except BlockingIOError:
+            return
+        timeout = 0.0
+
+
+def feature(fd, multi, cmd):
+    buf = bytearray([1 if multi else 0, 0xD1 if multi else 0xD0, 0xDA, cmd, 0, 0, 0, 0])
+    fcntl.ioctl(fd, hidiocsfeature(len(buf)), buf)
+    drain(fd, 0.3)                                          # the keyboard answers each command; discard it
+
+
+def rgb565(hx):
+    r, g, b = (int(hx.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    return (r & 0xF8) << 8 | (g & 0xFC) << 3 | (b & 0xF8) >> 3
+
+
+def paint(fd, multi, colour):
+    c = rgb565(colour)
+    data = c.to_bytes(2, "little") * (ROWS * COLS)
+    if multi:   # report 5 (1022 bytes) is the smallest output report that fits the 252-byte matrix + header
+        report = bytes([5, 0xD1, 0xDA, RAW_COLORS]) + data
+        report += bytes(1023 - len(report))
+    else:       # v2 interface: one 256-byte report (keyboards with 64-byte reports aren't handled)
+        report = bytes([0, 0xD0, 0xDA, RAW_COLORS]) + data
+        report += bytes(257 - len(report))
+    os.write(fd, report)
+
+
+def with_keyboard(action):
+    kb = find_keyboard()
+    if not kb:
+        print("wooting-sync: no Wooting keyboard found", file=sys.stderr)
+        return 1
+    path, multi = kb
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    except OSError as e:
+        print(f"wooting-sync: can't open {path}: {e.strerror} (udev rule installed?)", file=sys.stderr)
+        return 1
+    try:
+        drain(fd)
+        action(fd, multi)
+    finally:
+        os.close(fd)
+    return 0
+
+
+def is_on():
+    try:
+        return open(STATE).read().strip() != "off"
+    except OSError:
+        return True
+
+
+def set_state(v):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE, "w") as f:
+        f.write(v + "\n")
+
+
+def apply():
+    if not is_on():
+        return 0
+    try:
+        colour = json.load(open(COLOURS))["key"]
+    except (OSError, ValueError, KeyError):
+        print(f"wooting-sync: no colours in {COLOURS} yet (change the wallpaper once)", file=sys.stderr)
+        return 1
+
+    def go(fd, multi):
+        feature(fd, multi, COLOR_INIT)
+        paint(fd, multi, colour)
+    return with_keyboard(go)
+
+
+def reset():
+    return with_keyboard(lambda fd, multi: feature(fd, multi, RESET_ALL))
+
+
+def main(arg):
+    if arg == "status":
+        print("on" if is_on() else "off")
+        return 0
+    if arg == "toggle":
+        arg = "off" if is_on() else "on"
+    if arg == "on":
+        set_state("on")
+        print("wooting: following the wallpaper")
+        return apply()
+    if arg == "off":
+        set_state("off")
+        print("wooting: keyboard's own lighting")
+        return reset()
+    if arg == "apply":
+        return apply()
+    print("usage: wooting-sync [apply|on|off|toggle|status]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "apply"))

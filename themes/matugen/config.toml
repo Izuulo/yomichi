@@ -89,3 +89,9 @@ output_path = "~/.config/btop/themes/matugen.theme"
 input_path  = "~/.config/matugen/templates/obsidian-kitty.css"
 output_path = "~/.cache/yomichi/obsidian-kitty.css"
 post_hook   = "~/.config/matugen/obsidian/sync.sh"
+
+# Wooting keyboard RGB: bin/wooting-sync paints every key in the accent. `tm wooting on|off` turns it on/off.
+[templates.wooting]
+input_path  = "~/.config/matugen/templates/wooting.json"
+output_path = "~/.cache/yomichi/wooting.json"
+post_hook   = "~/.local/bin/wooting-sync apply >/dev/null 2>&1 || true"

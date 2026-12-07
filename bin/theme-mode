@@ -2,8 +2,17 @@
 # theme-mode [mono|wallpaper|toggle|status]
 #   mono      = white/grey accents on dark, whatever the wallpaper
 #   wallpaper = accents follow the wallpaper's colour (default)
+# theme-mode wooting [on|off|toggle|status]  (also: kb)
+#   Wooting keyboard RGB follows the theme accent, or goes back to its own profile (bin/wooting-sync)
 # Bound to Super+Shift+T (toggle). Re-colours everything at once via recolour.py.
 set -euo pipefail
+case "${1:-}" in
+    wooting|kb|keyboard)
+        out=$("$HOME/.local/bin/wooting-sync" "${2:-toggle}") || { echo "$out"; exit 1; }
+        echo "$out"
+        [ "${2:-toggle}" = status ] || notify-send -a Theme "Keyboard" "${out#wooting: }" 2>/dev/null || true
+        exit 0 ;;
+esac
 STATE="$HOME/.cache/hypr-theme-mode"
 cur=$(cat "$STATE" 2>/dev/null || echo wallpaper)
 case "${1:-toggle}" in
@@ -11,7 +20,7 @@ case "${1:-toggle}" in
     wallpaper|auto|colour|color) new=wallpaper ;;
     toggle)    [ "$cur" = mono ] && new=wallpaper || new=mono ;;
     status)    echo "$cur"; exit 0 ;;
-    *)         echo "usage: theme-mode [mono|wallpaper|toggle|status]" >&2; exit 2 ;;
+    *)         echo "usage: theme-mode [mono|wallpaper|toggle|status] | wooting [on|off|toggle|status]" >&2; exit 2 ;;
 esac
 echo "$new" > "$STATE"
 img=$(cat "$HOME/.cache/hypr-wallpaper" 2>/dev/null || true)
