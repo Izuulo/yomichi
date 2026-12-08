@@ -1,4 +1,4 @@
--- Dashboard header = the fastfetch logo image ~/.config/fastfetch/art/logo.png (logo.txt's braille dots drawn
+-- Dashboard header = the fastfetch logo image ~/.config/fastfetch/art/logo.png (the selected library/<name>.txt braille dots drawn
 -- in the theme accent by tint.sh), shown with kitty's image protocol via snacks.image so it can be smaller than
 -- text. The header is a block of blank marker lines; after every dashboard render the image is laid over them.
 local LOGO = vim.fn.expand("~/.config/fastfetch/art/logo.png")

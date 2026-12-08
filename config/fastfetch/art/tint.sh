@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Fastfetch logo: logo.txt (braille art) -> logo.png, one pixel block per braille dot so kitty can draw it
-# smaller than text without dropping dots. Dots take the theme accent:
+# Fastfetch logo: the selected braille art library/<name>.txt -> logo.png, one pixel block per braille dot so
+# kitty can draw it smaller than text without dropping dots. Dots take the theme accent:
 #   theme-mode wallpaper -> matugen primary (the "keys" colour in config.jsonc)
 #   theme-mode mono, or a grey primary -> white
 # Run by matugen (fastfetch template post_hook). The nvim dashboard shows the same logo.png and uses the
 # same accent rule for its icons (plugins/colorscheme.lua).
+# The selected name is in ~/.cache/fastfetch-art (default "logo"); set it with `fastfetch art <name>`.
+# Plain-text (non-braille) art is left alone: the fish function shows it as text, and logo.png is not touched.
 art=~/.config/fastfetch/art
+name=$(cat ~/.cache/fastfetch-art 2>/dev/null)
+src=$art/library/${name:-logo}.txt
+[ -f "$src" ] || src=$art/library/logo.txt
 # INVERT=1 swaps lit and unlit dots (art made for a light background reads better that way on a dark terminal).
 # State lives in ~/.cache/fastfetch-invert (1/0, default 1); set it with `fastfetch inv|reg|flip` (fish function).
 INVERT=$(cat ~/.cache/fastfetch-invert 2>/dev/null || echo 1)
 cfg=~/.config/fastfetch/config.jsonc
 hex=$(grep -oE '"keys": "#[0-9a-fA-F]{6}"' "$cfg" | grep -oE '#[0-9a-fA-F]{6}')
 mode=$(cat ~/.cache/hypr-theme-mode 2>/dev/null)
-python3 - "$art/logo.txt" "$art/logo.png" "${hex:-#ffffff}" "$mode" "$INVERT" <<'PY'
+python3 - "$src" "$art/logo.png" "${hex:-#ffffff}" "$mode" "$INVERT" <<'PY'
 import sys, colorsys
 from PIL import Image, ImageDraw
 src, out, h, mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].strip()
@@ -21,7 +26,11 @@ r, g, b = (int(h[i:i+2], 16) for i in (1, 3, 5))
 sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[2]
 accent = (0xff, 0xff, 0xff) if mode == "mono" or sat < 0.08 else (r, g, b)
 
-lines = open(src, encoding="utf-8").read().rstrip("\n").split("\n")
+text = open(src, encoding="utf-8").read()
+if not any(0x2801 <= ord(c) <= 0x28FF for c in text):
+    print("fastfetch art %s is plain text: shown as text, logo.png left as is" % src)
+    sys.exit(0)
+lines = text.rstrip("\n").split("\n")
 cols = max(len(l) for l in lines)
 # braille dot bits: (dx, dy) for bits 0..7
 BITS = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3)]
