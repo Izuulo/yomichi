@@ -452,8 +452,27 @@ toggle_workspace_link = toggle_link   -- global, so scripts can run: hyprctl eva
 -- Peek at the desktop: every monitor jumps to its own empty workspace so only the wallpaper shows; again puts
 -- each monitor back. No window moves, so tiling layouts come back exactly. Anything opened while peeking is
 -- carried back with you. Global so Spotlight ("> Peek at Desktop") can run: hyprctl eval "peek_desktop()"
+-- Where to go back to is kept in a file, not only in Lua: matugen reloads Hyprland on every wallpaper change
+-- (easy to do while peeking), which reset the table and left Super+H unable to bring the windows back.
 local PEEK = { [MAIN] = "peek-main", [SIDE] = "peek-side" }
+local PEEK_FILE = home .. "/.cache/hypr-peek"
+local PEEK_HOME = { [MAIN] = 1, [SIDE] = LINK + 1 }   -- fallback when nothing was saved
 local peek_saved = {}
+do
+    local f = io.open(PEEK_FILE, "r")
+    if f then
+        for line in f:lines() do
+            local mon, id = line:match("^(%S+)%s+(%-?%d+)$")
+            if mon and PEEK[mon] then peek_saved[mon] = tonumber(id) end
+        end
+        f:close()
+    end
+end
+local function save_peek()
+    local f = io.open(PEEK_FILE, "w"); if not f then return end
+    for mon, id in pairs(peek_saved) do f:write(mon, " ", tostring(id), "\n") end
+    f:close()
+end
 for mon, name in pairs(PEEK) do hl.workspace_rule({ workspace = "name:" .. name, monitor = mon }) end
 function peek_desktop()
     local peeking = false
@@ -469,14 +488,17 @@ function peek_desktop()
             if not peeking then
                 peek_saved[mon] = ws.id
                 m:set_workspace("name:" .. name)
-            elseif ws.name == name and peek_saved[mon] then
+            elseif ws.name == name then
+                local back = peek_saved[mon] or PEEK_HOME[mon]
                 for _, w in ipairs(ws:get_windows()) do
-                    hl.dispatch(hl.dsp.window.move({ workspace = peek_saved[mon], window = "address:" .. w.address, follow = false }))
+                    hl.dispatch(hl.dsp.window.move({ workspace = back, window = "address:" .. w.address, follow = false }))
                 end
-                m:set_workspace(peek_saved[mon])
+                m:set_workspace(back)
             end
         end
     end
+    if peeking then peek_saved = {} end
+    save_peek()
     syncing = false
 end
 bind("SUPER + H", peek_desktop)   -- peek at the desktop (hide all windows), again to bring them back
