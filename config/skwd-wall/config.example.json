@@ -27,7 +27,7 @@
   },
   "colorSource": "magick",
   "ollama": {
-    "url": "http://localhost:11434",
+    "url": "http://127.0.0.1:11435",
     "model": "gemma3:4b",
     "consolidateEnabled": true,
     "autoTag": true

@@ -20,7 +20,8 @@ touch "$R"/shell/bar/shell.qml "$R"/themes/kde/KittyGlass.colors "$R"/themes/kde
       "$R"/config/mimeapps.list "$R"/config/hypr/hyprland.lua "$R"/bin/theme-mode \
       "$R"/systemd/spotlight-index.service "$R"/systemd/spotlight-index.timer \
       "$R"/local/share/dbus-1/services/org.freedesktop.FileManager1.service "$R"/local/share/applications/nvim.desktop \
-      "$R"/home/.Xresources "$R"/systemd/skwd-wallfx.service
+      "$R"/home/.Xresources "$R"/systemd/skwd-wallfx.service \
+      "$R"/systemd/skwd-ollama-burst.socket "$R"/systemd/skwd-ollama-burst.service
 run() { HOME=$H YOMICHI_NO_ACTIONS=1 YOMICHI_BACKUP=$T/backup "$R/install.sh" "$@"; }
 
 # 1. a component becomes a symlink into the repo

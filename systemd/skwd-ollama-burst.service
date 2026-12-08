@@ -1,0 +1,10 @@
+# Started by skwd-ollama-burst.socket on the first request; exits after 2 min idle.
+# The model leaves VRAM 20 s after the last tag request (OLLAMA_BURST_KEEP_ALIVE).
+[Unit]
+Description=skwd-wall Ollama burst proxy
+Requires=skwd-ollama-burst.socket
+
+[Service]
+ExecStart=%h/yomichi/shell/wallpicker/scripts/ollama-burst
+Environment=OLLAMA_BURST_KEEP_ALIVE=20s
+Environment=OLLAMA_BURST_IDLE=120

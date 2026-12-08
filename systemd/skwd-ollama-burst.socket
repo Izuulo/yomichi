@@ -1,0 +1,10 @@
+# skwd-wall's Ollama tagging in bursts: the proxy (and gemma) only exist while tagging.
+# skwd-wall config: "ollama": {"url": "http://127.0.0.1:11435"}. See shell/wallpicker/scripts/ollama-burst.
+[Unit]
+Description=skwd-wall Ollama burst proxy (socket)
+
+[Socket]
+ListenStream=127.0.0.1:11435
+
+[Install]
+WantedBy=sockets.target
