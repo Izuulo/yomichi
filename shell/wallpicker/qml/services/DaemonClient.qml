@@ -190,6 +190,20 @@ QtObject {
         _clearCoversThen("static", outputs, function() { call("wall.apply", params, callback) })
     }
     function applyVideo(path, outputs, neighbors, screens, audioMap, volumeMap, callback) {
+        // wallfx: the outline transition plays on the video's first frame, then the
+        // helper hands the video itself to the daemon (it starts on that same frame).
+        if (Config.wallfxEnabled && Config.installDir !== "") {
+            const extra = {}
+            if (neighbors && neighbors.length) extra.neighbors = neighbors
+            if (screens && screens.length) extra.screens = screens
+            if (audioMap) extra.outputs_audio = audioMap
+            if (volumeMap) extra.outputs_volume = volumeMap
+            client.lastApplyFx = true
+            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
+                                     "--extra", JSON.stringify(extra), path].concat(outputs || []))
+            if (callback) callback({ok: true})
+            return
+        }
         client.lastApplyFx = false
         var params = {type: "video", path: path}
         if (outputs && outputs.length > 0) params.outputs = outputs

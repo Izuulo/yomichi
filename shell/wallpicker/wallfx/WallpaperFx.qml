@@ -4,11 +4,11 @@
 // folder): https://github.com/diegoMalagrida/pocket-dots
 // (home/.config/quickshell/WallpaperFx.qml @ f1480297).
 //
-//   contagio  colonies land at random places and eat through the old wallpaper
-//             in crisp 4 px cells, each burning for an instant in the new
-//             wallpaper's most vivid colour.
-//   perfil    when the new wallpaper has a character: a thin line draws its
-//             outline, it fills in, and the rest of the image spreads out of it.
+//   perfil    a thin line draws the new wallpaper's subject, it fills in, and
+//             the rest of the image spreads out of it. The only transition the
+//             helper asks for (the shader's contagio mode is no longer used).
+//   videos    play on the video's first frame; the helper passes the video in
+//             EXTRA._video, and the layer stays up until the daemon has it running.
 //
 // HAND-OVER WITH AWWW. awww stays the wallpaper; this layer only exists for the
 // length of a change, on the Bottom layer (above awww, below windows):
@@ -25,7 +25,7 @@
 //
 // IPC (wallfx/wallfx apply calls it):
 //   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
-//     KIND     contagio | perfil
+//     KIND     perfil (contagio still works, nothing asks for it)
 //     EMBER    #rrggbb, the new image's most vivid colour (contagion edge)
 //     INK      #rrggbb, its lightest tone (the outline)
 //     OLDS     JSON {"DP-1": "/old/path", ...} — what awww shows now, per output
@@ -53,6 +53,7 @@ Scope {
     property var oldPaths: ({})
     property var outputs: []          // [] = every screen
     property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
+    property bool video: false        // the change is a video: newPath is its first frame
     property string kind: "contagio"
     property string fieldPath: ""
     property string linePath: ""
@@ -91,11 +92,13 @@ Scope {
         try { root.oldPaths = JSON.parse(olds || "{}") } catch (e) { root.oldPaths = {} }
         root.outputs = (outs || "").split(",").filter(s => s !== "")
         root.extra = ex || "{}"
+        try { root.video = !!JSON.parse(root.extra)._video } catch (e) { root.video = false }
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
         root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
         root.gen++
         root.phase = "loading"
+        watchdog.interval = 2500
         watchdog.restart()
     }
     function screenReady() {
@@ -116,7 +119,12 @@ Scope {
     // Uncover only when the transition has ended AND awww shows the new one.
     function maybeFinish() {
         if (run.running) return
-        if (!root.swapped) { root.phase = "held"; watchdog.restart(); return }
+        if (!root.swapped) {
+            root.phase = "held"
+            watchdog.interval = root.video ? 8000 : 2500    // a video player takes a moment to start
+            watchdog.restart()
+            return
+        }
         root.phase = "fadeout"
         fadeOut.restart()
     }
@@ -170,10 +178,23 @@ Scope {
         onExited: (code) => {
             if (root.swapGen !== root.gen) return
             const n = root.newPath
-            if (code === 0) { root.daemonApply(n); settle.restart(); return }
+            if (code === 0 && root.video) {
+                // awww holds the first frame now; uncover once the video is up on top of it
+                daemonProc.gen = root.gen
+                daemonProc.command = [root.helper, "daemon-apply", "--extra", root.extra, n].concat(root.outputs)
+                daemonProc.running = true
+                return
+            }
+            if (code === 0) { root.daemonApply(n); settle.interval = 40; settle.restart(); return }
             root.finish()
             root.daemonApply(n)
         }
+    }
+    Process {
+        id: daemonProc
+        property int gen: -1
+        // the player's first frames: a little longer than awww's
+        onExited: if (gen === root.gen && root.active) { settle.interval = 200; settle.restart() }
     }
     // awww has the new image; give it a couple of frames to present it.
     Timer { id: settle; interval: 40; onTriggered: { root.swapped = true; root.maybeFinish() } }

@@ -1,44 +1,45 @@
 #!/usr/bin/env python3
-"""wallfx — the maps behind skwd-wall's wallpaper transitions (WallpaperFx.qml).
+"""wallfx — the maps behind skwd-wall's wallpaper transition (WallpaperFx.qml).
 
 Ported from pocket-dots by diegoMalagrida (GPL-3.0, see LICENSE in this folder):
 https://github.com/diegoMalagrida/pocket-dots (home/.local/bin/wallfx @ f1480297).
 Changes: English only, CUDA instead of OpenVINO, skwd-wall's wallpaper folder,
-transition colours taken from the image instead of pywal, and the `apply`
-command that skwd-wall calls instead of applying a static wallpaper itself.
+transition colours taken from the image instead of pywal, the `apply` command
+that skwd-wall calls instead of applying a wallpaper itself, and one
+transition only: the outline (pocket-dots' contagion is gone).
 
 A transition is a shader that, pixel by pixel, decides WHEN the new wallpaper
-arrives. That "when" is a map; this script makes the maps. Two kinds:
+arrives. That "when" is a map; this script makes the maps.
 
-  CONTAGION (any wallpaper). Colonies land at random places and moments and
-  eat through the old wallpaper along a noise field. Image-independent, so a
-  small pool is made once and each map is renewed after use.
+  OUTLINE. The subject is cut out of the NEW wallpaper (BiRefNet via rembg);
+  the map says how far each pixel is from its silhouette, where along the
+  outline each point is (so the line is drawn like a pen stroke), and in what
+  order the rest arrives. Cached per image. Every wallpaper gets one: when the
+  cut-out finds no clear subject, the picture's own strongest shape is
+  outlined instead (and failing that, a blob in the middle).
 
-  OUTLINE (wallpapers with a character). The character is cut out of the NEW
-  wallpaper (BiRefNet via rembg); the map says how far each pixel is from its
-  silhouette, where along the outline each point is (so the line is drawn like
-  a pen stroke), and in what order the rest arrives. Cached per image.
+  VIDEOS. The transition plays on the video's first frame (awww shows that
+  frame underneath), then the video itself goes to skwd-daemon; it starts on
+  that same frame, so the hand-over can't be seen.
 
-    wallfx apply [--extra JSON] IMG [OUTPUT...]   change the wallpaper with a transition (what skwd-wall calls;
-                                   --extra: more wall.apply params, e.g. neighbors/screens)
-    wallfx choose IMG              "perfil <map> <line>" or "contagio <map> <smooth>"
-    wallfx perfil IMG [--force]    IMG's outline maps; exit 1 if it has no clear character
+    wallfx apply [--extra JSON] FILE [OUTPUT...]   change the wallpaper (image or video) with the
+                                   transition (what skwd-wall calls; --extra: more wall.apply params,
+                                   e.g. neighbors/screens/outputs_audio)
+    wallfx choose IMG              "perfil <map> <line>"
+    wallfx perfil IMG [--force]    IMG's outline maps
+    wallfx frame VIDEO             the video's first frame (png, cached)
     wallfx warm [DIR]              precompute the outline maps of a folder
-    wallfx spread                  a contagion map and its smooth twin
     wallfx colors IMG              "<ember> <ink>" for IMG
-    wallfx daemon-apply [--extra JSON] IMG [OUTPUT...]   plain skwd-daemon apply, no transition
+    wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
-opencv); without it every wallpaper gets contagion.
-Wallpapers listed in ~/.config/wallfx/no-outline (one file name per line)
-always get contagion.
+opencv); without it there is no transition, just a plain apply.
 """
 import hashlib
 import heapq
 import json
 import os
-import random
 import subprocess
 import sys
 import time
@@ -55,12 +56,11 @@ VENV = os.path.join(HOME, ".local", "share", "wallfx")
 VENV_PY = os.path.join(VENV, "venv", "bin", "python")
 FX_SHELL = os.path.join(HERE, "shell.qml")
 
-GW, GH = 240, 135   # contagion grid (8 px cells on 1080p)
-POOL = 12           # contagion maps in the pool
 FIELD_MAX = 1280    # long side of an outline map
 SD_RANGE = 16.0     # signed distance stored in +-16 map px around the outline
 WIDE = 48.0         # wide outside distance, in map px
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
 
 
 def _walls_dir():
@@ -83,7 +83,7 @@ def _reexec_in_venv():
         os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__), *sys.argv[1:]])
 
 
-# ───────────────────────────── contagion ─────────────────────────────
+# ───────────────────────────── helpers ─────────────────────────────
 
 def _value_noise(rng, w, h, scale):
     import numpy as np
@@ -99,20 +99,6 @@ def _value_noise(rng, w, h, scale):
     return top * (1 - fy)[:, None] + bot * fy[:, None]
 
 
-def _blur(a, sigma):
-    """Separable Gaussian in numpy (the contagion maps are made with the system
-    python, which has no opencv)."""
-    import numpy as np
-    r = int(3 * sigma) + 1
-    x = np.arange(-r, r + 1)
-    k = np.exp(-x * x / (2.0 * sigma * sigma))
-    k /= k.sum()
-    a = np.pad(a, r, mode="edge")
-    a = sum(k[i] * a[:, i:i + a.shape[1] - 2 * r] for i in range(2 * r + 1))
-    a = sum(k[i] * a[i:i + a.shape[0] - 2 * r, :] for i in range(2 * r + 1))
-    return a
-
-
 def _rgb16(v, extra=None):
     """A 0..1 field as 16 bits in G (high) and B (low), so that R stays free.
     No alpha channel on purpose: Qt premultiplies textures that have one and
@@ -125,120 +111,6 @@ def _rgb16(v, extra=None):
     rgb[..., 1] = q >> 8
     rgb[..., 2] = q & 255
     return rgb
-
-
-_STEPS = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-          (-1, -1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (1, 1, 1.4142)]
-
-
-def _arrival(cost, seeds, GW=GW, GH=GH):
-    """Dijkstra over a GW x GH cost grid from (index, start time) seeds."""
-    INF = float("inf")
-    arrival = [INF] * (GW * GH)
-    heap = []
-    for i, t0 in seeds:
-        arrival[i] = t0
-        heap.append((t0, i))
-    heapq.heapify(heap)
-    while heap:
-        t, i = heapq.heappop(heap)
-        if t != arrival[i]:
-            continue
-        x, y = i % GW, i // GW
-        ci = cost[i]
-        for dx, dy, d in _STEPS:
-            nx, ny = x + dx, y + dy
-            if 0 <= nx < GW and 0 <= ny < GH:
-                j = ny * GW + nx
-                cand = t + (ci + cost[j]) * 0.5 * d
-                if cand < arrival[j]:
-                    arrival[j] = cand
-                    heapq.heappush(heap, (cand, j))
-    return arrival
-
-
-def _ranked(arrival, shape=(GH, GW)):
-    """Arrival times ranked to 0..65535, so that the covered AREA grows evenly:
-    at 30 % of the transition, 30 % of the screen is new."""
-    import numpy as np
-    a = np.array(arrival)
-    rank = np.empty(a.size)
-    rank[np.argsort(a, kind="stable")] = np.arange(a.size)
-    return (rank / (a.size - 1) * 65535).astype(np.uint16).reshape(shape)
-
-
-def _noise3(rng):
-    k = GW / 160.0                       # the scales were tuned on a 160-cell grid
-    return (0.52 * _value_noise(rng, GW, GH, rng.uniform(18, 65) * k)
-            + 0.30 * _value_noise(rng, GW, GH, rng.uniform(7, 20) * k)
-            + 0.18 * _value_noise(rng, GW, GH, rng.uniform(2, 6) * k))
-
-
-def contagion_map(seed):
-    """6-12 colonies landing at random places and random moments, each eating
-    through the old wallpaper along a noise field. It runs at the size of the
-    pixels themselves (480x270: 4 px cells on a 1080p screen) with per-cell
-    grain, which is what makes the fronts ragged and full of tendrils; done on
-    a coarser grid and scaled up, the colonies came out as round stains.
-    Ranked by area."""
-    import numpy as np
-    w, h = GW * 2, GH * 2
-    rng = np.random.default_rng(seed)
-    n = (0.52 * _value_noise(rng, w, h, rng.uniform(18, 65))
-         + 0.30 * _value_noise(rng, w, h, rng.uniform(7, 20))
-         + 0.18 * _value_noise(rng, w, h, rng.uniform(2, 6)))
-    cost = 0.12 + np.exp(rng.uniform(5, 9) * (n - 0.5)) + rng.uniform(0.15, 0.65) * rng.random((h, w))
-    cost = cost.ravel().tolist()
-    seeds = []
-    for _ in range(int(rng.integers(6, 13))):
-        x, y = int(rng.uniform(0.06, 0.94) * w), int(rng.uniform(0.08, 0.92) * h)
-        seeds.append((y * w + x, float(rng.uniform(0, (w * h) ** 0.5 * 0.12))))
-    return _ranked(_arrival(cost, seeds, w, h), (h, w))
-
-
-def _write_pair(path, liso, a):
-    """A contagion map (R high, G low, cell by cell) and its smooth twin,
-    blurred (G high, B low), for the soft glow that rides the front."""
-    import numpy as np
-    from PIL import Image
-    h, w = a.shape
-    rgb = np.zeros((h, w, 3), np.uint8)
-    rgb[..., 0] = a >> 8
-    rgb[..., 1] = a & 255
-    smooth = _blur(a.astype(np.float64) / 65535.0, 2.5)
-    # A temporary name of its own: the picker's warm-up, a change and a renewal
-    # can write the same slot at once, and with a shared one the second
-    # replace found its file already gone and the whole command died.
-    for dest, arr in ((path, rgb), (liso, _rgb16(smooth))):
-        tmp = f"{dest}.{os.getpid()}.tmp.png"
-        Image.fromarray(arr, "RGB").save(tmp)
-        os.replace(tmp, dest)
-
-
-def spread():
-    """(map, smooth) for a contagion. A pool of POOL maps, made once; every
-    time one is used it is replaced by a fresh one in the background, so the
-    pattern never repeats."""
-    d = os.path.join(CACHE, "spread")
-    os.makedirs(d, exist_ok=True)
-    k = random.randrange(POOL)
-    path = os.path.join(d, f"spread-{k}.png")
-    liso = os.path.join(d, f"spread-{k}-liso.png")
-    if not (os.path.exists(path) and os.path.exists(liso)):
-        _write_pair(path, liso, contagion_map(random.randrange(1 << 30)))
-    return path, liso
-
-
-def renew(path):
-    """Replace a used pool map with a fresh one (run in the background). It
-    waits a few seconds first: the shell is loading this very pair right now,
-    and swapping one file under it would leave it with mismatched halves."""
-    import time
-    time.sleep(4)
-    k = os.path.basename(path).split("-")[1].split(".")[0]
-    d = os.path.dirname(path)
-    _write_pair(os.path.join(d, f"spread-{k}.png"), os.path.join(d, f"spread-{k}-liso.png"),
-                contagion_map(random.randrange(1 << 30)))
 
 
 # ───────────────────────────── outline ─────────────────────────────
@@ -280,18 +152,76 @@ def _cutout(im):
         return remove(im, session=_session, only_mask=True)
 
 
-def perfil(img, force=False):
-    """(map, line) for IMG, or None when it has no clear character."""
+def _clean(b, min_area=0.002):
+    """Specks of foreground out: they would be drawn as dots all over the screen."""
+    import cv2
+    import numpy as np
+    h, w = b.shape
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(b.astype(np.uint8), connectivity=8)
+    keep = np.zeros(n, bool)
+    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= min_area * w * h
+    return keep[lab].astype(np.uint8)
+
+
+def _subject(im, m):
+    """(mask, how): what the line draws round. Always something:
+      cutout   the model's subject, when it takes part of the picture (not a
+               crumb, not almost all of it: the model calls a whole poster
+               "foreground" sometimes);
+      core     the model took nearly everything: only its surest part;
+      faint    the model found little: its strongest part, relative to itself;
+      shape    no usable cut-out: the picture's own strongest light/dark shape;
+      blob     not even that: a soft blob in the middle."""
+    import cv2
+    import numpy as np
+    w, h = im.size
+    if m is not None:
+        b = _clean(m > 0.5)
+        cover = float(b.mean())
+        if 0.008 <= cover <= 0.72:
+            return b, "cutout"
+        if cover > 0.72:
+            b = _clean(m > 0.97)
+            if 0.008 <= float(b.mean()) <= 0.72:
+                return b, "core"
+        elif m.max() > 0.15:
+            b = _clean(m >= 0.5 * float(m.max()))
+            if 0.004 <= float(b.mean()) <= 0.72:
+                return b, "faint"
+    gray = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2GRAY)
+    gray = cv2.GaussianBlur(gray, (0, 0), max(w, h) / 150.0)
+    _, t = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    for side in sorted((t, 1 - t), key=lambda s: float(s.mean())):   # the smaller side first
+        b = _clean(side, 0.01)
+        if 0.02 <= float(b.mean()) <= 0.6:
+            return b, "shape"
+    b = np.zeros((h, w), np.uint8)
+    cv2.ellipse(b, (w // 2, h // 2), (int(w * 0.18), int(h * 0.3)), 0, 0, 360, 1, -1)
+    return b, "blob"
+
+
+def _cached_perfil(base):
+    """The maps already made for this image, if any. A quick one (made without
+    the cut-out because it took too long) does not count: next time, cut out."""
+    try:
+        meta = json.load(open(base + ".json"))
+    except (OSError, ValueError):
+        return None
+    if meta.get("ok") and not meta.get("quick") \
+            and os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
+        return base + "-field.png", base + "-line.png"
+    return None
+
+
+def perfil(img, force=False, model=True):
+    """(map, line) for IMG; None only when the tools to make them are missing.
+    model=False: no cut-out (unless one is already saved), the picture's own shape."""
     d = os.path.join(CACHE, "perfil")
     os.makedirs(d, exist_ok=True)
     base = os.path.join(d, _key(img))
     meta_path = base + ".json"
-    if not force and os.path.exists(meta_path):
-        meta = json.load(open(meta_path))
-        if not meta.get("ok"):
-            return None
-        if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
-            return base + "-field.png", base + "-line.png"
+    if not force and (r := _cached_perfil(base)):
+        return r
     try:
         import cv2
         import numpy as np
@@ -300,46 +230,34 @@ def perfil(img, force=False):
         return None
 
     # One cut-out per wallpaper at a time: the picker's warm-up and a
-    # set-wallpaper.sh waiting for this same new wallpaper can meet here, and
-    # the second one just waits for the first and reads its result.
+    # change waiting for this same new wallpaper can meet here, and the
+    # second one just waits for the first and reads its result.
     import fcntl
     lock = open(base + ".lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    if not force and os.path.exists(meta_path):
-        meta = json.load(open(meta_path))
-        if not meta.get("ok"):
-            return None
-        if os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
-            return base + "-field.png", base + "-line.png"
+    if not force and (r := _cached_perfil(base)):
+        return r
 
     im = Image.open(img).convert("RGB")
     im.thumbnail((FIELD_MAX, FIELD_MAX))
-    # The cut-out is the slow part (~10 s) and does not depend on how the maps
-    # are drawn: it is kept, so redrawing the maps (--force) does not redo it.
+    # The cut-out is the slow part and does not depend on how the maps are
+    # drawn: it is kept, so redrawing the maps (--force) does not redo it.
     mask_path = base + "-mask.png"
+    m = None
     if os.path.exists(mask_path):
         mask = Image.open(mask_path).convert("L")
-    else:
+    elif model:
         mask = _cutout(im).convert("L")
         mask.save(mask_path)
-    m = np.asarray(mask.resize(im.size), np.float32) / 255.0
-    h, w = m.shape
-    b = (m > 0.5).astype(np.uint8)
-    # Specks of foreground: out. They would be drawn as dots all over the screen.
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(b, connectivity=8)
-    keep = np.zeros(n, bool)
-    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 0.002 * w * h
-    b = keep[lab].astype(np.uint8)
-    cover = float(b.mean())
-    unsure = float(((m > 0.1) & (m < 0.9)).mean())
-    # The decision: a character is something that takes part of the picture,
-    # not almost all of it (Charizard: the model calls the whole poster
-    # "foreground") nor a crumb, and that the model is sure about.
-    ok = 0.008 <= cover <= 0.72 and unsure <= 0.06
-    meta = {"img": img, "ok": ok, "cover": round(cover, 3), "unsure": round(unsure, 3), "w": w, "h": h}
-    if not ok:
-        json.dump(meta, open(meta_path, "w"))
-        return None
+    else:
+        mask = None
+    if mask is not None:
+        m = np.asarray(mask.resize(im.size), np.float32) / 255.0
+    b, how = _subject(im, m)
+    h, w = b.shape
+    meta = {"img": img, "ok": True, "how": how, "cover": round(float(b.mean()), 3), "w": w, "h": h}
+    if mask is None:
+        meta["quick"] = True
 
     din = cv2.distanceTransform(b, cv2.DIST_L2, 5)
     dout = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5)
@@ -349,7 +267,7 @@ def perfil(img, force=False):
     inner = np.clip(din / max(np.percentile(din[b > 0], 99), 1.0), 0, 1)
 
     # Outwards: distance to the character, roughened with noise so the front
-    # is not a perfect offset of the silhouette, then ranked like contagion.
+    # is not a perfect offset of the silhouette, then ranked so the area grows evenly.
     rng = np.random.default_rng(int(_key(img)[:8], 16))
     noise = (0.6 * _value_noise(rng, w, h, w / 9.0) + 0.4 * _value_noise(rng, w, h, w / 28.0))
     warped = dout * (0.75 + 0.5 * noise) + noise * 0.08 * max(w, h)
@@ -412,56 +330,38 @@ def perfil(img, force=False):
     return base + "-field.png", base + "-line.png"
 
 
-def contagio(img):
-    """The contagion maps: a pool map, renewed behind our back once used."""
-    path, liso = spread()
-    if os.fork() == 0:                        # renew it without making anyone wait
-        try:
-            # Let go of stdout first: whoever reads our answer through a pipe
-            # (set-wallpaper.sh's $(...)) waits until every writer has closed
-            # it, and that would make it wait for the renewal too.
-            null = os.open(os.devnull, os.O_RDWR)
-            for fd in (0, 1, 2):
-                os.dup2(null, fd)
-            os.setsid()
-            renew(path)
-        finally:
-            os._exit(0)
-    return path, liso
-
-
-def sin_perfil():
-    """Wallpapers that get contagion even though the model found a subject in
-    them: ~/.config/wallfx/no-outline, one file name per line. The model finds
-    SOMETHING in almost any picture (a bridge, a building, a patch of field),
-    and outlining that reads as a mistake, not as a character."""
+def frame(video):
+    """The video's first frame as a png (cached per video): what the transition
+    plays on, and what awww holds underneath until the video starts."""
+    d = os.path.join(CACHE, "frames")
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, _key(video) + ".png")
+    if os.path.exists(out):
+        return out
+    tmp = f"{out}.{os.getpid()}.tmp.png"
     try:
-        with open(os.path.join(HOME, ".config", "wallfx", "no-outline")) as f:
-            return {l.strip() for l in f if l.strip() and not l.startswith("#")}
-    except OSError:
-        return set()
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-frames:v", "1", tmp],
+                           capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0 or not os.path.exists(tmp):
+        return None
+    os.replace(tmp, out)
+    return out
 
 
 def warm(folder):
     import fcntl
     os.makedirs(CACHE, exist_ok=True)
-    # The picker launches this every time it opens, and set-wallpaper.sh after
-    # every change: one at a time, and a second one simply leaves (the first is
+    # The picker launches this every time it opens, and `apply` after every
+    # change: one at a time, and a second one simply leaves (the first is
     # already on it).
     lock = open(os.path.join(CACHE, ".warm.lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
-    # The contagion pool first: a slot that does not exist yet would cost a
-    # second at the moment of the change.
-    d = os.path.join(CACHE, "spread")
-    os.makedirs(d, exist_ok=True)
-    for k in range(POOL):
-        path, liso = os.path.join(d, f"spread-{k}.png"), os.path.join(d, f"spread-{k}-liso.png")
-        if not (os.path.exists(path) and os.path.exists(liso)):
-            _write_pair(path, liso, contagion_map(random.randrange(1 << 30)))
-    exts = (".jpg", ".jpeg", ".png", ".webp")
+    exts = IMAGE_EXTS
 
     def listing():
         out = []
@@ -483,7 +383,7 @@ def warm(folder):
         for name, _, _ in now:
             try:
                 r = perfil(os.path.join(folder, name))
-                print(("perfil  " if r else "contagio") + "  " + name, flush=True)
+                print(("perfil  " if r else "none    ") + "  " + name, flush=True)
             except Exception as e:                       # one bad file must not stop the rest
                 print(f"error     {name}: {e}", file=sys.stderr, flush=True)
         seen = now
@@ -492,8 +392,8 @@ def warm(folder):
 # ───────────────────────────── colours ─────────────────────────────
 
 def colors(img):
-    """(ember, ink) as #rrggbb: the image's most vivid colour (the contagion's
-    burning edge; WallpaperFx lifts it further) and its lightest tone, lifted
+    """(ember, ink) as #rrggbb: the image's most vivid colour (WallpaperFx
+    lifts it further) and its lightest tone, lifted
     close to white (the outline's line has to read on any background)."""
     import colorsys
     from PIL import Image
@@ -520,26 +420,16 @@ def colors(img):
 # ───────────────────────────── choosing ─────────────────────────────
 
 def choose(img, wait=True):
-    """('perfil', map, line) or ('contagio', map, smooth) for IMG. A wallpaper
-    nobody has prepared yet is cut out HERE (with a notification after 1.5 s),
-    so a new wallpaper gets its outline too; past 20 s it gets contagion."""
-    if os.path.basename(img) in sin_perfil():
-        return ("contagio", *contagio(img))
-    base = os.path.join(CACHE, "perfil", _key(img))
-    try:
-        meta = json.load(open(base + ".json"))
-    except (OSError, ValueError):
-        meta = None
-    r = None
-    if meta is not None:
-        if meta.get("ok") and os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
-            r = (base + "-field.png", base + "-line.png")
-    elif wait and os.path.exists(VENV_PY):
+    """('perfil', map, line) for IMG, or None when the maps can't be made at all
+    (no venv). A wallpaper nobody has prepared yet is cut out HERE (with a
+    notification after 1.5 s); past 20 s it is outlined without the cut-out."""
+    r = _cached_perfil(os.path.join(CACHE, "perfil", _key(img)))
+    if not r and wait and os.path.exists(VENV_PY):
         import signal
         import threading
         notice = threading.Timer(1.5, lambda: subprocess.run(
             ["notify-send", "-t", "4000", "-a", "Wallpaper", "Preparing the new wallpaper",
-             "Cutting out its character for the transition…"], capture_output=True))
+             "Cutting out its subject for the transition…"], capture_output=True))
         notice.start()
 
         def late(*_):
@@ -553,16 +443,26 @@ def choose(img, wait=True):
         finally:
             signal.alarm(0)
             notice.cancel()
-    if r:
-        return ("perfil", *r)
-    return ("contagio", *contagio(img))
+    if not r:
+        try:
+            r = perfil(img, model=False)
+        except Exception:
+            r = None
+    return ("perfil", *r) if r else None
 
 
 # ───────────────────────────── applying ─────────────────────────────
 
+def _is_video(path):
+    return path.lower().endswith(VIDEO_EXTS)
+
+
 def daemon_apply(img, outputs, extra=None):
+    """wall.apply. A video change plays its transition on the first frame; the
+    video itself rides along in extra["_video"]."""
     params = dict(extra or {})
-    params.update({"type": "static", "path": img})
+    video = params.pop("_video", None) or (img if _is_video(img) else None)
+    params.update({"type": "video", "path": video} if video else {"type": "static", "path": img})
     if outputs:
         params["outputs"] = outputs
     return subprocess.run(["skwd", "wall", "apply", json.dumps(params)],
@@ -673,43 +573,134 @@ def _shoot_covers(outputs, started):
     return out if len(out) == len(names) else None
 
 
+def _skwd_cache():
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("cache")
+        if p:
+            return os.path.expanduser(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.path.join(HOME, ".cache", "skwd-wall")
+
+
+def _we_preview(we_id):
+    """A Wallpaper Engine item's preview image (its still)."""
+    roots = []
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("steamWorkshop")
+        if p:
+            roots.append(os.path.expanduser(p))
+    except (OSError, ValueError, AttributeError):
+        pass
+    roots.append(os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960"))
+    for root in roots:
+        for name in ("preview.jpg", "preview.png", "preview.gif"):
+            path = os.path.join(root, str(we_id), name)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def _cover_stills(outputs):
+    """{output: image} standing in for a video / scene when it can't be
+    screenshotted (windows in the way): the video's first frame, the scene's
+    preview. Not the exact frame on screen, but the transition still plays."""
+    names = outputs or [m.get("name") for m in _monitors() if m.get("name")]
+    out = awww_current()
+    playing = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        # skwd-paper [OPTIONS] OUTPUT FILE / mpvpaper [OPTIONS] OUTPUT FILE
+        if argv and os.path.basename(argv[0]) in ("skwd-paper", "mpvpaper") and len(argv) >= 3 \
+                and _is_video(argv[-1]):
+            playing[argv[-2]] = argv[-1]
+    last = {}
+    try:
+        with open(os.path.join(_skwd_cache(), "last-wallpaper.json"), encoding="utf-8") as f:
+            last = json.load(f)
+    except (OSError, ValueError):
+        pass
+    fallback = None
+    if last.get("type") == "video" and last.get("path"):
+        fallback = frame(last["path"])
+    elif last.get("type") == "we" and last.get("we_id"):
+        fallback = _we_preview(last["we_id"])
+    for n in names:
+        src = playing.get(n) or playing.get("*")          # "*": one player on every screen
+        still = frame(src) if src else None
+        still = still or fallback
+        if still:
+            out[n] = still
+    return out
+
+
+def _play(args):
+    """Hand the change to the skwd-wallfx instance; start it if it isn't running."""
+    cmd = ["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play", *args]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode == 0 and "ok" in r.stdout:
+        return True
+    subprocess.run(["systemctl", "--user", "start", "skwd-wallfx"], capture_output=True)
+    for _ in range(30):
+        time.sleep(0.1)
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0 and "ok" in r.stdout:
+            return True
+    return False
+
+
 def _apply(img, outputs, extra):
     started = time.monotonic()
     img = os.path.realpath(img)
-    if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS):
+    if not os.path.isfile(img):
         return _plain(img, outputs, extra)
-    olds = None
+    if _is_video(img):
+        # The transition plays on the first frame; the video goes to the daemon after.
+        still = frame(img)
+        if not still:
+            return _plain(img, outputs, extra)
+        extra = dict(extra, _video=img)
+        img = still
+    elif not img.lower().endswith(IMAGE_EXTS):
+        return _plain(img, outputs, extra)
     if _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
         # A video or Wallpaper Engine scene covers awww, so what awww holds is not what is
-        # on screen. Start the transition from a screenshot of it instead (windows are away
-        # while the picker waits for the transition); the scene is stopped while covered.
-        if _windows_showing(outputs) or not _ensure_awww():
+        # on screen. Start the transition from a screenshot of it (windows are away while
+        # the picker waits for the transition), or, with windows in the way, from the
+        # video's first frame / the scene's preview; the scene is stopped while covered.
+        if not _ensure_awww():
             return _plain(img, outputs, extra)
-        olds = _shoot_covers(outputs, started)
-        if not olds:
-            return _plain(img, outputs, extra)
+        olds = None if _windows_showing(outputs) else _shoot_covers(outputs, started)
+        olds = olds or _cover_stills(outputs)
     else:
         olds = awww_current()
-    kind, field, line = choose(img)
+    choice = choose(img)
+    if not choice:
+        return _plain(img, outputs, extra)
+    kind, field, line = choice
     ember, ink = colors(img)
-    r = subprocess.run(["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play",
-                        img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs),
-                        json.dumps(extra)],
-                       capture_output=True, text=True)
-    if r.returncode != 0 or "ok" not in r.stdout:
-        # The fx instance is not running: apply it the plain way.
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs),
+                  json.dumps(extra)]):
         return _plain(img, outputs, extra)
     return 0
 
 
-def _clear_covers(outputs):
-    subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "clear-covers"), "static", *outputs])
+def _clear_covers(outputs, kind="static"):
+    subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "clear-covers"), kind, *outputs])
 
 
 def _plain(img, outputs, extra):
     _state("skip")
     # The daemon leaves scenes / Workshop videos on top of an awww apply.
-    _clear_covers(outputs)
+    _clear_covers(outputs, "video" if (extra or {}).get("_video") or _is_video(img) else "static")
     return 0 if daemon_apply(img, outputs, extra) else 1
 
 
@@ -745,16 +736,22 @@ def main(argv):
     if cmd == "daemon-apply":
         # the fx instance calls this while it still covers the screen: a scene / video the
         # transition started from goes now, out of sight
-        _clear_covers(rest[1:])
+        _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
     if cmd == "choose":
-        print(*choose(rest[0], wait="--no-wait" not in rest))
+        r = choose(rest[0], wait="--no-wait" not in rest)
+        if not r:
+            return 1
+        print(*r)
         return 0
     if cmd == "colors":
         print(*colors(rest[0]))
         return 0
-    if cmd == "spread":
-        print(*contagio(None))
+    if cmd == "frame":
+        r = frame(os.path.realpath(rest[0]))
+        if not r:
+            return 1
+        print(r)
         return 0
     if cmd == "perfil":
         r = perfil(rest[0], force="--force" in rest)
