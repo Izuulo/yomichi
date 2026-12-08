@@ -60,19 +60,28 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
     __fastfetch_run $lib/$cur.txt $argv[2..]
 end
 
-# Real fastfetch; plain-text (non-braille) art is passed as --logo unless the caller set their own logo.
-# It gets the theme accent (white in mono mode, like tint.sh) and its own size, not the image's 49x22 box.
+# Real fastfetch, with the art at its own size: as many cells as the .txt has characters and lines, so it is
+# as big as the text art would be. library/<name>.size ("49x22", width x height in cells) overrides that.
+# Plain-text (non-braille) art is passed as --logo, in the theme accent (white in mono mode, like tint.sh).
+# Nothing is added when the caller set their own --logo.
 function __fastfetch_run --argument-names art
     set -l rest $argv[2..]
-    set -l lines (cat $art 2>/dev/null)
-    if test -f $art; and not string match -qr '[\x{2801}-\x{28FF}]' -- $lines
-        and not string match -qr -- '^(-l|--logo)' $rest
+    if not test -f $art; or string match -qr -- '^(-l|--logo)' $rest
+        command fastfetch $rest
+        return
+    end
+    set -l lines (cat $art)
+    set -l size (math max 1, (string length --visible -- $lines | string join ,)) (count $lines)
+    set -l sizefile (path change-extension size $art)
+    if test -f $sizefile
+        set -l s (string match -rg '^\s*(\d+)\s*x\s*(\d+)' <$sizefile)
+        set -q s[2]; and set size $s
+    end
+    set -l logo --logo-width $size[1] --logo-height $size[2]
+    if not string match -qr '[\x{2801}-\x{28FF}]' -- $lines
         set -l hex (string match -rg '"keys": "(#[0-9a-fA-F]{6})"' <~/.config/fastfetch/config.jsonc)
         test "$(cat ~/.cache/hypr-theme-mode 2>/dev/null)" = mono; or not set -q hex[1]; and set hex '#ffffff'
-        command fastfetch --logo $art --logo-type file --logo-color-1 $hex[1] \
-            --logo-width (math max 1, (string length --visible -- $lines | string join ,)) \
-            --logo-height (count $lines) $rest
-    else
-        command fastfetch $rest
+        set logo --logo $art --logo-type file --logo-color-1 $hex[1] $logo
     end
+    command fastfetch $logo $rest
 end
