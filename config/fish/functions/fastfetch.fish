@@ -60,28 +60,36 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
     __fastfetch_run $lib/$cur.txt $argv[2..]
 end
 
-# Real fastfetch, with the art at its own size: as many cells as the .txt has characters and lines, so it is
-# as big as the text art would be. library/<name>.size ("49x22", width x height in cells) overrides that.
-# Plain-text (non-braille) art is passed as --logo, in the theme accent (white in mono mode, like tint.sh).
-# Nothing is added when the caller set their own --logo.
+# Real fastfetch with the art as text, in the theme accent (white in mono mode, like tint.sh) and at its own size
+# (one cell per character), so braille is drawn by the font: sharp dots, the same as in an editor. Braille art is
+# shown from tint.sh's copy (~/.cache/fastfetch-shown/<name>.txt, inverted if set).
+# Art with a library/<name>.size file ("49x22", width x height in cells) is shown as tint.sh's image logo.png
+# at that size instead (config.jsonc's logo), which can be smaller than text. Nothing is added when the caller
+# set their own --logo.
 function __fastfetch_run --argument-names art
     set -l rest $argv[2..]
     if not test -f $art; or string match -qr -- '^(-l|--logo)' $rest
         command fastfetch $rest
         return
     end
-    set -l lines (cat $art)
-    set -l size (math max 1, (string length --visible -- $lines | string join ,)) (count $lines)
     set -l sizefile (path change-extension size $art)
     if test -f $sizefile
         set -l s (string match -rg '^\s*(\d+)\s*x\s*(\d+)' <$sizefile)
-        set -q s[2]; and set size $s
+        if set -q s[2]
+            command fastfetch --logo-width $s[1] --logo-height $s[2] $rest
+            return
+        end
     end
-    set -l logo --logo-width $size[1] --logo-height $size[2]
-    if not string match -qr '[\x{2801}-\x{28FF}]' -- $lines
-        set -l hex (string match -rg '"keys": "(#[0-9a-fA-F]{6})"' <~/.config/fastfetch/config.jsonc)
-        test "$(cat ~/.cache/hypr-theme-mode 2>/dev/null)" = mono; or not set -q hex[1]; and set hex '#ffffff'
-        set logo --logo $art --logo-type file --logo-color-1 $hex[1] $logo
+    set -l text $art
+    if string match -qr '[\x{2801}-\x{28FF}]' -- (cat $art)
+        set text ~/.cache/fastfetch-shown/(path basename -E $art).txt
+        test -f $text; or ~/.config/fastfetch/art/tint.sh >/dev/null
+        test -f $text; or set text $art
     end
-    command fastfetch $logo $rest
+    set -l lines (cat $text)
+    set -l hex (string match -rg '"keys": "(#[0-9a-fA-F]{6})"' <~/.config/fastfetch/config.jsonc)
+    test "$(cat ~/.cache/hypr-theme-mode 2>/dev/null)" = mono; or not set -q hex[1]; and set hex '#ffffff'
+    command fastfetch --logo $text --logo-type file --logo-color-1 $hex[1] \
+        --logo-width (math max 1, (string length --visible -- $lines | string join ,)) \
+        --logo-height (count $lines) $rest
 end

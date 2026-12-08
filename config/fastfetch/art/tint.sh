@@ -19,7 +19,8 @@ INVERT=$(cat ~/.cache/fastfetch-invert.d/"$name" 2>/dev/null || echo 0)
 cfg=~/.config/fastfetch/config.jsonc
 hex=$(grep -oE '"keys": "#[0-9a-fA-F]{6}"' "$cfg" | grep -oE '#[0-9a-fA-F]{6}')
 mode=$(cat ~/.cache/hypr-theme-mode 2>/dev/null)
-python3 - "$src" "$art/logo.png" "${hex:-#ffffff}" "$mode" "$INVERT" <<'PY'
+mkdir -p ~/.cache/fastfetch-shown
+python3 - "$src" "$art/logo.png" "${hex:-#ffffff}" "$mode" "$INVERT" ~/.cache/fastfetch-shown/"$name".txt <<'PY'
 import sys, colorsys
 from PIL import Image, ImageDraw
 src, out, h, mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].strip()
@@ -34,6 +35,16 @@ if not any(0x2801 <= ord(c) <= 0x28FF for c in text):
     sys.exit(0)
 lines = text.rstrip("\n").split("\n")
 cols = max(len(l) for l in lines)
+# The art as it is shown, as text (padded, inverted if set): the fish function shows braille art as text in the
+# terminal (sharper than the image), and only uses logo.png for art with a .size file and for the nvim dashboard.
+shown = []
+for l in lines:
+    row = ""
+    for ch in l.ljust(cols, "\u2800"):
+        o = ord(ch) - 0x2800
+        row += chr(0x2800 + ((o if 0 <= o <= 0xFF else 0) ^ (0xFF if invert else 0)))
+    shown.append(row)
+open(sys.argv[6], "w", encoding="utf-8").write("\n".join(shown) + "\n")
 # braille dot bits: (dx, dy) for bits 0..7
 BITS = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3)]
 P, D = 4, 4                      # pitch and size of one dot in pixels (no gap: a gap moirés when kitty scales it down)
