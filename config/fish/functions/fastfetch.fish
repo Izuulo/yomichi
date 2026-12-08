@@ -29,7 +29,6 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
                 case '' list ls
                     # Full path first (resolved, so it names the real folder, not the ~/.config symlink)
                     printf 'art folder: %s\n' (path resolve $lib)
-                    test (path resolve $lib) = $lib; or printf '      also: %s\n' $lib
                     echo
                     for n in $names
                         set -l kind text
