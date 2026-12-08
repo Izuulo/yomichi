@@ -1,6 +1,6 @@
 # fastfetch inv | reg | flip -> redraw the braille art in use inverted / as drawn / the other one, then show
 #                               fastfetch. Saved per art, so switching art keeps each one's look (default: as drawn).
-# fastfetch art               -> list the art in ~/.config/fastfetch/art/library (* = in use)
+# fastfetch art               -> show the art folder's full path, then list its art (* = in use)
 # fastfetch art <name>|next   -> switch to library/<name>.txt (or the next one), then show fastfetch
 # fastfetch art pick          -> choose with fzf (preview shows the file)
 # Braille art is drawn into logo.png by ~/.config/fastfetch/art/tint.sh (theme accent, kitty image); any other
@@ -27,6 +27,10 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
             set -l pick $argv[2]
             switch "$pick"
                 case '' list ls
+                    # Full path first (resolved, so it names the real folder, not the ~/.config symlink)
+                    printf 'art folder: %s\n' (path resolve $lib)
+                    test (path resolve $lib) = $lib; or printf '      also: %s\n' $lib
+                    echo
                     for n in $names
                         set -l kind text
                         string match -qr '[\x{2801}-\x{28FF}]' -- (cat $lib/$n.txt); and set kind braille
