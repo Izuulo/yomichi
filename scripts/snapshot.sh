@@ -26,7 +26,7 @@ rsync -a --exclude 'wallhaven-*' --exclude SOURCES.md ~/Pictures/Wallpapers/ wal
 cp ~/.config/mimeapps.list config/
 cp ~/.config/systemsettingsrc themes/kde/
 cp ~/.config/systemd/user/skwd-daemon.service.d/override.conf systemd/skwd-daemon.service.d/
-cp ~/.config/systemd/user/{skwd-wallfx.service,spotlight-index.service,spotlight-index.timer} systemd/
+cp ~/.config/systemd/user/{skwd-wallfx.service,skwd-ollama-burst.socket,skwd-ollama-burst.service,spotlight-index.service,spotlight-index.timer} systemd/
 ./install.sh --check || echo "(re-link the ones above with ./install.sh <component>)"
 # committed history plus the uncommitted changes (gitleaks dir would also flag gitignored machine-local keys and build output)
 if command -v gitleaks >/dev/null; then

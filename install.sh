@@ -43,6 +43,8 @@ home     home/.icons/default             .icons/default
 home     home/.icons/WhiteSur-cursors    .icons/WhiteSur-cursors
 wallpicker systemd/skwd-daemon.service.d .config/systemd/user/skwd-daemon.service.d
 wallpicker systemd/skwd-wallfx.service   .config/systemd/user/skwd-wallfx.service
+wallpicker systemd/skwd-ollama-burst.socket .config/systemd/user/skwd-ollama-burst.socket
+wallpicker systemd/skwd-ollama-burst.service .config/systemd/user/skwd-ollama-burst.service
 EOT
 }
 
@@ -94,7 +96,7 @@ actions() {  # build/system steps; skipped with YOMICHI_NO_ACTIONS=1
     lumen)    (cd "$Y/apps/lumen" && scripts/lumen-install) ;;
     home)     gsettings set org.gnome.desktop.interface icon-theme WhiteSur-dark 2>/dev/null || true ;;
     wallpapers) mkdir -p "$HOME/Pictures/Wallpapers" && rsync -a "$Y/wallpapers/" "$HOME/Pictures/Wallpapers/" && echo "  wallpapers synced" ;;
-    wallpicker) echo "  then: systemctl --user daemon-reload && systemctl --user restart skwd-daemon skwd-wallfx" ;;
+    wallpicker) echo "  then: systemctl --user daemon-reload && systemctl --user enable --now skwd-ollama-burst.socket && systemctl --user restart skwd-daemon skwd-wallfx" ;;
     external) "$Y/external/fetch.sh" ;;
   esac
 }
