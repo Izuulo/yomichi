@@ -1,24 +1,27 @@
-# fastfetch inv | reg | flip -> redraw the braille logo inverted / normal / the other one, then show fastfetch.
+# fastfetch inv | reg | flip -> redraw the braille art in use inverted / as drawn / the other one, then show
+#                               fastfetch. Saved per art, so switching art keeps each one's look (default: as drawn).
 # fastfetch art               -> list the art in ~/.config/fastfetch/art/library (* = in use)
 # fastfetch art <name>|next   -> switch to library/<name>.txt (or the next one), then show fastfetch
 # fastfetch art pick          -> choose with fzf (preview shows the file)
 # Braille art is drawn into logo.png by ~/.config/fastfetch/art/tint.sh (theme accent, kitty image); any other
 # .txt is shown as plain text art (fastfetch --logo-type file). Drop a .txt into the library to add one.
-# State: ~/.cache/fastfetch-invert (1/0) and ~/.cache/fastfetch-art (name). Anything else goes to real fastfetch.
+# State: ~/.cache/fastfetch-art (name) and ~/.cache/fastfetch-invert.d/<name> (1/0). Anything else goes to
+# real fastfetch.
 function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip and art to switch the logo art'
-    set -l state ~/.cache/fastfetch-invert
     set -l artstate ~/.cache/fastfetch-art
     set -l lib ~/.config/fastfetch/art/library
     set -l names (path basename -E $lib/*.txt)
     set -l cur (cat $artstate 2>/dev/null; or echo yoru)
     contains -- $cur $names; or set cur yoru
+    set -l state ~/.cache/fastfetch-invert.d/$cur
     switch "$argv[1]"
         case inv invert
-            echo 1 >$state
+            mkdir -p (path dirname $state); and echo 1 >$state
         case reg normal
-            echo 0 >$state
+            mkdir -p (path dirname $state); and echo 0 >$state
         case flip toggle cycle
-            set -l inv (cat $state 2>/dev/null; or echo 1)
+            set -l inv (cat $state 2>/dev/null; or echo 0)
+            mkdir -p (path dirname $state)
             test "$inv" = 1; and echo 0 >$state; or echo 1 >$state
         case art
             set -l pick $argv[2]

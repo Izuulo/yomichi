@@ -11,9 +11,11 @@ art=~/.config/fastfetch/art
 name=$(cat ~/.cache/fastfetch-art 2>/dev/null)
 src=$art/library/${name:-yoru}.txt
 [ -f "$src" ] || src=$art/library/yoru.txt
+name=$(basename "$src" .txt)
 # INVERT=1 swaps lit and unlit dots (art made for a light background reads better that way on a dark terminal).
-# State lives in ~/.cache/fastfetch-invert (1/0, default 1); set it with `fastfetch inv|reg|flip` (fish function).
-INVERT=$(cat ~/.cache/fastfetch-invert 2>/dev/null || echo 1)
+# Saved per art in ~/.cache/fastfetch-invert.d/<name> (1/0, default 0 = as the file is drawn); set it with
+# `fastfetch inv|reg|flip` (fish function), which only changes the art in use.
+INVERT=$(cat ~/.cache/fastfetch-invert.d/"$name" 2>/dev/null || echo 0)
 cfg=~/.config/fastfetch/config.jsonc
 hex=$(grep -oE '"keys": "#[0-9a-fA-F]{6}"' "$cfg" | grep -oE '#[0-9a-fA-F]{6}')
 mode=$(cat ~/.cache/hypr-theme-mode 2>/dev/null)
