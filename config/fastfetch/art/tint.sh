@@ -5,12 +5,12 @@
 #   theme-mode mono, or a grey primary -> white
 # Run by matugen (fastfetch template post_hook). The nvim dashboard shows the same logo.png and uses the
 # same accent rule for its icons (plugins/colorscheme.lua).
-# The selected name is in ~/.cache/fastfetch-art (default "logo"); set it with `fastfetch art <name>`.
+# The selected name is in ~/.cache/fastfetch-art (default "yoru"); set it with `fastfetch art <name>`.
 # Plain-text (non-braille) art is left alone: the fish function shows it as text, and logo.png is not touched.
 art=~/.config/fastfetch/art
 name=$(cat ~/.cache/fastfetch-art 2>/dev/null)
-src=$art/library/${name:-logo}.txt
-[ -f "$src" ] || src=$art/library/logo.txt
+src=$art/library/${name:-yoru}.txt
+[ -f "$src" ] || src=$art/library/yoru.txt
 # INVERT=1 swaps lit and unlit dots (art made for a light background reads better that way on a dark terminal).
 # State lives in ~/.cache/fastfetch-invert (1/0, default 1); set it with `fastfetch inv|reg|flip` (fish function).
 INVERT=$(cat ~/.cache/fastfetch-invert 2>/dev/null || echo 1)

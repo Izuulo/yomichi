@@ -10,8 +10,8 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
     set -l artstate ~/.cache/fastfetch-art
     set -l lib ~/.config/fastfetch/art/library
     set -l names (path basename -E $lib/*.txt)
-    set -l cur (cat $artstate 2>/dev/null; or echo logo)
-    contains -- $cur $names; or set cur logo
+    set -l cur (cat $artstate 2>/dev/null; or echo yoru)
+    contains -- $cur $names; or set cur yoru
     switch "$argv[1]"
         case inv invert
             echo 1 >$state
