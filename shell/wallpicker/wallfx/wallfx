@@ -388,6 +388,37 @@ def warm(folder):
                 print(f"error     {name}: {e}", file=sys.stderr, flush=True)
         seen = now
 
+    # Videos too: their first frame and its outline, so a video's first change
+    # doesn't wait for the cut-out (~3 s with the model load).
+    for video in _videos():
+        try:
+            still = frame(video)
+            r = still and perfil(still)
+            print(("perfil  " if r else "none    ") + "  " + video, flush=True)
+        except Exception as e:
+            print(f"error     {video}: {e}", file=sys.stderr, flush=True)
+
+
+def _videos():
+    """Every video wallpaper the picker lists: paths.videoWallpaper and the
+    Wallpaper Engine workshop's video items."""
+    paths = {}
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            paths = json.load(f).get("paths") or {}
+    except (OSError, ValueError, AttributeError):
+        pass
+    roots = [os.path.expanduser(paths.get("videoWallpaper") or "~/Videos/Wallpapers"),
+             os.path.expanduser(paths.get("steamWorkshop") or
+                                os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960"))]
+    out = []
+    for root in roots:
+        for dirpath, dirs, files in os.walk(root):
+            if dirpath.count(os.sep) - root.count(os.sep) >= 1:
+                dirs[:] = []                    # the folder itself and one level of items
+            out += [os.path.join(dirpath, f) for f in sorted(files) if f.lower().endswith(VIDEO_EXTS)]
+    return out
+
 
 # ───────────────────────────── colours ─────────────────────────────
 
