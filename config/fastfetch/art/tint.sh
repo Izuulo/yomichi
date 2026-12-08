@@ -47,8 +47,11 @@ for l in lines:
 open(sys.argv[6], "w", encoding="utf-8").write("\n".join(shown) + "\n")
 # braille dot bits: (dx, dy) for bits 0..7
 BITS = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3)]
-P, D = 4, 4                      # pitch and size of one dot in pixels (no gap: a gap moirés when kitty scales it down)
-im = Image.new("RGBA", (cols * 2 * P, len(lines) * 4 * P), (0, 0, 0, 0))
+# Dot pitch in pixels, across and down. A terminal cell is about 9x21 px and holds 2x4 braille dots, so the dots
+# sit 4.5 px apart across and 5.25 px down: 6:7 keeps the image in the same proportions as the art shown as
+# text (a square grid made it ~15% too wide). Dots fill their pitch (no gap: a gap moirés when kitty scales it).
+PX, PY = 6, 7
+im = Image.new("RGBA", (cols * 2 * PX, len(lines) * 4 * PY), (0, 0, 0, 0))
 dr = ImageDraw.Draw(im)
 for y, line in enumerate(lines):
     for x, ch in enumerate(line.ljust(cols, "\u2800")):
@@ -59,8 +62,8 @@ for y, line in enumerate(lines):
             o ^= 0xFF
         for bit, (dx, dy) in enumerate(BITS):
             if o >> bit & 1:
-                px, py = (x * 2 + dx) * P, (y * 4 + dy) * P
-                dr.rectangle([px, py, px + D - 1, py + D - 1], fill=accent + (255,))
+                px, py = (x * 2 + dx) * PX, (y * 4 + dy) * PY
+                dr.rectangle([px, py, px + PX - 1, py + PY - 1], fill=accent + (255,))
 im.save(out)
 print("fastfetch logo accent #%02x%02x%02x (mode=%s)" % (accent + (mode or "wallpaper",)))
 PY

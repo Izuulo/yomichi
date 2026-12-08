@@ -3,7 +3,18 @@
 -- text. The header is a block of blank marker lines; after every dashboard render the image is laid over them.
 local LOGO = vim.fn.expand("~/.config/fastfetch/art/logo.png")
 local H = 22                 -- height in cells; width W is derived so the box matches the image's aspect
-local IMG_W, IMG_H = 512, 528 -- logo.png pixels
+local IMG_W, IMG_H = 768, 924 -- logo.png pixels (fallback; read from the file in calc_width, it changes with the art)
+
+-- PNG width/height from its IHDR chunk (bytes 17-24, big-endian).
+local function png_size(path)
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local b = f:read(24)
+  f:close()
+  if not b or #b < 24 or b:sub(2, 4) ~= "PNG" then return nil end
+  local function u32(i) local a, c, d, e = b:byte(i, i + 3); return ((a * 256 + c) * 256 + d) * 256 + e end
+  return u32(17), u32(21)
+end
 local W = 37                  -- fallback; recomputed from the real cell size in opts()
 local MARK = "\u{2800}"      -- blank braille cell: invisible, but lets us find the header in the buffer
 
@@ -11,6 +22,8 @@ local MARK = "\u{2800}"      -- blank braille cell: invisible, but lets us find 
 local function calc_width()
   local ok, sz = pcall(function() return Snacks.image.terminal.size() end)
   if ok and sz and sz.cell_width and sz.cell_width > 0 then
+    local w, h = png_size(LOGO)
+    if w and h and h > 0 then IMG_W, IMG_H = w, h end
     return math.floor(H * sz.cell_height / sz.cell_width * IMG_W / IMG_H + 0.5)
   end
   return W
