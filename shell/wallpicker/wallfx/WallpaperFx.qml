@@ -23,6 +23,14 @@
 // If anything fails to load within 2.5 s, the daemon applies the wallpaper on
 // its own: the wallpaper must change even if the effect can't be shown.
 //
+// CAELESTIA (EXTRA._target = "caelestia"): step 3 is Caelestia's `wallpaper set`
+// IPC (`wallfx caelestia-set`) instead of awww + skwd-daemon. Caelestia's own
+// crossfade runs under this layer, so it waits a little longer before uncovering.
+// A video (EXTRA._video) or Engine scene (EXTRA._we) goes along to caelestia-set,
+// which starts it under Caelestia. A scene (linux-wallpaperengine) draws on the
+// Bottom layer above this one, so it starts only once the outline has played on
+// its preview: it then maps over the same still and this layer fades out under it.
+//
 // IPC (wallfx/wallfx apply calls it):
 //   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
 //     KIND     perfil (contagio still works, nothing asks for it)
@@ -54,6 +62,8 @@ Scope {
     property var outputs: []          // [] = every screen
     property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
     property bool video: false        // the change is a video: newPath is its first frame
+    property bool caelestia: false    // Caelestia shows the wallpaper, not awww
+    property bool scene: false        // Caelestia + an Engine scene: swap after the run (see above)
     property string kind: "contagio"
     property string fieldPath: ""
     property string linePath: ""
@@ -92,7 +102,9 @@ Scope {
         try { root.oldPaths = JSON.parse(olds || "{}") } catch (e) { root.oldPaths = {} }
         root.outputs = (outs || "").split(",").filter(s => s !== "")
         root.extra = ex || "{}"
-        try { root.video = !!JSON.parse(root.extra)._video } catch (e) { root.video = false }
+        try { const x = JSON.parse(root.extra); root.video = !!(x._video || x._we) } catch (e) { root.video = false }
+        try { root.caelestia = JSON.parse(root.extra)._target === "caelestia" } catch (e) { root.caelestia = false }
+        try { root.scene = root.caelestia && !!JSON.parse(root.extra)._we } catch (e) { root.scene = false }
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
         root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
@@ -120,6 +132,7 @@ Scope {
     function maybeFinish() {
         if (run.running) return
         if (!root.swapped) {
+            if (root.scene && root.swapGen !== root.gen) root.swap()
             root.phase = "held"
             watchdog.interval = root.video ? 8000 : 2500    // a video player takes a moment to start
             watchdog.restart()
@@ -133,11 +146,17 @@ Scope {
     }
     function swap() {
         root.swapGen = root.gen
+        if (root.caelestia) {
+            awww.command = [root.helper, "caelestia-set", "--extra", root.extra, root.newPath]
+            awww.running = true
+            return
+        }
         awww.command = ["awww", "img"].concat(root.outputArgs(), ["--transition-type", "none", root.newPath])
         awww.running = true
     }
     // The daemon still does the "apply": state, matugen, skwd.wall.applied.
     function daemonApply(path) {
+        if (root.caelestia) { Quickshell.execDetached([root.helper, "caelestia-set", "--extra", root.extra, path]); return }
         Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
     }
     function finish() {
@@ -148,7 +167,7 @@ Scope {
 
     NumberAnimation { id: fadeIn; target: root; property: "fade"; from: 0; to: 1
         duration: root.msFade; easing.type: Easing.OutQuad
-        onFinished: root.swap() }
+        onFinished: if (!root.scene) root.swap() }
     // `t` is time, linear; the shader eases each phase itself.
     NumberAnimation { id: run; target: root; property: "t"; from: 0; to: 1
         easing.type: Easing.Linear
@@ -178,6 +197,8 @@ Scope {
         onExited: (code) => {
             if (root.swapGen !== root.gen) return
             const n = root.newPath
+            // its crossfade; a scene: linux-wallpaperengine's first frames
+            if (code === 0 && root.caelestia) { settle.interval = root.scene ? 1500 : 700; settle.restart(); return }
             if (code === 0 && root.video) {
                 // awww holds the first frame now; uncover once the video is up on top of it
                 daemonProc.gen = root.gen

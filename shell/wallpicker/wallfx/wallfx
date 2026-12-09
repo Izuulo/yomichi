@@ -31,6 +31,18 @@ arrives. That "when" is a map; this script makes the maps.
     wallfx warm [DIR]              precompute the outline maps of a folder
     wallfx colors IMG              "<ember> <ink>" for IMG
     wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
+    wallfx caelestia-set [--extra JSON] FILE   plain Caelestia wallpaper change (its `wallpaper set`
+                                   IPC; a video: first frame + videoOn + skwd-daemon plays it)
+
+  CAELESTIA. Under the Caelestia shell (WALLFX_TARGET=caelestia, or a running
+  `qs -c caelestia`), `apply` plays the same outline on wallfx's layer (Bottom,
+  above Caelestia's Background layer) and switches Caelestia underneath through
+  its IPC; awww is left alone. A video plays the outline on its first frame;
+  under it the frame becomes Caelestia's picture (colours follow), skwd-daemon
+  starts the video, and Caelestia stops drawing its picture (`wallpaper
+  videoOn`). A Wallpaper Engine scene (--extra '{"_we": ID}', FILE = a still
+  to fall back on) does the same on its Workshop preview. No maps, or
+  anything unexpected, is a plain change.
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -488,6 +500,14 @@ def _is_video(path):
     return path.lower().endswith(VIDEO_EXTS)
 
 
+def daemon_apply_we(we_id, screens):
+    """wall.apply for a Wallpaper Engine scene on SCREENS (the daemon renders a scene only on
+    the screens it is given)."""
+    return subprocess.run(["skwd", "wall", "apply", json.dumps({"type": "we", "we_id": str(we_id),
+                                                                 "screens": list(screens)})],
+                          capture_output=True).returncode == 0
+
+
 def daemon_apply(img, outputs, extra=None):
     """wall.apply. A video change plays its transition on the first frame; the
     video itself rides along in extra["_video"]."""
@@ -540,6 +560,8 @@ def _state(word):
 def apply(img, outputs, extra):
     _state("preparing")
     try:
+        if target() == "caelestia":
+            return _caelestia_apply(img, outputs, extra)
         return _apply(img, outputs, extra)
     except BaseException:
         _state("skip")
@@ -675,7 +697,8 @@ def _cover_stills(outputs):
 
 def _play(args):
     """Hand the change to the skwd-wallfx instance; start it if it isn't running."""
-    cmd = ["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play", *args]
+    # --any-display: the instance records the display it started on, and a CLI call never matches it
+    cmd = ["qs", "-p", FX_SHELL, "ipc", "--any-display", "call", "wallfx", "play", *args]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode == 0 and "ok" in r.stdout:
         return True
@@ -686,6 +709,118 @@ def _play(args):
         if r.returncode == 0 and "ok" in r.stdout:
             return True
     return False
+
+
+# ───────────────────────────── Caelestia ─────────────────────────────
+
+def _caelestia_qs():
+    """Caelestia's qs (its wrapper picks the upstream Quickshell build), else the one on PATH."""
+    wrap = os.path.join(HOME, ".config", "caelestia", "bin", "qs")
+    return wrap if os.access(wrap, os.X_OK) else "qs"
+
+
+def _caelestia_running():
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if argv and os.path.basename(argv[0]) in ("qs", "quickshell") and (
+                any(a in ("-c", "--config") and b == "caelestia" for a, b in zip(argv, argv[1:]))
+                or any(a in ("-c=caelestia", "--config=caelestia") for a in argv)):
+            return True
+    return False
+
+
+def target():
+    """"caelestia" or "skwd": who shows the wallpaper."""
+    t = os.environ.get("WALLFX_TARGET", "").strip().lower()
+    if t in ("caelestia", "skwd"):
+        return t
+    return "caelestia" if _caelestia_running() else "skwd"
+
+
+def caelestia_ipc(*args):
+    try:
+        return subprocess.run([_caelestia_qs(), "-c", "caelestia", "ipc", "--any-display", "call", "wallpaper", *args],
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def caelestia_set(img, extra=None):
+    """A picture: Caelestia's `wallpaper set` (it stops a video that was playing). A video (IMG
+    itself, or its first frame IMG with the video in extra["_video"]): the frame becomes
+    Caelestia's picture for the colours, Caelestia steps aside (videoOn) and skwd-daemon plays it."""
+    we = (extra or {}).get("_we")
+    if we:
+        _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
+        r = caelestia_ipc("videoOn", img or "", json.dumps({"type": "we", "we_id": str(we)}))
+        ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")])
+        return ok and bool(r) and r.returncode == 0
+    video = (extra or {}).get("_video") or (img if _is_video(img) else None)
+    if not video:
+        r = caelestia_ipc("set", img)
+        return bool(r) and r.returncode == 0
+    still = img if img != video else frame(video)
+    _clear_covers([], "video")              # Workshop video players the daemon doesn't track
+    r = caelestia_ipc("videoOn", still or "", json.dumps({"type": "video", "path": video}))
+    ok = daemon_apply(video, [], {})
+    return ok and bool(r) and r.returncode == 0
+
+
+def _scene_still(we_id, fallback):
+    """A scene's still: its Workshop preview (a gif's first frame), else FALLBACK (the strip's thumbnail)."""
+    still = _we_preview(we_id)
+    if still and still.lower().endswith(".gif"):
+        still = frame(still)
+    if not still and fallback and os.path.isfile(fallback):
+        still = os.path.realpath(fallback)
+    return still
+
+
+def _caelestia_apply(img, outputs, extra=None):
+    """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
+    fx_extra = {"_target": "caelestia"}
+    we = (extra or {}).get("_we")
+    if we:
+        fx_extra["_we"] = str(we)
+        img = _scene_still(we, img)
+        if not img:
+            return _caelestia_plain("", fx_extra)
+    img = os.path.realpath(img)
+    if not os.path.isfile(img):
+        return _caelestia_plain(img, fx_extra)
+    if not we and _is_video(img):
+        still = frame(img)
+        if not still:
+            return _caelestia_plain(img)
+        fx_extra["_video"] = img
+        img = still
+    elif not img.lower().endswith(IMAGE_EXTS):
+        return _caelestia_plain(img, fx_extra)
+    r = caelestia_ipc("get")
+    old = r.stdout.strip() if r and r.returncode == 0 else ""
+    if not os.path.isfile(old):
+        old = img                          # nothing to start from: the outline draws over the new one
+    names = [m.get("name") for m in _monitors() if m.get("name")]
+    choice = choose(img)
+    if not choice:
+        return _caelestia_plain(img, fx_extra)
+    kind, field, line = choice
+    ember, ink = colors(img)
+    olds = {n: old for n in names}
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
+        return _caelestia_plain(img, fx_extra)
+    return 0
+
+
+def _caelestia_plain(img, extra=None):
+    _state("skip")
+    return 0 if caelestia_set(img, extra) else 1
 
 
 def _apply(img, outputs, extra):
@@ -769,6 +904,8 @@ def main(argv):
         # transition started from goes now, out of sight
         _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
+    if cmd == "caelestia-set":
+        return 0 if rest and caelestia_set(os.path.realpath(rest[0]) if rest[0] else "", extra) else 1
     if cmd == "choose":
         r = choose(rest[0], wait="--no-wait" not in rest)
         if not r:
