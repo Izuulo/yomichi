@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# barhide [-s|--show|-t|--toggle] [MONITOR]
+#   barhide DP-1        hide Caelestia's bar (the vertical strip) on that monitor
+#   barhide -s DP-1     show it again           (barhide -s alone: show it everywhere)
+#   barhide -t DP-1     flip it
+#   barhide             list the monitors and which have the bar hidden
+# Caelestia keeps a per-monitor list, `bar.excludedScreens` in ~/.config/caelestia/shell.json, and reloads it live.
+# This edits that list in place (the file is a link into external/caelestia/config, so the entry shows up in git there).
+# Needs the Caelestia profile (`dots switch caelestia`); menubar has no per-monitor switch.
+# Tests: BARHIDE_CONFIG=<shell.json> and BARHIDE_MONITORS="DP-1 DP-3" replace the real file and `hyprctl monitors`.
+set -euo pipefail
+
+cfg=${BARHIDE_CONFIG:-$HOME/.config/caelestia/shell.json}
+die() { echo "barhide: $*" >&2; exit 1; }
+usage() { sed -n 2,6p "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+
+mode=hide
+case "${1:-}" in
+    -s|--show|show)     mode=show;   shift ;;
+    -t|--toggle|toggle) mode=toggle; shift ;;
+    -h|--help)          usage 0 ;;
+    -*)                 usage ;;
+esac
+[ $# -le 1 ] || usage
+arg=${1:-}
+
+command -v jq >/dev/null || die "jq is needed"
+[ -e "$cfg" ] || die "$cfg not found: this is for Caelestia's bar (dots switch caelestia)"
+
+if [ -n "${BARHIDE_MONITORS+x}" ]; then monitors=$BARHIDE_MONITORS
+else monitors=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' | tr '\n' ' ') || true
+fi
+[ -n "${monitors// /}" ] || die "no monitors found (is Hyprland running?)"
+
+hidden() { jq -r '(.bar.excludedScreens // [])[]' "$cfg"; }
+
+if [ -z "$arg" ] && [ "$mode" = hide ]; then
+    for m in $monitors; do
+        if hidden | grep -qxF "$m"; then echo "$m  bar hidden"; else echo "$m  bar shown"; fi
+    done
+    exit 0
+fi
+
+# match the connector case-insensitively (dp-1, DP-1); a hidden name of a monitor that's unplugged is still accepted for --show
+name=""
+for m in $monitors; do [ "${m,,}" = "${arg,,}" ] && name=$m; done
+if [ -z "$name" ] && [ -n "$arg" ] && [ "$mode" = show ]; then
+    name=$(hidden | grep -ixF -- "$arg" | head -n1 || true)
+fi
+if [ -z "$name" ] && [ -n "$arg" ]; then die "no monitor '$arg' (connected: ${monitors% })"; fi
+
+if [ "$mode" = toggle ]; then
+    if hidden | grep -qxF "$name"; then mode=show; else mode=hide; fi
+fi
+
+case "$mode" in
+    hide) filter='.bar.excludedScreens = (((.bar.excludedScreens // []) + [$n]) | unique)' ;;
+    show) if [ -n "$name" ]; then filter='.bar.excludedScreens = ((.bar.excludedScreens // []) - [$n])'
+          else filter='.bar.excludedScreens = []'; fi
+          # nothing left hidden: drop the keys again so the tracked file goes back to what it was
+          filter="$filter | if (.bar.excludedScreens | length) == 0 then del(.bar.excludedScreens) else . end | if .bar == {} then del(.bar) else . end" ;;
+esac
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+jq --indent 4 --arg n "$name" "$filter" "$cfg" > "$tmp" || die "$cfg isn't valid JSON"
+# write through the file (not mv): the path is a symlink and Caelestia watches it
+cat "$tmp" > "$cfg"
+
+if [ "$mode" = hide ]; then echo "$name: bar hidden"; else echo "${name:-all monitors}: bar shown"; fi
