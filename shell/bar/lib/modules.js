@@ -15,6 +15,7 @@ var LIST = [
     { id: "bluetooth",     name: "Bluetooth",     side: "right", on: true,  glyph: 0xF00AF, note: "devices, battery, pairing", sample: "" },
     { id: "notifications", name: "Notifications", side: "right", on: true,  glyph: 0xF009A, note: "history and Do Not Disturb", sample: "" },
     { id: "display",       name: "Display",       side: "right", on: true,  glyph: 0xF0379, note: "brightness and theme", sample: "" },
+    { id: "claude",        name: "Claude usage",  side: "right", on: false, glyph: 0xF06A9, note: "5 hour and weekly limits as two rings", sample: "◔ ◕" },
     { id: "party",         name: "Party",         side: "right", on: false, glyph: 0xF041D, note: "your Pokémon leader", sample: "Lv 17" },
     { id: "clock",         name: "Clock",         side: "right", on: true,  glyph: 0xF00ED, note: "calendar", sample: "CLOCK" },
     { id: "power",         name: "Power",         side: "right", on: false, glyph: 0x23FB, note: "session and power profile", sample: "" }
