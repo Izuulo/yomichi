@@ -26,6 +26,7 @@
 // CAELESTIA (EXTRA._target = "caelestia"): step 3 is Caelestia's `wallpaper set`
 // IPC (`wallfx caelestia-set`) instead of awww + skwd-daemon. Caelestia's own
 // crossfade runs under this layer, so it waits a little longer before uncovering.
+// A video (EXTRA._video) goes along to caelestia-set, which starts it under Caelestia.
 //
 // IPC (wallfx/wallfx apply calls it):
 //   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
@@ -140,7 +141,7 @@ Scope {
     function swap() {
         root.swapGen = root.gen
         if (root.caelestia) {
-            awww.command = [root.helper, "caelestia-set", root.newPath]
+            awww.command = [root.helper, "caelestia-set", "--extra", root.extra, root.newPath]
             awww.running = true
             return
         }
@@ -149,7 +150,7 @@ Scope {
     }
     // The daemon still does the "apply": state, matugen, skwd.wall.applied.
     function daemonApply(path) {
-        if (root.caelestia) { Quickshell.execDetached([root.helper, "caelestia-set", path]); return }
+        if (root.caelestia) { Quickshell.execDetached([root.helper, "caelestia-set", "--extra", root.extra, path]); return }
         Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
     }
     function finish() {
@@ -190,6 +191,7 @@ Scope {
         onExited: (code) => {
             if (root.swapGen !== root.gen) return
             const n = root.newPath
+            if (code === 0 && root.caelestia) { settle.interval = 700; settle.restart(); return }   // its crossfade
             if (code === 0 && root.video) {
                 // awww holds the first frame now; uncover once the video is up on top of it
                 daemonProc.gen = root.gen
@@ -197,7 +199,6 @@ Scope {
                 daemonProc.running = true
                 return
             }
-            if (code === 0 && root.caelestia) { settle.interval = 700; settle.restart(); return }   // its crossfade
             if (code === 0) { root.daemonApply(n); settle.interval = 40; settle.restart(); return }
             root.finish()
             root.daemonApply(n)

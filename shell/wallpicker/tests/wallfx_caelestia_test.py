@@ -1,5 +1,5 @@
 """wallfx's Caelestia target: the outline plays over Caelestia, which is switched by its own IPC;
-awww and skwd-daemon are never touched. Everything outside wallfx is stubbed."""
+awww is never touched, skwd-daemon only plays videos. Everything outside wallfx is stubbed."""
 import importlib.machinery
 import importlib.util
 import json
@@ -44,7 +44,7 @@ class CaelestiaTarget(unittest.TestCase):
             self.calls.append(("play", args))
             return self.play_ok
         fx._play = play
-        fx.daemon_apply = lambda *a, **k: self.calls.append(("daemon",)) or True
+        fx.daemon_apply = lambda *a, **k: self.calls.append(("daemon",) + a) or True
         fx.awww_current = lambda: self.calls.append(("awww",)) or {}
         fx._ensure_awww = lambda: self.calls.append(("awww",)) or True
         fx._clear_covers = lambda *a, **k: self.calls.append(("covers",))
@@ -85,12 +85,40 @@ class CaelestiaTarget(unittest.TestCase):
         with open(self.fx.STATE) as f:
             self.assertEqual(f.read(), "skip")
 
-    def test_video_is_a_plain_set_for_now(self):
+    def video(self, framed=True):
         vid = os.path.join(self.tmp.name, "v.mp4")
+        still = os.path.join(self.tmp.name, "v-frame.png")
         open(vid, "wb").close()
-        self.fx.apply(vid, [], {})
-        self.assertEqual(self.kinds(), ["ipc"])
-        self.assertEqual(self.calls[0][1], "set")
+        open(still, "wb").close()
+        self.fx.frame = lambda v: still if framed else None
+        return os.path.realpath(vid), still
+
+    def test_video_plays_on_its_first_frame(self):
+        vid, still = self.video()
+        self.assertEqual(self.fx.apply(vid, [], {}), 0)
+        self.assertEqual(self.kinds(), ["ipc", "play"])         # nothing changes until the layer covers it
+        args = self.calls[1][1]
+        self.assertEqual(args[0], still)
+        self.assertEqual(json.loads(args[8]), {"_target": "caelestia", "_video": vid})
+
+    def test_video_swap_frame_then_video_on(self):
+        # what the fx instance runs under its cover: `caelestia-set --extra EXTRA FRAME`
+        vid, still = self.video()
+        self.assertTrue(self.fx.caelestia_set(still, {"_target": "caelestia", "_video": vid}))
+        self.assertEqual(self.kinds(), ["covers", "ipc", "daemon"])
+        self.assertEqual(self.calls[1], ("ipc", "videoOn", still))
+        self.assertEqual(self.calls[2][1:3], (vid, []))         # skwd-daemon plays the video itself, every screen
+        self.assertEqual(self.calls[2][3], {})                  # no _target / _video leak into wall.apply
+
+    def test_video_without_frame_is_a_plain_video_change(self):
+        vid, _ = self.video(framed=False)
+        self.assertEqual(self.fx.apply(vid, [], {}), 0)
+        self.assertEqual(self.kinds(), ["covers", "ipc", "daemon"])
+        self.assertEqual(self.calls[1], ("ipc", "videoOn", ""))
+
+    def test_picture_set_is_only_the_ipc(self):
+        self.assertTrue(self.fx.caelestia_set(self.new, {"_target": "caelestia"}))
+        self.assertEqual(self.calls, [("ipc", "set", self.new)])
 
     def test_skwd_target_unchanged(self):
         os.environ["WALLFX_TARGET"] = "skwd"

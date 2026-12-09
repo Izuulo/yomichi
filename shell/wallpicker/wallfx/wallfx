@@ -31,13 +31,16 @@ arrives. That "when" is a map; this script makes the maps.
     wallfx warm [DIR]              precompute the outline maps of a folder
     wallfx colors IMG              "<ember> <ink>" for IMG
     wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
-    wallfx caelestia-set FILE      plain Caelestia wallpaper change (its `wallpaper set` IPC)
+    wallfx caelestia-set [--extra JSON] FILE   plain Caelestia wallpaper change (its `wallpaper set`
+                                   IPC; a video: first frame + videoOn + skwd-daemon plays it)
 
   CAELESTIA. Under the Caelestia shell (WALLFX_TARGET=caelestia, or a running
   `qs -c caelestia`), `apply` plays the same outline on wallfx's layer (Bottom,
   above Caelestia's Background layer) and switches Caelestia underneath through
-  its IPC; awww and skwd-daemon's apply are left alone. Pictures only for now:
-  anything else, or no maps, is a plain IPC set.
+  its IPC; awww is left alone. A video plays the outline on its first frame;
+  under it the frame becomes Caelestia's picture (colours follow), skwd-daemon
+  starts the video, and Caelestia stops drawing its picture (`wallpaper
+  videoOn`). No maps, or anything unexpected, is a plain change.
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -548,7 +551,7 @@ def apply(img, outputs, extra):
     _state("preparing")
     try:
         if target() == "caelestia":
-            return _caelestia_apply(img, outputs)
+            return _caelestia_apply(img, outputs, extra)
         return _apply(img, outputs, extra)
     except BaseException:
         _state("skip")
@@ -738,15 +741,34 @@ def caelestia_ipc(*args):
         return None
 
 
-def caelestia_set(img):
-    r = caelestia_ipc("set", img)
-    return bool(r) and r.returncode == 0
+def caelestia_set(img, extra=None):
+    """A picture: Caelestia's `wallpaper set` (it stops a video that was playing). A video (IMG
+    itself, or its first frame IMG with the video in extra["_video"]): the frame becomes
+    Caelestia's picture for the colours, Caelestia steps aside (videoOn) and skwd-daemon plays it."""
+    video = (extra or {}).get("_video") or (img if _is_video(img) else None)
+    if not video:
+        r = caelestia_ipc("set", img)
+        return bool(r) and r.returncode == 0
+    still = img if img != video else frame(video)
+    _clear_covers([], "video")              # Workshop video players the daemon doesn't track
+    r = caelestia_ipc("videoOn", still or "")
+    ok = daemon_apply(video, [], {})
+    return ok and bool(r) and r.returncode == 0
 
 
-def _caelestia_apply(img, outputs):
+def _caelestia_apply(img, outputs, extra=None):
     """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
     img = os.path.realpath(img)
-    if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS):
+    if not os.path.isfile(img):
+        return _caelestia_plain(img)
+    fx_extra = {"_target": "caelestia"}
+    if _is_video(img):
+        still = frame(img)
+        if not still:
+            return _caelestia_plain(img)
+        fx_extra["_video"] = img
+        img = still
+    elif not img.lower().endswith(IMAGE_EXTS):
         return _caelestia_plain(img)
     r = caelestia_ipc("get")
     old = r.stdout.strip() if r and r.returncode == 0 else ""
@@ -755,19 +777,18 @@ def _caelestia_apply(img, outputs):
     names = [m.get("name") for m in _monitors() if m.get("name")]
     choice = choose(img)
     if not choice:
-        return _caelestia_plain(img)
+        return _caelestia_plain(img, fx_extra)
     kind, field, line = choice
     ember, ink = colors(img)
     olds = {n: old for n in names}
-    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "",
-                  json.dumps({"_target": "caelestia"})]):
-        return _caelestia_plain(img)
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
+        return _caelestia_plain(img, fx_extra)
     return 0
 
 
-def _caelestia_plain(img):
+def _caelestia_plain(img, extra=None):
     _state("skip")
-    return 0 if caelestia_set(img) else 1
+    return 0 if caelestia_set(img, extra) else 1
 
 
 def _apply(img, outputs, extra):
@@ -852,7 +873,7 @@ def main(argv):
         _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
     if cmd == "caelestia-set":
-        return 0 if rest and caelestia_set(os.path.realpath(rest[0])) else 1
+        return 0 if rest and caelestia_set(os.path.realpath(rest[0]), extra) else 1
     if cmd == "choose":
         r = choose(rest[0], wait="--no-wait" not in rest)
         if not r:

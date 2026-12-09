@@ -12,13 +12,28 @@ Two daemon gaps leave an old wallpaper drawn on top of the new one:
 static/video: stop both on the target outputs. we: stop only the untracked
 Workshop video players (the daemon restarts linux-wallpaperengine itself).
 linux-wallpaperengine is one process for all its screens, so it is only
-stopped when every screen it draws on is a target.
+stopped when every screen it draws on is a target. Only this session's
+players (same XDG_RUNTIME_DIR) are touched.
 """
 import os
 import signal
 import sys
 
 WORKSHOP = "/steamapps/workshop/content/431960/"
+
+
+def same_session(pid):
+    """Only players of this session (its XDG_RUNTIME_DIR): a nested test session must
+    never stop the real desktop's wallpaper."""
+    mine = os.environ.get("XDG_RUNTIME_DIR")
+    if not mine:
+        return True
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as f:
+            env = f.read().split(b"\0")
+    except OSError:
+        return False
+    return ("XDG_RUNTIME_DIR=" + mine).encode() in env
 
 
 def procs():
@@ -30,7 +45,7 @@ def procs():
                 argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
         except OSError:
             continue
-        if argv:
+        if argv and same_session(pid):
             yield int(pid), argv
 
 
