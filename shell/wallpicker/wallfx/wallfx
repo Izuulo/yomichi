@@ -40,7 +40,9 @@ arrives. That "when" is a map; this script makes the maps.
   its IPC; awww is left alone. A video plays the outline on its first frame;
   under it the frame becomes Caelestia's picture (colours follow), skwd-daemon
   starts the video, and Caelestia stops drawing its picture (`wallpaper
-  videoOn`). No maps, or anything unexpected, is a plain change.
+  videoOn`). A Wallpaper Engine scene (--extra '{"_we": ID}', FILE = a still
+  to fall back on) does the same on its Workshop preview. No maps, or
+  anything unexpected, is a plain change.
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -498,6 +500,14 @@ def _is_video(path):
     return path.lower().endswith(VIDEO_EXTS)
 
 
+def daemon_apply_we(we_id, screens):
+    """wall.apply for a Wallpaper Engine scene on SCREENS (the daemon renders a scene only on
+    the screens it is given)."""
+    return subprocess.run(["skwd", "wall", "apply", json.dumps({"type": "we", "we_id": str(we_id),
+                                                                 "screens": list(screens)})],
+                          capture_output=True).returncode == 0
+
+
 def daemon_apply(img, outputs, extra=None):
     """wall.apply. A video change plays its transition on the first frame; the
     video itself rides along in extra["_video"]."""
@@ -745,6 +755,12 @@ def caelestia_set(img, extra=None):
     """A picture: Caelestia's `wallpaper set` (it stops a video that was playing). A video (IMG
     itself, or its first frame IMG with the video in extra["_video"]): the frame becomes
     Caelestia's picture for the colours, Caelestia steps aside (videoOn) and skwd-daemon plays it."""
+    we = (extra or {}).get("_we")
+    if we:
+        _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
+        r = caelestia_ipc("videoOn", img or "")
+        ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")])
+        return ok and bool(r) and r.returncode == 0
     video = (extra or {}).get("_video") or (img if _is_video(img) else None)
     if not video:
         r = caelestia_ipc("set", img)
@@ -756,20 +772,36 @@ def caelestia_set(img, extra=None):
     return ok and bool(r) and r.returncode == 0
 
 
+def _scene_still(we_id, fallback):
+    """A scene's still: its Workshop preview (a gif's first frame), else FALLBACK (the strip's thumbnail)."""
+    still = _we_preview(we_id)
+    if still and still.lower().endswith(".gif"):
+        still = frame(still)
+    if not still and fallback and os.path.isfile(fallback):
+        still = os.path.realpath(fallback)
+    return still
+
+
 def _caelestia_apply(img, outputs, extra=None):
     """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
+    fx_extra = {"_target": "caelestia"}
+    we = (extra or {}).get("_we")
+    if we:
+        fx_extra["_we"] = str(we)
+        img = _scene_still(we, img)
+        if not img:
+            return _caelestia_plain("", fx_extra)
     img = os.path.realpath(img)
     if not os.path.isfile(img):
-        return _caelestia_plain(img)
-    fx_extra = {"_target": "caelestia"}
-    if _is_video(img):
+        return _caelestia_plain(img, fx_extra)
+    if not we and _is_video(img):
         still = frame(img)
         if not still:
             return _caelestia_plain(img)
         fx_extra["_video"] = img
         img = still
     elif not img.lower().endswith(IMAGE_EXTS):
-        return _caelestia_plain(img)
+        return _caelestia_plain(img, fx_extra)
     r = caelestia_ipc("get")
     old = r.stdout.strip() if r and r.returncode == 0 else ""
     if not os.path.isfile(old):
@@ -873,7 +905,7 @@ def main(argv):
         _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
     if cmd == "caelestia-set":
-        return 0 if rest and caelestia_set(os.path.realpath(rest[0]), extra) else 1
+        return 0 if rest and caelestia_set(os.path.realpath(rest[0]) if rest[0] else "", extra) else 1
     if cmd == "choose":
         r = choose(rest[0], wait="--no-wait" not in rest)
         if not r:

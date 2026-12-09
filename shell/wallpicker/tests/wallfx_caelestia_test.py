@@ -45,6 +45,7 @@ class CaelestiaTarget(unittest.TestCase):
             return self.play_ok
         fx._play = play
         fx.daemon_apply = lambda *a, **k: self.calls.append(("daemon",) + a) or True
+        fx.daemon_apply_we = lambda we, screens: self.calls.append(("daemon-we", we, screens)) or True
         fx.awww_current = lambda: self.calls.append(("awww",)) or {}
         fx._ensure_awww = lambda: self.calls.append(("awww",)) or True
         fx._clear_covers = lambda *a, **k: self.calls.append(("covers",))
@@ -114,6 +115,50 @@ class CaelestiaTarget(unittest.TestCase):
         vid, _ = self.video(framed=False)
         self.assertEqual(self.fx.apply(vid, [], {}), 0)
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon"])
+        self.assertEqual(self.calls[1], ("ipc", "videoOn", ""))
+
+    def scene(self, preview="preview.jpg"):
+        d = os.path.join(self.tmp.name, "431960", "123")
+        os.makedirs(d)
+        if preview:
+            open(os.path.join(d, preview), "wb").close()
+        self.fx._we_preview = lambda we: os.path.join(d, preview) if preview and we == "123" else None
+        return os.path.join(d, preview) if preview else None
+
+    def test_scene_plays_on_its_preview(self):
+        still = self.scene()
+        self.assertEqual(self.fx.apply("", [], {"_we": "123"}), 0)
+        self.assertEqual(self.kinds(), ["ipc", "play"])
+        args = self.calls[1][1]
+        self.assertEqual(args[0], still)
+        self.assertEqual(json.loads(args[8]), {"_target": "caelestia", "_we": "123"})
+
+    def test_scene_gif_preview_uses_its_first_frame(self):
+        self.scene("preview.gif")
+        gif_frame = os.path.join(self.tmp.name, "gif-frame.png")
+        open(gif_frame, "wb").close()
+        self.fx.frame = lambda v: gif_frame if v.endswith(".gif") else None
+        self.fx.apply("", [], {"_we": "123"})
+        self.assertEqual(self.calls[1][1][0], gif_frame)
+
+    def test_scene_swap_preview_then_engine(self):
+        still = self.scene()
+        self.assertTrue(self.fx.caelestia_set(still, {"_target": "caelestia", "_we": "123"}))
+        self.assertEqual(self.kinds(), ["covers", "ipc", "daemon-we"])
+        self.assertEqual(self.calls[1], ("ipc", "videoOn", still))
+        self.assertEqual(self.calls[2], ("daemon-we", "123", ["DP-3", "DP-1"]))   # every screen
+
+    def test_scene_without_preview_falls_back_to_the_given_still(self):
+        self.scene(preview=None)
+        thumb = os.path.join(self.tmp.name, "thumb.webp")
+        open(thumb, "wb").close()
+        self.assertEqual(self.fx.apply(thumb, [], {"_we": "123"}), 0)
+        self.assertEqual(self.calls[1][1][0], os.path.realpath(thumb))
+
+    def test_scene_with_nothing_to_show_is_a_plain_scene_change(self):
+        self.scene(preview=None)
+        self.assertEqual(self.fx.apply("", [], {"_we": "123"}), 0)
+        self.assertEqual(self.kinds(), ["covers", "ipc", "daemon-we"])
         self.assertEqual(self.calls[1], ("ipc", "videoOn", ""))
 
     def test_picture_set_is_only_the_ipc(self):
