@@ -200,7 +200,7 @@ Scope {
   // ── main screen: the picker ──
   PanelWindow {
     id: mainWin
-    screen: Quickshell.screens.find(s => s.name === sel.mainMonitor) ?? Quickshell.screens[0]
+    screen: Quickshell.screens.find(s => s.name === sel.mainMonitor) ?? Config.mainScreen
     anchors { top: true; bottom: true; left: true; right: true }
     visible: sel.showing
     color: "transparent"
