@@ -159,6 +159,20 @@ test("pills, open: pill and panel are one shape with fillets under the pill", ()
   assert.ok(!inside(d, 1100, 10))
 })
 
+test("pills, drop: the panel flares out below the neighbouring pills, a stem of pill width above it", () => {
+  const d = S.outline(gp({ drop: 12, panel: { x: 900, w: 300, h: 200 } }))
+  wellFormed(d)
+  assert.ok(inside(d, 1040, 20))         // pill
+  assert.ok(inside(d, 1040, 40))         // stem
+  assert.ok(!inside(d, 995, 40))         // beside the stem, still desktop
+  assert.ok(!inside(d, 960, 36))         // panel's top starts below the pill row (34 + 12 = 46)
+  assert.ok(inside(d, 960, 60))          // panel body
+  assert.ok(inside(d, 1040, 34 + 100))
+  // closed or just opening: no stem longer than the panel itself
+  assert.equal(S.outline(gp({ drop: 12 })), S.outline(gp({})))
+  wellFormed(S.outline(gp({ drop: 12, panel: { x: 900, w: 300, h: 5 } })))
+})
+
 test("pills: the panel is at least as wide as its pill and covers it", () => {
   const c = S.clampPanel(gp({ panel: { x: 1200, w: 40, h: 50 } }))
   assert.deepStrictEqual(plain(c), { x: 1000, w: 80, h: 50 })

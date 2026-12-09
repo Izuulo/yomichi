@@ -12,6 +12,8 @@
 //   radius      : the panel's own corner radius
 //   style       : "strip" (bar + frame + panel) | "pills" (only the open pill + its panel)
 //   pill        : { x, y, w, h, r } the open pill (pills style)
+//   drop        : (pills style) the pill keeps its width for this many px below itself before the panel flares out, so the
+//                 panel's top corners and fillets sit below the neighbouring pills instead of against them (0 = flare at once)
 //   panel       : { x, w, h } or null; h = 0 draws no panel
 // }
 // Arc sweep flag 1 = clockwise on screen (y down).
@@ -98,27 +100,29 @@ function pills(g, p) {
     var yb = q.y + q.h;
     var h = p ? p.h : 0;
     var pp = p && h > 0.5 ? p : { x: q.x, w: q.w, h: 0 };
+    var dr = Math.min(g.drop || 0, h);      // the stem: the pill's width, straight down
+    var yp = yb + dr, hb = h - dr;          // where the panel's wide part starts, and its height
     var side = function (gap) {
         if (gap < 0.5) return { gap: 0, rt: 0, f: 0 };
-        var rt = Math.min(g.radius, gap / 2, h / 2);
+        var rt = Math.min(g.radius, gap / 2, hb / 2);
         return { gap: gap, rt: rt, f: Math.max(0, Math.min(g.fillet, gap - rt, q.h - q.r)) };
     };
     var Ls = side(q.x - pp.x), Rs = side(pp.x + pp.w - (q.x + q.w));
     var flush = !Ls.gap && !Rs.gap;
-    var rb = flush ? Math.min(g.radius, pp.w / 2, h + q.r) : Math.min(g.radius, pp.w / 2, Math.max(0, h - Math.max(Ls.rt, Rs.rt)));
+    var rb = flush ? Math.min(g.radius, pp.w / 2, h + q.r) : Math.min(g.radius, pp.w / 2, Math.max(0, hb - Math.max(Ls.rt, Rs.rt)));
     var s = "M " + r2(q.x + q.r) + " " + r2(q.y) + " ";
     s += L(q.x + q.w - q.r, q.y) + A(q.r, 1, q.x + q.w, q.y + q.r);
     if (Rs.gap) {
-        s += L(q.x + q.w, yb - Rs.f) + A(Rs.f, 0, q.x + q.w + Rs.f, yb);
-        s += L(pp.x + pp.w - Rs.rt, yb) + A(Rs.rt, 1, pp.x + pp.w, yb + Rs.rt);
+        s += L(q.x + q.w, yp - Rs.f) + A(Rs.f, 0, q.x + q.w + Rs.f, yp);
+        s += L(pp.x + pp.w - Rs.rt, yp) + A(Rs.rt, 1, pp.x + pp.w, yp + Rs.rt);
     }
     var rbR = Rs.gap || flush ? rb : Math.min(rb, h + q.r);
     s += L(pp.x + pp.w, yb + h - rbR) + A(rbR, 1, pp.x + pp.w - rbR, yb + h);
     var rbL = Ls.gap || flush ? rb : Math.min(rb, h + q.r);
     s += L(pp.x + rbL, yb + h) + A(rbL, 1, pp.x, yb + h - rbL);
     if (Ls.gap) {
-        s += L(pp.x, yb + Ls.rt) + A(Ls.rt, 1, pp.x + Ls.rt, yb);
-        s += L(q.x - Ls.f, yb) + A(Ls.f, 0, q.x, yb - Ls.f);
+        s += L(pp.x, yp + Ls.rt) + A(Ls.rt, 1, pp.x + Ls.rt, yp);
+        s += L(q.x - Ls.f, yp) + A(Ls.f, 0, q.x, yp - Ls.f);
     }
     s += L(q.x, q.y + q.r) + A(q.r, 1, q.x + q.r, q.y);
     return s + "Z";

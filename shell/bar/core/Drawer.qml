@@ -39,7 +39,7 @@ Item {
     readonly property real maxH: base.H - base.barH - (base.frame > 0 ? base.frame : 0) - 12
     readonly property var goal: Outline.clampPanel(Object.assign({}, base, { snap: true,
         pill: { x: Ui.anchorX, y: pillY, w: Ui.anchorW, h: pillH, r: 10 * Config.barScale },
-        panel: { x: Ui.anchorX + Ui.anchorW / 2 - wantW / 2, w: wantW, h: Math.min(wantH, maxH) }
+        panel: { x: Ui.anchorX + Ui.anchorW / 2 - wantW / 2, w: wantW, h: Math.min(wantH + (base.drop || 0), maxH) }
     }))
     onGoalChanged: if (open && active) Qt.callLater(retarget)
 
@@ -114,9 +114,9 @@ Item {
         readonly property real boxW: (item ? Math.max(200, item.implicitWidth) : 200) + 32
         readonly property real boxH: (item ? item.implicitHeight : 68) + 32
         x: (box.width - boxW) / 2 + 16
-        y: 16
+        y: 16 + (d.base.drop || 0)     // pills style: below the stem the panel hangs from
         width: boxW - 24
-        height: Math.min(boxH, d.maxH) - 24
+        height: Math.min(boxH, d.maxH - (d.base.drop || 0)) - 24
         focus: live
         opacity: 0
         function enter(id, a, fresh) {

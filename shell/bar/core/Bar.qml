@@ -35,7 +35,7 @@ PanelWindow {
     readonly property bool strip: look.style !== "pills"
     readonly property int frame: strip && look.frame ? 8 : 0
     readonly property var base: ({ W: content.width, H: content.height, barH: Config.barHeight, frame: bar.frame, inner: 16,
-                                   fillet: bar.strip ? 14 : 10, radius: 18, style: bar.strip ? "strip" : "pills" })
+                                   fillet: bar.strip ? 14 : 10, radius: 18, drop: bar.strip ? 0 : 12 * Config.barScale, style: bar.strip ? "strip" : "pills" })
 
     // ---- edit mode ----
     // false when Edit failed to load (seen after a hot reload): every Edit.active binding then threw and kept `true`,
