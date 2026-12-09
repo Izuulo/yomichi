@@ -48,7 +48,7 @@ Item {
         anchors.fill: parent
         radius: 10
         color: pill.strip ? "transparent" : Qt.alpha(Config.colors.surface, Config.settings.bar ? Config.settings.bar.glass : 0.82)
-        border.width: pill.strip ? 0 : 1
+        border.width: pill.strip || (Config.settings.bar && !Config.settings.bar.outline) ? 0 : 1
         border.color: Qt.alpha(Config.colors.primary, 0.45)
         Behavior on color { CAnim {} }
     }

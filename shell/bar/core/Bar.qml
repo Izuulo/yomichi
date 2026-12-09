@@ -160,7 +160,7 @@ PanelWindow {
     Component { id: sepC; Item { width: bar.strip ? 1 : 4; height: 28; Rectangle { anchors.centerIn: parent
                 width: bar.strip ? 1 : 4; height: bar.strip ? 16 : 18; radius: bar.strip ? 0 : 2
                 color: bar.strip ? Qt.alpha(Config.colors.on_surface, 0.15) : Qt.alpha(Config.colors.surface, bar.look.glass)
-                border.width: bar.strip ? 0 : 1; border.color: Qt.alpha(Config.colors.primary, 0.45) } } }
+                border.width: bar.strip || !bar.look.outline ? 0 : 1; border.color: Qt.alpha(Config.colors.primary, 0.45) } } }
 
     // everything below is in `content`: the window minus the dev copy's offset
     Item {

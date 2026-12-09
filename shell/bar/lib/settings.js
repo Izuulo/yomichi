@@ -9,7 +9,8 @@
 //   edit         : { wiggle: pills wiggle in edit mode (on unless set to false) }
 //   monitorNames : optional { <connector>: label } for the Display dropdown (default: the monitor's model)
 //   bar          : { style: "strip" (one glass strip, flat pills) | "pills" (floating pills),
-//                    frame: a thin frame around the screen (strip only), glass: the surface alpha, 0.35..1 }
+//                    frame: a thin frame around the screen (strip only), glass: the surface alpha, 0.35..1,
+//                    outline: the primary-coloured outline around floating pills (pills only) }
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
 var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
@@ -35,7 +36,8 @@ function cleanLook(raw) {
     return {
         style: STYLES.indexOf(raw.style) >= 0 ? raw.style : "strip",
         frame: raw.frame !== false,
-        glass: Math.max(0.35, Math.min(1, g))
+        glass: Math.max(0.35, Math.min(1, g)),
+        outline: raw.outline !== false
     };
 }
 

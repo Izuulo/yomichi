@@ -19,8 +19,10 @@ Shape {
     }
     ShapePath {
         fillColor: "transparent"
-        // pills style: the same outline as the other pills, so the open one doesn't stand out
-        strokeColor: s.geo.style === "pills" ? Qt.alpha(Config.colors.primary, 0.45) : Qt.alpha(Config.colors.on_surface, 0.08)
+        // pills style: the same outline as the other pills (none when they have none), so the open one doesn't stand out
+        readonly property bool outlined: !Config.settings.bar || Config.settings.bar.outline
+        strokeColor: s.geo.style !== "pills" ? Qt.alpha(Config.colors.on_surface, 0.08)
+                   : outlined ? Qt.alpha(Config.colors.primary, 0.45) : "transparent"
         strokeWidth: 1
         PathSvg { path: Outline.edge(s.geo) }
     }

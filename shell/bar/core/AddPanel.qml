@@ -199,6 +199,19 @@ Item {
         }
         Item {
             width: parent.width; height: 30
+            // separate pills only (the glass strip's pills are flat)
+            readonly property bool can: Config.settings.bar.style === "pills"
+            opacity: can ? 1 : 0.4
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Outlines around pills"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                enabled: parent.can
+                checked: Config.settings.bar.outline
+                onToggled: if (parent.can) Config.set("bar.outline", !Config.settings.bar.outline)
+            }
+        }
+        Item {
+            width: parent.width; height: 30
             Label { anchors.verticalCenter: parent.verticalCenter; text: "Notifications in the bar"; size: 13 }
             Toggle {
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
