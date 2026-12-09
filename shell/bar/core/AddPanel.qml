@@ -14,7 +14,8 @@ Item {
     readonly property string key: Edit.key(mon)
     readonly property bool hot: !!Edit.drag && !!Edit.drag.target && Edit.drag.target.kind === "panel"
     width: 560
-    height: Math.min(560, col.implicitHeight + 32)
+    // grows with its rows (the module list scrolls instead), but never past the screen
+    height: Math.min(QsWindow.window ? QsWindow.window.height - 80 : 760, col.implicitHeight + 32)
 
     // rows: section headers, then modules / layout pieces matching the search
     readonly property string q: search.text.trim().toLowerCase()
@@ -102,7 +103,7 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(contentHeight, 340)
+            height: Math.min(contentHeight, 300)
             clip: true
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds   // no overshoot bounce at either end
