@@ -47,8 +47,8 @@ Scope {
 
             SequentialAnimation {
                 id: bounce
-                NumberAnimation { target: cap; property: "x"; to: -eb.dir * eb.distance; duration: 110; easing.type: Easing.OutQuad }
-                NumberAnimation { target: cap; property: "x"; to: 0; duration: 280; easing.type: Easing.OutCubic }
+                NumberAnimation { target: cap; property: "x"; to: -eb.dir * eb.distance; duration: 99; easing.type: Easing.OutQuad }
+                NumberAnimation { target: cap; property: "x"; to: 0; duration: 252; easing.type: Easing.OutCubic }
                 ScriptAction { script: eb.running = false }
             }
 

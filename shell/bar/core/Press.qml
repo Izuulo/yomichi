@@ -38,7 +38,7 @@ MouseArea {
     Anim { id: anim; target: m.target; property: "scale" }
     SequentialAnimation {
         id: bounce
-        Anim { target: m.target; property: "scale"; to: m.pressScale; kind: "effectsFast"; duration: 70 }
+        Anim { target: m.target; property: "scale"; to: m.pressScale; kind: "effectsFast"; duration: 63 }
         Anim { id: back; target: m.target; property: "scale"; kind: "spatialFast" }
     }
 }

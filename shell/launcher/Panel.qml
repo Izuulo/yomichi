@@ -13,10 +13,10 @@ Rectangle {
     // A plugin's Bar.qml (BarHost) can widen the bar on both sides of the text field and make it taller.
     property int leftInset: barHost.leftW
     property int rightInset: barHost.rightW
-    Behavior on leftInset { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
-    Behavior on rightInset { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
+    Behavior on leftInset { NumberAnimation { duration: 180; easing.type: Easing.OutQuart } }
+    Behavior on rightInset { NumberAnimation { duration: 180; easing.type: Easing.OutQuart } }
     property int barH: Math.max(56, barHost.wantH)
-    Behavior on barH { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
+    Behavior on barH { NumberAnimation { duration: 180; easing.type: Easing.OutQuart } }
     readonly property int listW: 680
     readonly property int previewW: 380
     readonly property int previewMinH: 240   // the preview content is ~190px tall; short lists must not squash it
@@ -28,8 +28,8 @@ Rectangle {
     // A plugin's Dock.qml (DockHost) can add a strip at the foot while no face is open.
     readonly property int dockH: faceOpen || sp.guide ? 0 : dockHost.wantH
     height: barH + (bodyH > 0 ? bodyH + 1 : 0) + (dockH > 0 ? dockH + 1 : 0)
-    Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
-    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
+    Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutQuart } }
+    Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutQuart } }
     radius: 18
     color: Qt.alpha(c.surface, sp.settings.appearance.panelOpacity)
     border.width: 1

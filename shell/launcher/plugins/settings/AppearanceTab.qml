@@ -197,7 +197,7 @@ FocusScope {
                 height: 30
                 radius: 15
                 color: backPress.containsMouse ? Qt.alpha(tab.c.primary, 0.28) : Qt.alpha(tab.c.surface_container_high, 0.9)
-                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on color { ColorAnimation { duration: 99 } }
                 Text { id: backTxt; anchors.centerIn: parent; text: "‹  Back"; color: tab.c.on_surface; font.family: tab.font; font.pixelSize: 12 }
                 Press { id: backPress; hoverScale: 1.05; pressScale: 0.9; onClicked: tab.closePicker() }
             }
@@ -236,7 +236,7 @@ FocusScope {
                 height: 36
                 radius: 9
                 color: sel ? Qt.alpha(tab.c.primary, 0.9) : fp.containsMouse ? Qt.alpha(tab.c.surface_container_high, 0.7) : "transparent"
-                Behavior on color { ColorAnimation { duration: 90 } }
+                Behavior on color { ColorAnimation { duration: 81 } }
                 Text {
                     x: 12
                     width: parent.width - 60

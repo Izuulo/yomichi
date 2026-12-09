@@ -103,21 +103,21 @@ hl.config({ animations = { enabled = true } })
 hl.curve("decel",  { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1 } } })
 hl.curve("accel",  { type = "bezier", points = { { 0.3, 0 }, { 0.8, 0.15 } } })
 hl.curve("std",    { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
-hl.curve("bouncy", { type = "spring", mass = 1, stiffness = 260, damping = 19 })   -- visible little bounce
-hl.curve("snappy", { type = "spring", mass = 1, stiffness = 320, damping = 28 })   -- tiny overshoot, settles fast
+hl.curve("bouncy", { type = "spring", mass = 1, stiffness = 321, damping = 21 })   -- visible little bounce
+hl.curve("snappy", { type = "spring", mass = 1, stiffness = 395, damping = 31 })   -- tiny overshoot, settles fast
 hl.curve("easeOut", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })   -- easeOutQuint: y <= 1, cannot overshoot
-hl.curve("glide",  { type = "spring", mass = 1, stiffness = 320, damping = 36 })   -- critically damped: no wobble (workspaces)
-hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4,   bezier = "easeOut", style = "popin 85%" })   -- no spring: overshoot read as screen shake
-hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.5, bezier = "accel",  style = "popin 85%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 4,   bezier = "easeOut" })   -- no spring: neighbours jiggled when a window opened
+hl.curve("glide",  { type = "spring", mass = 1, stiffness = 395, damping = 40 })   -- critically damped: no wobble (workspaces)
+hl.animation({ leaf = "windowsIn",   enabled = true, speed = 3.6, bezier = "easeOut", style = "popin 85%" })   -- no spring: overshoot read as screen shake
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.35, bezier = "accel",  style = "popin 85%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.6, bezier = "easeOut" })   -- no spring: neighbours jiggled when a window opened
 -- workspaces: plain ease-out bezier, NOT a spring. Even the critically damped "glide" spring visibly
 -- overshot (jiggle) in practice; a bezier with y <= 1 can't overshoot, it just slides into place.
-hl.animation({ leaf = "workspaces",  enabled = true, speed = 4,   bezier = "easeOut", style = "slide" })
-hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, spring = "bouncy", style = "slidevert" })
-hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   bezier = "easeOut", style = "popin 90%" })
-hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.5, bezier = "accel",  style = "fade" })
-hl.animation({ leaf = "fade",        enabled = true, speed = 2.5, bezier = "std" })
-hl.animation({ leaf = "border",      enabled = true, speed = 2.5, bezier = "std" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 3.6, bezier = "easeOut", style = "slide" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3.6, spring = "bouncy", style = "slidevert" })
+hl.animation({ leaf = "layersIn",    enabled = true, speed = 3.6, bezier = "easeOut", style = "popin 90%" })
+hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.35, bezier = "accel",  style = "fade" })
+hl.animation({ leaf = "fade",        enabled = true, speed = 2.25, bezier = "std" })
+hl.animation({ leaf = "border",      enabled = true, speed = 2.25, bezier = "std" })
 
 ---------------------------------------------------------------------------
 -- Autostart

@@ -66,7 +66,7 @@ Item {
     readonly property bool hovered: hover.hovered || closeHover.hovered
     // hover / drag highlight, animated on its own so it never lags the motion
     property real hl: (thumb.hovered && thumb.win.ov.open) || thumb.dragging || dropHot ? 1 : 0
-    Behavior on hl { NumberAnimation { duration: 120 } }
+    Behavior on hl { NumberAnimation { duration: 108 } }
     z: thumb.dragging ? 10 : thumb.hovered ? 2 : 1
 
     // ---- dragging ----
@@ -78,22 +78,22 @@ Item {
     property point press: Qt.point(0, 0)
     property point ptr: Qt.point(0, 0)
     property real grab: 0               // 0 -> 1 right after pickup: from "held where grabbed" to "centred under the pointer"
-    NumberAnimation { id: grabAnim; target: thumb; property: "grab"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+    NumberAnimation { id: grabAnim; target: thumb; property: "grab"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
     // after a drop that doesn't move the window away: 0 -> 1 from "small, under the pointer" to "full size in its slot"
     property real land: 1
     readonly property bool landing: land < 1
     property point landFrom: Qt.point(0, 0)      // visual centre at release, in the thumb's parent's coordinates
     property real landScale: 1
-    NumberAnimation { id: landAnim; target: thumb; property: "land"; from: 0; to: 1; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
+    NumberAnimation { id: landAnim; target: thumb; property: "land"; from: 0; to: 1; duration: 306; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
     Timer { id: unGone; interval: 900; onTriggered: thumb.gone = false }   // in case the move didn't happen
     // pointer is over the other monitor: the ghost over there takes over
     readonly property bool away: dragging && !thumb.win.isHere(ov.dragX, ov.dragY) && ov.dragX > -1e8
 
     // slot changes (a swap, a window closing) glide instead of jumping
-    Behavior on x { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on width { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on height { enabled: thumb.p > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on x { enabled: thumb.p > 0.99; NumberAnimation { duration: 234; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: thumb.p > 0.99; NumberAnimation { duration: 234; easing.type: Easing.OutCubic } }
+    Behavior on width { enabled: thumb.p > 0.99; NumberAnimation { duration: 234; easing.type: Easing.OutCubic } }
+    Behavior on height { enabled: thumb.p > 0.99; NumberAnimation { duration: 234; easing.type: Easing.OutCubic } }
 
     // under the body, so the close button above it gets its clicks first
     MouseArea {
@@ -144,23 +144,23 @@ Item {
         // on the body, not the thumb: the hover zoom grows the card ~12px past the thumb's bounds, and testing the
         // unzoomed bounds dropped the hover (and the x with it) right where the x is drawn
         HoverHandler { id: hover; margin: 14; cursorShape: Qt.PointingHandCursor }
-        Behavior on x { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
-        Behavior on y { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on x { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 288; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on y { enabled: !thumb.dragging && !thumb.gone && !thumb.landing; NumberAnimation { duration: 288; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
         // hover zoom is multiplied by p, so while closing it melts away with the motion and the thumb
         // lands at exactly the real window's size (no 3% snap at the end)
         property real hz: thumb.hovered && thumb.win.ov.open ? 1 : 0
-        Behavior on hz { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        Behavior on hz { NumberAnimation { duration: 153; easing.type: Easing.OutCubic } }
         property real dh: thumb.dropHot ? 1 : 0
-        Behavior on dh { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        Behavior on dh { NumberAnimation { duration: 153; easing.type: Easing.OutCubic } }
         // shrink to roughly desktop-card size, so it's clear it can be dropped on one
         // and smaller still over a desktop card ("drop it in there")
         property real dragScale: thumb.overCard ? Math.min(0.35, thumb.win.cardW * 0.9 / Math.max(1, thumb.width))
             : thumb.dragging ? Math.min(0.5, thumb.win.cardW * 1.8 / Math.max(1, thumb.width)) : thumb.gone ? 0.3 : 1
-        Behavior on dragScale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on dragScale { NumberAnimation { duration: 198; easing.type: Easing.OutCubic } }
         readonly property real zoom: 1 + (0.03 * hz + 0.05 * dh) * thumb.p
         scale: thumb.landing ? thumb.landScale + (zoom - thumb.landScale) * thumb.land : dragScale * zoom
         opacity: thumb.gone || thumb.away ? 0 : thumb.dragging ? 0.92 : 1
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: 126 } }
 
         // soft shadow
         Rectangle {
@@ -224,7 +224,7 @@ Item {
         // green + badge on the corner while it's over a desktop card (counter-scaled, so it stays the same size)
         Rectangle {
             property real on: thumb.overCard ? 1 : 0
-            Behavior on on { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            Behavior on on { NumberAnimation { duration: 198; easing.type: Easing.OutBack; easing.overshoot: 2 } }
             visible: on > 0.01
             z: 5
             width: 34; height: 34; radius: 17
@@ -274,7 +274,7 @@ Item {
         anchors.topMargin: 10
         visible: thumb.p > 0.9 && !thumb.dragging
         opacity: thumb.hovered ? 1 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: 126 } }
         width: Math.min(titleText.implicitWidth + 24, Math.max(160, thumb.width))
         height: 26
         radius: 13

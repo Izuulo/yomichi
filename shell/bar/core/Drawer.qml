@@ -137,7 +137,7 @@ Item {
         }
         SequentialAnimation {
             id: fadeOut
-            Anim { target: l; property: "opacity"; to: 0; kind: "effectsFast"; duration: 100 }
+            Anim { target: l; property: "opacity"; to: 0; kind: "effectsFast"; duration: 90 }
             ScriptAction { script: if (!l.live) { l.source = ""; l.mod = ""; l.arg = "" } }
         }
     }

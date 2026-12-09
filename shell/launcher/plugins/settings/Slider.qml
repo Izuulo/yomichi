@@ -38,7 +38,7 @@ Item {
             width: 14; height: 14; radius: 7
             color: s.c.primary || "white"
             scale: drag.pressed ? 1.45 : drag.containsMouse ? 1.25 : 1
-            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
+            Behavior on scale { NumberAnimation { duration: 198; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
         }
     }
     MouseArea {

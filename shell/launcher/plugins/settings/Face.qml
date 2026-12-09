@@ -85,7 +85,7 @@ FocusScope {
                     font.family: face.font
                     font.pixelSize: 14
                 }
-                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on color { ColorAnimation { duration: 99 } }
                 Press {
                     id: hover
                     hoverScale: 1.02

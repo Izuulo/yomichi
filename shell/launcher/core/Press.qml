@@ -36,7 +36,7 @@ MouseArea {
     NumberAnimation { id: anim; target: m.target; property: "scale"; easing.overshoot: 2.4 }
     SequentialAnimation {
         id: bounce
-        NumberAnimation { target: m.target; property: "scale"; to: m.pressScale; duration: 70; easing.type: Easing.OutQuad }
-        NumberAnimation { id: back; target: m.target; property: "scale"; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 2.4 }
+        NumberAnimation { target: m.target; property: "scale"; to: m.pressScale; duration: 63; easing.type: Easing.OutQuad }
+        NumberAnimation { id: back; target: m.target; property: "scale"; duration: 342; easing.type: Easing.OutBack; easing.overshoot: 2.4 }
     }
 }

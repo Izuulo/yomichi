@@ -33,7 +33,7 @@ PanelWindow {
         target: win.ov
         function onOpenChanged() { if (win.ov.open) settleTimer.restart(); else { settleTimer.stop(); win.settled = false } }
     }
-    Behavior on p { NumberAnimation { duration: win.ov.open ? 240 : 190; easing.type: win.ov.open ? Easing.OutQuart : Easing.OutCubic } }
+    Behavior on p { NumberAnimation { duration: win.ov.open ? 216 : 171; easing.type: win.ov.open ? Easing.OutQuart : Easing.OutCubic } }
 
     visible: ov.open || p > 0.001
     color: "transparent"
@@ -222,7 +222,7 @@ PanelWindow {
                 color: addHover.hovered ? Qt.alpha(win.c.primary, 0.22) : Qt.alpha(win.c.surface_container, 0.5)
                 border.width: 1
                 border.color: Qt.alpha(win.c.primary, addHover.hovered ? 0.8 : 0.25)
-                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on color { ColorAnimation { duration: 108 } }
                 Text {
                     anchors.centerIn: parent
                     text: "+"
@@ -241,7 +241,7 @@ PanelWindow {
     property int prevId: -1
     property int dir: 1          // +1 = new desktop comes in from the right
     property real slide: 1
-    NumberAnimation { id: slideAnim; target: win; property: "slide"; from: 0; to: 1; duration: win.ov.open ? 380 : 190; easing.type: Easing.OutCubic }
+    NumberAnimation { id: slideAnim; target: win; property: "slide"; from: 0; to: 1; duration: win.ov.open ? 342 : 171; easing.type: Easing.OutCubic }
     onActiveIdChanged: {
         // also while the close animation runs, so the content never swaps in one frame
         if (visible && shownId > 0 && activeId > 0 && activeId !== shownId) {
@@ -349,8 +349,8 @@ PanelWindow {
         visible: on || opacity > 0
         opacity: on ? 0.92 : 0
         scale: !on ? 0.8 : overCard ? Math.min(0.6, win.cardW * 0.9 / Math.max(1, width)) : 1
-        Behavior on opacity { NumberAnimation { duration: 120 } }
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 108 } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         z: 100
         width: sz[0] * k; height: sz[1] * k
         x: win.ov.dragX - win.gx0 - width / 2
@@ -377,7 +377,7 @@ PanelWindow {
         }
         Rectangle {   // green + over a desktop card, same as the real thumb
             property real pop: ghost.overCard ? 1 : 0
-            Behavior on pop { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            Behavior on pop { NumberAnimation { duration: 198; easing.type: Easing.OutBack; easing.overshoot: 2 } }
             visible: pop > 0.01
             width: 34; height: 34; radius: 17
             x: ghost.width - width / 2; y: -height / 2

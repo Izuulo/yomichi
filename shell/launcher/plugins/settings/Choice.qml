@@ -21,7 +21,7 @@ Row {
             radius: 13
             color: sel ? (choice.c.primary || "white")
                  : press.containsMouse ? Qt.alpha(choice.c.primary || "white", 0.28) : Qt.alpha(choice.c.surface_container_high || "#333", 0.9)
-            Behavior on color { ColorAnimation { duration: 110 } }
+            Behavior on color { ColorAnimation { duration: 99 } }
             onSelChanged: if (sel) press.pulse()   // a bounce also when it changes from the keyboard
             Text {
                 id: label

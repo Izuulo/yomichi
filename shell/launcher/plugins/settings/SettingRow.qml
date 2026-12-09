@@ -16,7 +16,7 @@ Rectangle {
     height: note ? 54 : 42
     radius: 10
     color: on ? Qt.alpha(c.primary || "#888", 0.16) : press.containsMouse ? Qt.alpha(c.surface_container_high || "#333", 0.6) : "transparent"
-    Behavior on color { ColorAnimation { duration: 110 } }
+    Behavior on color { ColorAnimation { duration: 99 } }
     border.width: on ? 1 : 0
     border.color: Qt.alpha(c.primary || "#888", 0.5)
 

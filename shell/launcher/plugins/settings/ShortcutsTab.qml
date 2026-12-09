@@ -127,15 +127,15 @@ FocusScope {
                 id: trash
                 visible: !r.add
                 opacity: r.on || hot ? 1 : 0.35
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { NumberAnimation { duration: 108 } }
                 readonly property bool armed: tab.confirming === r.index
                 readonly property bool hot: armed || trashPress.containsMouse
                 width: armed ? trashRow.implicitWidth + 22 : 32
                 height: 32
                 radius: 16
                 color: armed ? tab.c.error : trashPress.containsMouse ? Qt.alpha(tab.c.error, 0.2) : "transparent"
-                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
-                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on width { NumberAnimation { duration: 198; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+                Behavior on color { ColorAnimation { duration: 108 } }
                 onArmedChanged: if (armed) trashPress.pulse()
                 Row {
                     id: trashRow
@@ -262,7 +262,7 @@ FocusScope {
                     height: 24
                     radius: 12
                     color: chipPress.containsMouse ? Qt.alpha(tab.c.primary, 0.28) : Qt.alpha(tab.c.surface_container_high, 0.9)
-                    Behavior on color { ColorAnimation { duration: 110 } }
+                    Behavior on color { ColorAnimation { duration: 99 } }
                     Text {
                         id: chip
                         anchors.centerIn: parent
@@ -316,7 +316,7 @@ FocusScope {
                     radius: 15
                     color: modelData.save ? Qt.alpha(tab.c.primary, tab.errors.length ? 0.4 : btnPress.containsMouse ? 1 : 0.88)
                          : btnPress.containsMouse ? Qt.alpha(tab.c.primary, 0.28) : Qt.alpha(tab.c.surface_container_high, 0.9)
-                    Behavior on color { ColorAnimation { duration: 110 } }
+                    Behavior on color { ColorAnimation { duration: 99 } }
                     Text {
                         id: bt
                         anchors.centerIn: parent

@@ -42,7 +42,7 @@ Item {
         x: card.shift
         Behavior on x {
             enabled: card.ov.dragKind === "desktop" && !card.dragging && !card.landing
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 198; easing.type: Easing.OutCubic }
         }
     }
     property bool landing: false
@@ -59,10 +59,10 @@ Item {
         // a window held over it: grows to say "drop it in here"
         scale: card.dragging ? 1.06 : tap.pressed ? 0.96 : card.dropHot ? 1.22 : hover.hovered ? 1.03 : 1
         opacity: card.dragging ? 0.9 : 1
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
         // spring back into the row after a drop (but follow the pointer 1:1 while dragging)
-        Behavior on x { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 198; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: !card.dragging && !card.landing; NumberAnimation { duration: 198; easing.type: Easing.OutCubic } }
 
         ClippingRectangle {
             id: frame

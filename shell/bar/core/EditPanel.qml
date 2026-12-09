@@ -25,7 +25,7 @@ Rectangle {
     width: fullWidth
     height: fullHeight
     property real p: 0
-    Behavior on p { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on p { NumberAnimation { duration: 162; easing.type: Easing.OutCubic } }
     opacity: p
     scale: 0.96 + 0.04 * p
 

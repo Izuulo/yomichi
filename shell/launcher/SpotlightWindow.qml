@@ -11,7 +11,7 @@ PanelWindow {
     required property string screenName   // from the Variants model, NOT `screen`: reading `screen` here loops with `visible`
     readonly property bool shown: sp.open && screenName === sp.screenName
     property real p: shown ? 1 : 0
-    Behavior on p { NumberAnimation { duration: win.shown ? 180 : 120; easing.type: Easing.OutCubic } }
+    Behavior on p { NumberAnimation { duration: win.shown ? 162 : 108; easing.type: Easing.OutCubic } }
 
     visible: shown || p > 0.001
     color: "transparent"
@@ -42,7 +42,7 @@ PanelWindow {
 
     // The guide: 10 px under the panel, as wide, ending by 95 % of the screen height.
     property real gp: shown && sp.guide ? 1 : 0
-    Behavior on gp { NumberAnimation { duration: win.gp < 0.5 ? 180 : 120; easing.type: Easing.OutCubic } }
+    Behavior on gp { NumberAnimation { duration: win.gp < 0.5 ? 162 : 108; easing.type: Easing.OutCubic } }
     Guide {
         sp: win.sp
         api: win.api

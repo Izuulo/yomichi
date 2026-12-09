@@ -324,8 +324,8 @@ FocusScope {
             font.weight: tt.on ? Font.Bold : Font.Normal
             color: tt.on ? face.c.on_surface : tm.containsMouse ? face.c.on_surface : face.c.on_surface_variant
             opacity: tt.dim && !tt.on ? 0.55 : 1
-            Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on y { NumberAnimation { duration: 144; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 144 } }
         }
         MouseArea { id: tm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: tt.clicked() }
     }
@@ -360,13 +360,13 @@ FocusScope {
             id: ia
             anchors.fill: parent; fillMode: fd.fill; asynchronous: true; sourceSize.width: fd.sizeW; opacity: 0
             onStatusChanged: if (status === Image.Ready) fd.reveal(ia)
-            Behavior on opacity { NumberAnimation { duration: 340; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: 306; easing.type: Easing.InOutQuad } }
         }
         Image {
             id: ib
             anchors.fill: parent; fillMode: fd.fill; asynchronous: true; sourceSize.width: fd.sizeW; opacity: 0
             onStatusChanged: if (status === Image.Ready) fd.reveal(ib)
-            Behavior on opacity { NumberAnimation { duration: 340; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: 306; easing.type: Easing.InOutQuad } }
         }
     }
 
@@ -384,7 +384,7 @@ FocusScope {
             sourceSize.width: cv.sizeW
             source: P.fileUrl(cv.path)
             opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            Behavior on opacity { NumberAnimation { duration: 180 } }
         }
     }
 
@@ -450,7 +450,7 @@ FocusScope {
                 radius: 10
                 visible: face.li >= 0
                 color: Qt.alpha(face.c.primary, face.col === "list" ? 0.22 : 0.09)
-                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on color { ColorAnimation { duration: 144 } }
             }
             delegate: Item {
                 id: lr
@@ -665,7 +665,7 @@ FocusScope {
                                 text: ch.modelData.title
                                 font.family: face.font; font.pixelSize: Math.round(13 * face.k); font.weight: Font.DemiBold
                                 color: ch.primary ? face.c.surface : cm.containsMouse ? face.c.on_surface : face.c.on_surface_variant
-                                Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 120 } }
+                                Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 108 } }
                             }
                             MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: face.doChip(ch.modelData) }
                         }
@@ -673,7 +673,7 @@ FocusScope {
                 }
             }
             // A new show's text eases in instead of snapping.
-            NumberAnimation { id: heroIn; target: heroText; property: "opacity"; from: 0.2; to: 1; duration: 260; easing.type: Easing.OutQuad }
+            NumberAnimation { id: heroIn; target: heroText; property: "opacity"; from: 0.2; to: 1; duration: 234; easing.type: Easing.OutQuad }
             Connections { target: face; function onShowKeyChanged() { heroIn.restart() } }
         }
 
@@ -755,7 +755,7 @@ FocusScope {
                         sourceSize.width: 256
                         source: P.fileUrl(er.modelData.thumb)
                         opacity: status === Image.Ready ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
                     }
                     Rectangle {
                         visible: er.modelData.current
@@ -810,7 +810,7 @@ FocusScope {
             clip: true
             contentHeight: blocks.height
             boundsBehavior: Flickable.StopAtBounds
-            Behavior on contentY { id: volScroll; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on contentY { id: volScroll; NumberAnimation { duration: 162; easing.type: Easing.OutCubic } }
             // Keep the selected chapter in view.
             function reveal(y0, h) {
                 const top = y0 - 12, bottom = y0 + h + 12
@@ -931,7 +931,7 @@ FocusScope {
                                     width: colW; height: blk.cellH - 2
                                     radius: 7
                                     color: sel ? Qt.alpha(face.c.primary, 0.22) : ccm.containsMouse ? Qt.alpha(face.c.on_surface, 0.05) : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                    Behavior on color { ColorAnimation { duration: 108 } }
                                     Text {
                                         id: cl2
                                         x: 8; anchors.verticalCenter: parent.verticalCenter
