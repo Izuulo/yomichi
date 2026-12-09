@@ -12,7 +12,7 @@ PanelWindow {
     required property var modelData
     required property var barWindow
     screen: modelData
-    readonly property string screenName: modelData.name
+    readonly property string screenName: modelData?.name ?? ""   // ?.: the screen object goes first on unplug
     readonly property bool shown: Ui.openId !== "" && Ui.screen === screenName
     property string current: ""
     property string currentArg: ""

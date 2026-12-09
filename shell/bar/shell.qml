@@ -33,7 +33,7 @@ ShellRoot {
 
     IpcHandler {
         target: "menubar"
-        // opens a module's dropdown under its pill on the ASUS (or where it is), e.g. `open network`
+        // opens a module's dropdown under its pill on the main screen (or where it is), e.g. `open network`
         function open(id: string): void { root.openAt(id, true) }
         function toggle(id: string): void { root.openAt(id, false) }
         // open with an argument, e.g. `openWith tray <item id>` for that tray icon's menu, `openWith tray "*"` for hidden icons
@@ -68,6 +68,12 @@ ShellRoot {
         const p = Ui.pills[id + "@" + mon]
         if (p && p.visible) { if (force && Ui.openId === id) return; p.toggle(); return }
         const scr = Quickshell.screens.find(s => s.name === mon)
-        Ui.open(id, mon, (scr ? scr.width : 2560) - 340, 300, "")
+        if (!scr) return
+        Ui.open(id, mon, scr.width - 340, 300, "")
+    }
+    // a monitor unplugged while its dropdown is open: close it, or the other screens' click catchers stay up
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { if (Ui.openId !== "" && !Quickshell.screens.some(s => s.name === Ui.screen)) Ui.close() }
     }
 }

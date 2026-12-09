@@ -14,7 +14,7 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
-    readonly property string screenName: modelData.name
+    readonly property string screenName: modelData?.name ?? ""   // ?.: the screen object goes first on unplug
     readonly property var layout: Config.bars[screenName] || ({ left: [], right: [] })
     readonly property var leftIds: layout.left
     readonly property var rightIds: layout.right

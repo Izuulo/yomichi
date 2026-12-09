@@ -6,12 +6,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "../lib/screens.js" as Screens
 
 Singleton {
     id: root
-    readonly property string main: Quickshell.env("MENUBAR_MAIN") || "DP-3"   // MENUBAR_MAIN=DP-1 for tests
-    readonly property string side: "DP-1"
-    readonly property int link: 5              // LG desktops are link+1 .. link+spaces
+    // the main screen (default bar, notification popups): picked from geometry (lib/screens.js); MENUBAR_MAIN=<name> for tests
+    readonly property string main: Quickshell.env("MENUBAR_MAIN") || Screens.primary(Quickshell.screens)
+    readonly property int link: 5              // most desktops per monitor (LINK in hyprland.lua)
+    // monitor -> offset of its desktops (offset+1 .. offset+spaces), from Hyprland's workspace rules
+    property var offsets: ({})
     property int spaces: 5
     property bool unlinked: false
 
@@ -23,10 +26,18 @@ Singleton {
     Timer { id: later; interval: 250; onTriggered: { Hyprland.refreshWorkspaces(); root.refresh() } }
     function missionControl() { Quickshell.execDetached(["sh", "-c", "$HOME/.config/hypr/scripts/overview.sh"]) }
 
-    // offset of a monitor's desktops: 0 on the ASUS, link on the LG
-    function offset(monName) { return monName === side ? link : 0 }
+    // offset of a monitor's desktops: 0 for a monitor without numbered workspace rules
+    function offset(monName) { return offsets[monName] || 0 }
 
-    function refresh() { linkCheck.running = true; spacesFile.reload() }
+    function refresh() { linkCheck.running = true; spacesFile.reload(); if (!rules.running) rules.running = true }
+
+    Process {
+        id: rules
+        command: ["hyprctl", "workspacerules", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { root.offsets = Screens.offsets(JSON.parse(text)) } catch (e) {} }
+        }
+    }
 
     Process {
         id: linkCheck
@@ -45,6 +56,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(ev) {
             if (ev.name === "workspace" || ev.name === "workspacev2" || ev.name === "focusedmon" || ev.name === "focusedmonv2") linkCheck.running = true
+            if ((ev.name === "configreloaded" || ev.name === "monitoraddedv2" || ev.name === "monitorremovedv2") && !rules.running) rules.running = true
             // switching desktops (keyboard, Mission Control) closes an open dropdown, like clicking away
             if (ev.name === "workspacev2" && Ui.openId !== "") Ui.close()
         }

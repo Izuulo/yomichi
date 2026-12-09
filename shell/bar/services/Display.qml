@@ -25,7 +25,7 @@ Singleton {
                 root.monitors = text.trim().split("\n").filter(l => l).map(l => {
                     const f = l.split(/\s+/)
                     return { connector: f[0], bus: parseInt(f[1]), name: f[2], value: parseInt(f[3]), max: parseInt(f[4]) || 100 }
-                }).filter(m => !isNaN(m.value)).sort((a, b) => a.connector === "DP-3" ? -1 : 1)
+                }).filter(m => !isNaN(m.value)).sort((a, b) => (b.connector === Hypr.main) - (a.connector === Hypr.main))
             }
         }
     }

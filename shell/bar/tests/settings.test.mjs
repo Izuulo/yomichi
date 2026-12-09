@@ -7,6 +7,25 @@ const M = lib("modules")
 const WAYBAR_L = ["workspaces", "cpu", "memory", "gpu", "media", "cava"]
 const WAYBAR_R = ["tray", "network", "volume", "bluetooth", "notifications", "display", "clock"]
 
+test("fallbackKey: none while a connected screen has a bar", () => {
+  const bars = { "DP-3": { left: [], right: [] }, "DP-1": { left: [], right: [] } }
+  assert.equal(S.fallbackKey(bars, ["DP-3", "DP-1"]), "")
+  assert.equal(S.fallbackKey(bars, ["DP-1"]), "")
+})
+
+test("fallbackKey: the first saved bar when no connected screen has one", () => {
+  const bars = { "DP-3": { left: ["cpu"], right: [] }, "DP-1": { left: [], right: [] } }
+  assert.equal(S.fallbackKey(bars, ["eDP-1"]), "DP-3")
+  assert.equal(S.fallbackKey({}, ["eDP-1"]), "")
+  assert.equal(S.fallbackKey(bars, []), "")
+})
+
+test("normalize keeps monitorNames (strings only), defaults to {}", () => {
+  assert.deepStrictEqual(plain(S.normalize({ bars: {} }, "DP-3")).monitorNames, {})
+  const n = plain(S.normalize({ bars: {}, monitorNames: { "DP-3": "ASUS", "DP-1": 4, x: "" } }, "DP-3"))
+  assert.deepStrictEqual(n.monitorNames, { "DP-3": "ASUS" })
+})
+
 test("defaults: one bar on the given monitor with waybar's layout", () => {
   const d = plain(S.defaults("HDMI-A-1"))
   assert.deepStrictEqual(Object.keys(d.bars), ["HDMI-A-1"])

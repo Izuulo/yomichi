@@ -8,7 +8,7 @@ import qs.services
 PanelWindow {
     required property var modelData
     screen: modelData
-    visible: !Config.dev && Ui.openId !== "" && Ui.screen !== modelData.name
+    visible: !Config.dev && Ui.openId !== "" && Ui.screen !== (modelData?.name ?? "")
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore

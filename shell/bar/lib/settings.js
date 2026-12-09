@@ -7,6 +7,7 @@
 //   trayHidden   : tray item ids that go behind the ⌃ overflow
 //   notifications: { server: own the notification daemon (instead of mako), dnd }
 //   edit         : { wiggle: pills wiggle in edit mode (on unless set to false) }
+//   monitorNames : optional { <connector>: label } for the Display dropdown (default: the monitor's model)
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
 var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
@@ -21,7 +22,23 @@ function layout() {
 function defaults(main) {
     var bars = {};
     bars[main] = layout();
-    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false }, edit: { wiggle: true } };
+    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false }, edit: { wiggle: true }, monitorNames: {} };
+}
+
+// A screen without a saved bar gets none, unless no connected screen has one (another machine, a laptop
+// without its usual monitors): then the main screen shows the first saved layout. Returns that key, or "".
+function fallbackKey(bars, screenNames) {
+    var keys = Object.keys(bars || {});
+    if (!keys.length || !screenNames || !screenNames.length) return "";
+    for (var i = 0; i < screenNames.length; i++) if (keys.indexOf(screenNames[i]) >= 0) return "";
+    return keys[0];
+}
+
+function cleanNames(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(function (k) { if (typeof raw[k] === "string" && raw[k]) out[k] = raw[k]; });
+    return out;
 }
 
 function cleanIds(list, seen) {
@@ -73,7 +90,8 @@ function normalize(raw, main) {
             server: !!(raw.notifications && raw.notifications.server),
             dnd: !!(raw.notifications && raw.notifications.dnd)
         },
-        edit: { wiggle: !(raw.edit && raw.edit.wiggle === false) }
+        edit: { wiggle: !(raw.edit && raw.edit.wiggle === false) },
+        monitorNames: cleanNames(raw.monitorNames)
     };
 }
 
