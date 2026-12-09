@@ -46,7 +46,7 @@ ShellRoot {
             const p = mon ? Ui.pills[id + "@" + mon] : null
             if (!p || !p.visible) return
             const at = p.mapToItem(null, 0, 0)
-            Ui.open(id, mon, at.x, p.width, arg)
+            Ui.open(id, mon, at.x, p.width * Config.barScale, arg)
         }
         function close(): void { Ui.close() }
         // bar edit mode on every monitor; the add panel opens on the focused one ("bar settings" in Spotlight)

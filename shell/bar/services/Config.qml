@@ -22,7 +22,9 @@ Singleton {
         onFileChanged: reload()
         onLoaded: { try { root.spotlightFont = (JSON.parse(text()).appearance || {}).font || "" } catch (e) {} }
     }
-    readonly property int barHeight: 34
+    readonly property real barScale: settings.bar && settings.bar.scale ? settings.bar.scale : 1
+    // everything on the bar zooms together (settings.json bar.scale); dropdown panels keep their size
+    readonly property int barHeight: Math.round(34 * barScale)
 
     property var colors: ({
         primary: "#aec9eb", on_primary: "#0c0e12", primary_container: "#2a3a4f", secondary: "#bcc7db",
