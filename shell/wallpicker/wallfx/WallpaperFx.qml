@@ -23,6 +23,10 @@
 // If anything fails to load within 2.5 s, the daemon applies the wallpaper on
 // its own: the wallpaper must change even if the effect can't be shown.
 //
+// CAELESTIA (EXTRA._target = "caelestia"): step 3 is Caelestia's `wallpaper set`
+// IPC (`wallfx caelestia-set`) instead of awww + skwd-daemon. Caelestia's own
+// crossfade runs under this layer, so it waits a little longer before uncovering.
+//
 // IPC (wallfx/wallfx apply calls it):
 //   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
 //     KIND     perfil (contagio still works, nothing asks for it)
@@ -54,6 +58,7 @@ Scope {
     property var outputs: []          // [] = every screen
     property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
     property bool video: false        // the change is a video: newPath is its first frame
+    property bool caelestia: false    // Caelestia shows the wallpaper, not awww
     property string kind: "contagio"
     property string fieldPath: ""
     property string linePath: ""
@@ -93,6 +98,7 @@ Scope {
         root.outputs = (outs || "").split(",").filter(s => s !== "")
         root.extra = ex || "{}"
         try { root.video = !!JSON.parse(root.extra)._video } catch (e) { root.video = false }
+        try { root.caelestia = JSON.parse(root.extra)._target === "caelestia" } catch (e) { root.caelestia = false }
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
         root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
@@ -133,11 +139,17 @@ Scope {
     }
     function swap() {
         root.swapGen = root.gen
+        if (root.caelestia) {
+            awww.command = [root.helper, "caelestia-set", root.newPath]
+            awww.running = true
+            return
+        }
         awww.command = ["awww", "img"].concat(root.outputArgs(), ["--transition-type", "none", root.newPath])
         awww.running = true
     }
     // The daemon still does the "apply": state, matugen, skwd.wall.applied.
     function daemonApply(path) {
+        if (root.caelestia) { Quickshell.execDetached([root.helper, "caelestia-set", path]); return }
         Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
     }
     function finish() {
@@ -185,6 +197,7 @@ Scope {
                 daemonProc.running = true
                 return
             }
+            if (code === 0 && root.caelestia) { settle.interval = 700; settle.restart(); return }   // its crossfade
             if (code === 0) { root.daemonApply(n); settle.interval = 40; settle.restart(); return }
             root.finish()
             root.daemonApply(n)

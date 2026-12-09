@@ -31,6 +31,13 @@ arrives. That "when" is a map; this script makes the maps.
     wallfx warm [DIR]              precompute the outline maps of a folder
     wallfx colors IMG              "<ember> <ink>" for IMG
     wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
+    wallfx caelestia-set FILE      plain Caelestia wallpaper change (its `wallpaper set` IPC)
+
+  CAELESTIA. Under the Caelestia shell (WALLFX_TARGET=caelestia, or a running
+  `qs -c caelestia`), `apply` plays the same outline on wallfx's layer (Bottom,
+  above Caelestia's Background layer) and switches Caelestia underneath through
+  its IPC; awww and skwd-daemon's apply are left alone. Pictures only for now:
+  anything else, or no maps, is a plain IPC set.
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -540,6 +547,8 @@ def _state(word):
 def apply(img, outputs, extra):
     _state("preparing")
     try:
+        if target() == "caelestia":
+            return _caelestia_apply(img, outputs)
         return _apply(img, outputs, extra)
     except BaseException:
         _state("skip")
@@ -688,6 +697,78 @@ def _play(args):
     return False
 
 
+# ───────────────────────────── Caelestia ─────────────────────────────
+
+def _caelestia_qs():
+    """Caelestia's qs (its wrapper picks the upstream Quickshell build), else the one on PATH."""
+    wrap = os.path.join(HOME, ".config", "caelestia", "bin", "qs")
+    return wrap if os.access(wrap, os.X_OK) else "qs"
+
+
+def _caelestia_running():
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if argv and os.path.basename(argv[0]) in ("qs", "quickshell") and (
+                any(a in ("-c", "--config") and b == "caelestia" for a, b in zip(argv, argv[1:]))
+                or any(a in ("-c=caelestia", "--config=caelestia") for a in argv)):
+            return True
+    return False
+
+
+def target():
+    """"caelestia" or "skwd": who shows the wallpaper."""
+    t = os.environ.get("WALLFX_TARGET", "").strip().lower()
+    if t in ("caelestia", "skwd"):
+        return t
+    return "caelestia" if _caelestia_running() else "skwd"
+
+
+def caelestia_ipc(*args):
+    try:
+        return subprocess.run([_caelestia_qs(), "-c", "caelestia", "ipc", "call", "wallpaper", *args],
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def caelestia_set(img):
+    r = caelestia_ipc("set", img)
+    return bool(r) and r.returncode == 0
+
+
+def _caelestia_apply(img, outputs):
+    """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
+    img = os.path.realpath(img)
+    if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS):
+        return _caelestia_plain(img)
+    r = caelestia_ipc("get")
+    old = r.stdout.strip() if r and r.returncode == 0 else ""
+    if not os.path.isfile(old):
+        old = img                          # nothing to start from: the outline draws over the new one
+    names = [m.get("name") for m in _monitors() if m.get("name")]
+    choice = choose(img)
+    if not choice:
+        return _caelestia_plain(img)
+    kind, field, line = choice
+    ember, ink = colors(img)
+    olds = {n: old for n in names}
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "",
+                  json.dumps({"_target": "caelestia"})]):
+        return _caelestia_plain(img)
+    return 0
+
+
+def _caelestia_plain(img):
+    _state("skip")
+    return 0 if caelestia_set(img) else 1
+
+
 def _apply(img, outputs, extra):
     started = time.monotonic()
     img = os.path.realpath(img)
@@ -769,6 +850,8 @@ def main(argv):
         # transition started from goes now, out of sight
         _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
+    if cmd == "caelestia-set":
+        return 0 if rest and caelestia_set(os.path.realpath(rest[0])) else 1
     if cmd == "choose":
         r = choose(rest[0], wait="--no-wait" not in rest)
         if not r:
