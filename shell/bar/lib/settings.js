@@ -8,6 +8,8 @@
 //   notifications: { server: own the notification daemon (instead of mako), dnd }
 //   edit         : { wiggle: pills wiggle in edit mode (on unless set to false) }
 //   monitorNames : optional { <connector>: label } for the Display dropdown (default: the monitor's model)
+//   bar          : { style: "strip" (one glass strip, flat pills) | "pills" (floating pills),
+//                    frame: a thin frame around the screen (strip only), glass: the surface alpha, 0.35..1 }
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
 var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
@@ -22,7 +24,19 @@ function layout() {
 function defaults(main) {
     var bars = {};
     bars[main] = layout();
-    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false }, edit: { wiggle: true }, monitorNames: {} };
+    return { bars: bars, trayHidden: [], notifications: { server: false, dnd: false }, edit: { wiggle: true }, monitorNames: {}, bar: cleanLook(null) };
+}
+
+var STYLES = ["strip", "pills"];
+// below ~0.3 Hyprland's ignore_alpha drops the blur, so the glass can't go clearer than 0.35
+function cleanLook(raw) {
+    raw = raw && typeof raw === "object" ? raw : {};
+    var g = typeof raw.glass === "number" && isFinite(raw.glass) ? raw.glass : 0.82;
+    return {
+        style: STYLES.indexOf(raw.style) >= 0 ? raw.style : "strip",
+        frame: raw.frame !== false,
+        glass: Math.max(0.35, Math.min(1, g))
+    };
 }
 
 // A screen without a saved bar gets none, unless no connected screen has one (another machine, a laptop
@@ -91,7 +105,8 @@ function normalize(raw, main) {
             dnd: !!(raw.notifications && raw.notifications.dnd)
         },
         edit: { wiggle: !(raw.edit && raw.edit.wiggle === false) },
-        monitorNames: cleanNames(raw.monitorNames)
+        monitorNames: cleanNames(raw.monitorNames),
+        bar: cleanLook(raw.bar)
     };
 }
 
