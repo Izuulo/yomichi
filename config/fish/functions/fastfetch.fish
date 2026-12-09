@@ -66,8 +66,8 @@ end
 # Real fastfetch with the art as text, in the theme accent (white in mono mode, like tint.sh) and at its own size
 # (one cell per character), so braille is drawn by the font: sharp dots, the same as in an editor. Braille art is
 # shown from tint.sh's copy (~/.cache/fastfetch-shown/<name>.txt, inverted if set).
-# Art with a library/<name>.size file ("49x22", width x height in cells) is shown as tint.sh's image logo.png
-# at that size instead (config.jsonc's logo), which can be smaller than text. Nothing is added when the caller
+# Braille art in kitty/ghostty is shown as tint.sh's image logo.png, sized like the nvim dashboard header (22 rows,
+# width from the image aspect). Elsewhere it falls back to text. Nothing is added when the caller
 # set their own --logo.
 function __fastfetch_run --argument-names art
     set -l rest $argv[2..]
@@ -75,16 +75,21 @@ function __fastfetch_run --argument-names art
         command fastfetch $rest
         return
     end
-    set -l sizefile (path change-extension size $art)
-    if test -f $sizefile
-        set -l s (string match -rg '^\s*(\d+)\s*x\s*(\d+)' <$sizefile)
-        if set -q s[2]
-            command fastfetch --logo-width $s[1] --logo-height $s[2] $rest
+    set -l png ~/.config/fastfetch/art/logo.png
+    set -l braille (string match -qr '[\x{2801}-\x{28FF}]' -- (cat $art); and echo 1)
+    # Braille art in an image terminal: show tint.sh's logo.png exactly like the nvim dashboard header
+    # (config/nvim/lua/plugins/dashboard.lua): 22 rows tall, width derived from the PNG's aspect and this
+    # terminal's cell size so the box fits the image exactly (no stretch, no off-centre gap).
+    if test -n "$braille"; and test -f $png; and contains -- "$TERM" xterm-kitty xterm-ghostty
+        set -l h 22
+        set -l w (~/.config/fastfetch/art/logo-width.py $png $h 2>/dev/null)
+        if test -n "$w"
+            command fastfetch --logo $png --logo-type kitty --logo-width $w --logo-height $h $rest
             return
         end
     end
     set -l text $art
-    if string match -qr '[\x{2801}-\x{28FF}]' -- (cat $art)
+    if test -n "$braille"
         set text ~/.cache/fastfetch-shown/(path basename -E $art).txt
         test -f $text; or ~/.config/fastfetch/art/tint.sh >/dev/null
         test -f $text; or set text $art
