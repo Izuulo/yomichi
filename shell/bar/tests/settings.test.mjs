@@ -144,16 +144,40 @@ test("edit.wiggle defaults on and only a stored false turns it off", () => {
 })
 
 test("bar look: defaults strip + frame + 0.82 glass", () => {
-  assert.deepStrictEqual(plain(S.defaults("DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
-  assert.deepStrictEqual(plain(S.normalize({ bars: {} }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
+  assert.deepStrictEqual(plain(S.defaults("DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true, scale: 1, position: "top" })
+  assert.deepStrictEqual(plain(S.normalize({ bars: {} }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true, scale: 1, position: "top" })
 })
 
 test("bar look: keeps valid values, cleans the rest", () => {
   assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: { style: "pills", frame: false, glass: 0.6, outline: false } }, "DP-3")).bar,
-    { style: "pills", frame: false, glass: 0.6, outline: false })
+    { style: "pills", frame: false, glass: 0.6, outline: false, scale: 1, position: "top" })
   assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: { style: "wobbly", frame: "no", glass: 0.1 } }, "DP-3")).bar,
-    { style: "strip", frame: true, glass: 0.35, outline: true })
+    { style: "strip", frame: true, glass: 0.35, outline: true, scale: 1, position: "top" })
   assert.equal(plain(S.normalize({ bars: {}, bar: { glass: 3 } }, "DP-3")).bar.glass, 1)
   assert.equal(plain(S.normalize({ bars: {}, bar: { glass: "x" } }, "DP-3")).bar.glass, 0.82)
-  assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: [] }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
+  assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: [] }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true, scale: 1, position: "top" })
+})
+
+test("cleanLook: scale defaults to 1 and is clamped to 0.8..1.5", () => {
+  assert.equal(S.cleanLook(null).scale, 1)
+  assert.equal(S.cleanLook({ scale: "big" }).scale, 1)
+  assert.equal(S.cleanLook({ scale: NaN }).scale, 1)
+  assert.equal(S.cleanLook({ scale: 0.2 }).scale, 0.8)
+  assert.equal(S.cleanLook({ scale: 9 }).scale, 1.5)
+  assert.equal(S.cleanLook({ scale: 1.25 }).scale, 1.25)
+})
+
+test("cleanLook: position is one of POSITIONS, else top", () => {
+  assert.equal(S.cleanLook(null).position, "top")
+  assert.equal(S.cleanLook({ position: "top" }).position, "top")
+  assert.equal(S.cleanLook({ position: "sideways" }).position, "top")
+  // not supported yet (pieces 2 and 3): falls back until POSITIONS grows
+  assert.equal(S.cleanLook({ position: "bottom" }).position, S.POSITIONS.indexOf("bottom") >= 0 ? "bottom" : "top")
+})
+
+test("normalize keeps scale and position in bar", () => {
+  const n = plain(S.normalize({ bars: {}, bar: { scale: 1.1, position: "top", glass: 0.5 } }, "DP-3"))
+  assert.equal(n.bar.scale, 1.1)
+  assert.equal(n.bar.position, "top")
+  assert.equal(n.bar.glass, 0.5)
 })

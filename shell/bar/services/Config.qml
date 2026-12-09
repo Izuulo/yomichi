@@ -15,14 +15,26 @@ Singleton {
     // JetBrainsMono Nerd Font Propo through menubar's own fontconfig (fonts/fonts.conf, FONTCONFIG_FILE from bar.sh).
     readonly property string font: spotlightFont || "JetBrainsMono Nerd Font"
     property string spotlightFont: ""
+    // Spotlight's panel opacity and text size, so the edit panel looks like Spotlight unfolding
+    property real spotlightOpacity: 0.86
+    property real spotlightTextScale: 1
     FileView {
         path: root.home + "/.config/spotlight/settings.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.spotlightFont = (JSON.parse(text()).appearance || {}).font || "" } catch (e) {} }
+        onLoaded: {
+            try {
+                const a = JSON.parse(text()).appearance || {}
+                root.spotlightFont = a.font || ""
+                root.spotlightOpacity = typeof a.panelOpacity === "number" ? a.panelOpacity : 0.86
+                root.spotlightTextScale = typeof a.textSize === "number" ? a.textSize : 1
+            } catch (e) {}
+        }
     }
-    readonly property int barHeight: 34
+    readonly property real barScale: settings.bar && settings.bar.scale ? settings.bar.scale : 1
+    // everything on the bar zooms together (settings.json bar.scale); dropdown panels keep their size
+    readonly property int barHeight: Math.round(34 * barScale)
 
     property var colors: ({
         primary: "#aec9eb", on_primary: "#0c0e12", primary_container: "#2a3a4f", secondary: "#bcc7db",

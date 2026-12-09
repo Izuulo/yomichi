@@ -1,4 +1,5 @@
 // A horizontal slider (from..to). Drag, click, or scroll (±step). Emits moved(v); the owner applies it.
+// released() follows when the value has settled (the drag let go, or a wheel step), for owners that only apply then.
 // `suffix` text (e.g. "64%") sits on the right; empty hides it.
 import QtQuick
 import qs.services
@@ -12,6 +13,7 @@ Item {
     property string suffix: Math.round(value * 100) + "%"
     property bool dim: false
     signal moved(real v)
+    signal released()
     implicitWidth: 260
     implicitHeight: 22
     readonly property real frac: Math.max(0, Math.min(1, (value - from) / (to - from)))
@@ -57,6 +59,10 @@ Item {
         }
         onPressed: m => at(m.x)
         onPositionChanged: m => { if (pressed) at(m.x) }
-        onWheel: ev => s.moved(Math.max(s.from, Math.min(s.to, Math.round((s.value + (ev.angleDelta.y > 0 ? s.step : -s.step)) * 100) / 100)))
+        onReleased: s.released()
+        onWheel: ev => {
+            s.moved(Math.max(s.from, Math.min(s.to, Math.round((s.value + (ev.angleDelta.y > 0 ? s.step : -s.step)) * 100) / 100)))
+            s.released()
+        }
     }
 }

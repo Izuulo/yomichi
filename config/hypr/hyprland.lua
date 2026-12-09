@@ -340,6 +340,8 @@ hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.
 hl.layer_rule({ match = { namespace = "linkbar" }, blur = true, ignore_alpha = 0.3 })   -- LG workspace pill (quickshell overview)
 hl.layer_rule({ match = { namespace = "menubar" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- menubar: bar, screen frame and its panels in one full-screen layer (animates itself)
 hl.layer_rule({ match = { namespace = "menubar-dev" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- menubar test copy (tests/dev.sh)
+hl.layer_rule({ match = { namespace = "menubar-edit" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- menubar edit mode: the settings panel gets Spotlight's blur (the 0.28 dim stays unblurred)
+hl.layer_rule({ match = { namespace = "menubar-dev-edit" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- the same for the test copy
 hl.layer_rule({ match = { namespace = "menubar-notify" }, blur = true, ignore_alpha = 0.3 })   -- menubar notification popups
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp

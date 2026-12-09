@@ -23,10 +23,10 @@ Item {
     property bool animate: false
     property string kind: "spatial"
 
-    readonly property real pillY: 6
-    readonly property real pillH: 28
+    readonly property real pillY: 6 * Config.barScale
+    readonly property real pillH: 28 * Config.barScale
     readonly property var geo: Object.assign({}, base, {
-        pill: active ? { x: qx, y: pillY, w: qw, h: pillH, r: 10 } : null,
+        pill: active ? { x: qx, y: pillY, w: qw, h: pillH, r: 10 * Config.barScale } : null,
         panel: active ? { x: px, w: pw, h: ph } : null
     })
     // what is really drawn (clamped into the screen), so the content sits exactly in the shape
@@ -38,7 +38,7 @@ Item {
     readonly property real wantH: cur ? cur.boxH : 100
     readonly property real maxH: base.H - base.barH - (base.frame > 0 ? base.frame : 0) - 12
     readonly property var goal: Outline.clampPanel(Object.assign({}, base, { snap: true,
-        pill: { x: Ui.anchorX, y: pillY, w: Ui.anchorW, h: pillH, r: 10 },
+        pill: { x: Ui.anchorX, y: pillY, w: Ui.anchorW, h: pillH, r: 10 * Config.barScale },
         panel: { x: Ui.anchorX + Ui.anchorW / 2 - wantW / 2, w: wantW, h: Math.min(wantH, maxH) }
     }))
     onGoalChanged: if (open && active) Qt.callLater(retarget)

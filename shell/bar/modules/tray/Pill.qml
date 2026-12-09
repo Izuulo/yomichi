@@ -18,7 +18,7 @@ Pill {
 
     function menuFor(item, icon) {
         const pt = icon.mapToItem(null, 0, 0)
-        Ui.toggle("tray", p.screenName, pt.x, icon.width, item.id)
+        Ui.toggle("tray", p.screenName, pt.x, icon.width * Config.barScale, item.id)
     }
 
     Row {
@@ -33,7 +33,7 @@ Pill {
             }
             MouseArea {
                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                onClicked: { const pt = parent.mapToItem(null, 0, 0); Ui.toggle("tray", p.screenName, pt.x, 16, "*") }
+                onClicked: { const pt = parent.mapToItem(null, 0, 0); Ui.toggle("tray", p.screenName, pt.x, 16 * Config.barScale, "*") }
             }
         }
         Repeater {

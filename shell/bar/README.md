@@ -47,7 +47,7 @@ broken edit keeps the last good settings.
 - `services/` are singletons for data (Config, Hypr, Sys, Media, Audio, Net, Bt, Notifs, Display, Power, Cava, Ui).
 - `core/` holds the shared widgets. Panels load dynamically, so their helpers have to live here.
 - `modules/<id>/Pill.qml` and `Panel.qml`. `lib/modules.js` is the registry and `lib/settings.js` handles settings.
-- `spotlight-plugin/` is the "Edit Bar" Spotlight result (a Provider). Spotlight sees it through the symlink `spotlight/plugins/menubar`. Edit mode itself is `services/Edit.qml`, `core/EditOverlay.qml`, `core/AddPanel.qml` and `lib/edit.js`.
+- `spotlight-plugin/` is the "Edit Bar" Spotlight result (a Provider). Spotlight sees it through the symlink `spotlight/plugins/menubar`. Edit mode itself is `services/Edit.qml`, `core/EditOverlay.qml`, `core/EditPanel.qml` (with `ModuleList.qml` / `EditSettings.qml`) and `lib/edit.js`.
 
 ## Testing
 - Run the unit tests with `node --test tests/`.

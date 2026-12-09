@@ -34,7 +34,7 @@ Item {
     Component.onDestruction: Ui.unregister(moduleId, screenName, pill)
     function toggle() {
         const p = pill.mapToItem(null, 0, 0)
-        Ui.toggle(moduleId, screenName, p.x, pill.width, panelArg)
+        Ui.toggle(moduleId, screenName, p.x, pill.width * Config.barScale, panelArg)
     }
 
     // strip style: flat, only a rounded tint on hover / when open. pills style: a glass chip with an outline; while its

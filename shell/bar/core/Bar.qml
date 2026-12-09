@@ -44,7 +44,8 @@ PanelWindow {
     readonly property var drag: editing ? Edit.drag : null
     readonly property var lifted: drag && drag.from && drag.from.mon === screenName ? drag.from : null
     readonly property var gap: drag && drag.target && drag.target.kind === "bar" && drag.target.mon === screenName ? drag.target : null
-    readonly property real gapW: drag ? drag.w + 6 : 0
+    // drag.w is in screen pixels, the row's layout in its own (zoomed) units
+    readonly property real gapW: drag ? drag.w / Config.barScale + 6 : 0
     Component.onCompleted: Edit.register(screenName, bar)
     Component.onDestruction: Edit.unregister(screenName, bar)
 
@@ -58,22 +59,24 @@ PanelWindow {
             for (let i = 0; i < rep.count; i++) {
                 const it = rep.itemAt(i)
                 if (!it || it.isLifted) continue
-                if (it.visible) last = row.x + it.x + it.width / 2
+                if (it.visible) last = rowBox.s * (row.x + it.x + it.width / 2)
                 slots.push({ side: side, center: last })
             }
         }
         add(leftRep, "left")
         add(rightRep, "right")
-        return { slots: slots, midX: row.x + mid.x + mid.width / 2 }
+        return { slots: slots, midX: rowBox.s * (row.x + mid.x + mid.width / 2) }
     }
-    // the visible slot under a bar-local x: { side, index, id, w, x } or null (index = settings / Repeater index)
+    // the visible slot under a bar-local x: { side, index, id, w, x } or null (index = settings / Repeater index);
+    // x and w are screen pixels, the row lays out in zoomed units
     function slotAt(x) {
+        const lx = x / rowBox.s
         const reps = [[leftRep, "left"], [rightRep, "right"]]
         for (const [rep, side] of reps)
             for (let i = 0; i < rep.count; i++) {
                 const it = rep.itemAt(i)
-                if (it && it.visible && x >= row.x + it.x && x < row.x + it.x + it.width)
-                    return { side: side, index: i, id: it.modelData, w: it.width, x: row.x + it.x }
+                if (it && it.visible && lx >= row.x + it.x && lx < row.x + it.x + it.width)
+                    return { side: side, index: i, id: it.modelData, w: it.width * rowBox.s, x: rowBox.s * (row.x + it.x) }
             }
         return null
     }
@@ -180,10 +183,19 @@ PanelWindow {
     }
 
     // left slots, the middle, right slots; a trailing gap after a group when the drop lands at its end
+    // the whole row zooms as one (settings.json bar.scale): laid out at 1x in a box that is 1/scale as wide,
+    // so everything that crosses the transform (drop slots, badge hits, dropdown anchors) multiplies by rowBox.s
+    Item {
+    id: rowBox
+    readonly property real s: Config.barScale
+    x: 0; y: 6 * s
+    width: content.width / s; height: 28
+    scale: s
+    transformOrigin: Item.TopLeft
     RowLayout {
         id: row
         anchors { left: parent.left; right: parent.right; leftMargin: 11; rightMargin: 11 }
-        y: 6
+        y: 0
         height: 28
         spacing: 6
         Repeater { id: leftRep; model: bar.leftIds; Slot { side: "left" } }
@@ -201,6 +213,7 @@ PanelWindow {
             visible: Layout.preferredWidth > 0.5
             Behavior on Layout.preferredWidth { Anim { kind: "spatialFast" } }
         }
+    }
     }
 
     // Edit shield: over everything while editing. Press on a badge removes; press-and-move drags. It never hides during
@@ -225,8 +238,8 @@ PanelWindow {
         function gy(y) { return bar.screen.y + bar.yOff + y }
         // the slot whose – badge is under (x, y): the badge sits at the slot's top-left corner, 5 px outside it (bar y 2..16)
         function badgeAt(x, y) {
-            const b = y < 16 ? bar.slotAt(x + 5) : null
-            return b && x < b.x + 9 ? b : null
+            const b = y < 16 * rowBox.s ? bar.slotAt(x + 5 * rowBox.s) : null
+            return b && x < b.x + 9 * rowBox.s ? b : null
         }
         property bool onBadge: false
         cursorShape: onBadge && !Edit.drag ? Qt.PointingHandCursor : Qt.ArrowCursor
