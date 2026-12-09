@@ -16,7 +16,10 @@ ShellRoot {
     readonly property string fakePam: Quickshell.env("QS_LOCK_PAM") ?? ""
     readonly property string dataDir: Quickshell.env("QS_GREETER_DATA") ?? "/var/lib/qs-greeter"
     readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "@GREETER_USER@"  // sync.sh fills in the user
-    readonly property var sessionCmd: ["start-hyprland"]
+    // yomichi-session runs Hyprland in a loop so `dots switch` can swap profiles without a logout (bin/yomichi-session).
+    // Plain start-hyprland when it isn't installed. greetd runs this through sh with $HOME set.
+    readonly property var sessionCmd: ["/bin/sh", "-c",
+        'if [ -x "$HOME/.local/bin/yomichi-session" ]; then exec "$HOME/.local/bin/yomichi-session"; fi; exec start-hyprland']
     readonly property var sessionEnv: ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"]
     // The screen with the clock and password field: the landscape screen with the largest logical area (ties: leftmost,
     // then topmost), else the first screen; QS_LOCK_MAIN=<name> overrides. Re-evaluated when monitors come and go.

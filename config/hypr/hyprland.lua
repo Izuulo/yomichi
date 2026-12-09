@@ -121,6 +121,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
     hl.exec_cmd("hyprctl setcursor WhiteSur-cursors 24")
+    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/dots splash in")   -- "Welcome to yomichi" until the bar is up, only right after `dots switch`
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("sleep 0.5 && " .. scripts .. "wallpaper.sh --restore")
     hl.exec_cmd(scripts .. "skwd-colors.py")   -- skwd-wall picks a wallpaper -> matugen re-colours everything
@@ -380,6 +381,7 @@ bind("CTRL + ALT + V", exec("pwvucontrol"))   -- audio mixer (pwvucontrol)
 bind("SUPER + L",          exec(scripts .. "lock.sh"))   -- Quickshell lock screen, hyprlock as fallback
 bind("CTRL + ALT + Delete", exec(scripts .. "powermenu.sh"))   -- power menu
 bind("SUPER + SHIFT + L",  exec("systemctl suspend"))   -- suspend
+bind("SUPER + CTRL + ALT + C", exec(os.getenv("HOME") .. "/.local/bin/dots switch caelestia"))   -- switch to the Caelestia desktop (dots; Super+Ctrl+Alt+Y there comes back)
 
 -- ## Windows
 bind("SUPER + Q", hl.dsp.window.close())   -- close window
