@@ -117,4 +117,13 @@ Singleton {
     }
     function removeAt(mon, side, index) { apply(E.remove(bars, key(mon), side, index)) }
     function removeBar(mon) { apply(E.removeBar(bars, key(mon))) }
+    // On: a monitor without a bar gets the default layout (E.newBar alone would give it an empty one). Off: the bar goes.
+    function setBar(mon, on) {
+        const k = key(mon)
+        if (!on) { apply(E.removeBar(bars, k)); return }
+        if (bars[k]) return
+        const next = JSON.parse(JSON.stringify(bars))
+        next[k] = Settings.layout()
+        apply(next)
+    }
 }
