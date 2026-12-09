@@ -53,9 +53,9 @@ Item {
         width: parent.width
         height: content.implicitHeight + 28
         radius: 18
-        color: card.popup ? Qt.alpha(card.c.surface, 0.55) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
+        color: card.popup ? Qt.alpha(card.c.surface, Config.settings.bar ? Config.settings.bar.glass : 0.82) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
         border.width: 1
-        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.16 : 0.06)
+        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.08 : 0.06)   // popups: the bar's hairline
         Behavior on color { CAnim {} }
         clip: true
 
