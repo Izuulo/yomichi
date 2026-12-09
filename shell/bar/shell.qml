@@ -21,7 +21,11 @@ ShellRoot {
                 id: perScreen
                 required property var modelData
                 Bar { id: bar; modelData: perScreen.modelData }
-                Dropdown { modelData: perScreen.modelData; barWindow: bar }
+                // the dev copy reserves nothing (it sits next to the real bar)
+                LazyLoader {
+                    active: !Config.dev
+                    Zones { screen: perScreen.modelData; top: Config.barHeight; frame: bar.frame }
+                }
             }
         }
     }

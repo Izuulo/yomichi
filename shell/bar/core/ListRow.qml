@@ -25,7 +25,7 @@ Rectangle {
     color: active ? Qt.alpha(c.primary, 0.14) : m.containsMouse && clickable ? Qt.alpha(c.on_surface, 0.10) : "transparent"
     border.width: active ? 1 : 0
     border.color: Qt.alpha(c.primary, 0.45)
-    Behavior on color { ColorAnimation { duration: 110 } }
+    Behavior on color { CAnim {} }
 
     MouseArea {
         id: m

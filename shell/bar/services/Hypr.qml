@@ -28,6 +28,9 @@ Singleton {
 
     // offset of a monitor's desktops: 0 for a monitor without numbered workspace rules
     function offset(monName) { return offsets[monName] || 0 }
+    // the overview's workspace pill (shell/overview/LinkBar.qml, 34 px, its own exclusive zone) sits at the top of a
+    // monitor whose desktops don't start at 1 while workspaces are unlinked; the bar moves down below it
+    function linkBarHeight(monName) { return unlinked && offset(monName) > 0 ? 34 : 0 }
 
     function refresh() { linkCheck.running = true; spacesFile.reload(); if (!rules.running) rules.running = true }
 

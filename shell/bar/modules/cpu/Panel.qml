@@ -51,7 +51,7 @@ Item {
                             width: parent.width; radius: 6
                             height: Math.max(1, parent.height * (Sys.cores[index] || 0) / 100)
                             color: Config.colors.primary
-                            Behavior on height { NumberAnimation { duration: 300 } }
+                            Behavior on height { Anim { kind: "standard" } }
                         }
                     }
                 }

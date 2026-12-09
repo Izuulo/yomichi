@@ -17,10 +17,10 @@ Rectangle {
     implicitHeight: 56
     radius: 18
     color: on ? t.c.primary : m.containsMouse ? Qt.alpha(t.c.on_surface, 0.12) : Qt.alpha(t.c.on_surface, 0.07)
-    Behavior on color { ColorAnimation { duration: 140 } }
+    Behavior on color { CAnim {} }
     readonly property color fg: on ? t.c.on_primary : t.c.on_surface
     scale: m.pressed ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+    Behavior on scale { Anim { kind: "spatialFast" } }
 
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.clicked() }
     Rectangle {

@@ -14,7 +14,8 @@ Item {
     readonly property string key: Edit.key(mon)
     readonly property bool hot: !!Edit.drag && !!Edit.drag.target && Edit.drag.target.kind === "panel"
     width: 560
-    height: Math.min(560, col.implicitHeight + 32)
+    // grows with its rows (the module list scrolls instead), but never past the screen
+    height: Math.min(QsWindow.window ? QsWindow.window.height - 80 : 760, col.implicitHeight + 32)
 
     // rows: section headers, then modules / layout pieces matching the search
     readonly property string q: search.text.trim().toLowerCase()
@@ -56,7 +57,7 @@ Item {
         color: Qt.alpha(panel.c.surface_container, 0.96)
         border.width: panel.hot ? 2 : 1
         border.color: panel.hot ? panel.c.error : Qt.alpha(panel.c.on_surface, 0.12)
-        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on border.color { CAnim {} }
     }
     // eat clicks so they don't reach the overlay's leave-on-click
     MouseArea { anchors.fill: parent }
@@ -102,7 +103,7 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(contentHeight, 340)
+            height: Math.min(contentHeight, 300)
             clip: true
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds   // no overshoot bounce at either end
@@ -174,6 +175,42 @@ Item {
         Rectangle { width: parent.width; height: 1; color: Qt.alpha(panel.c.on_surface, 0.08) }
 
         // Bar section
+        Item {
+            width: parent.width; height: 30
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Bar style"; size: 13 }
+            Row {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Btn { text: "Glass strip"; checked: Config.settings.bar.style === "strip"; onClicked: Config.set("bar.style", "strip") }
+                Btn { text: "Separate pills"; checked: Config.settings.bar.style === "pills"; onClicked: Config.set("bar.style", "pills") }
+            }
+        }
+        Item {
+            width: parent.width; height: 30
+            // the frame hangs off the strip, so it only exists in that style
+            readonly property bool can: Config.settings.bar.style === "strip"
+            opacity: can ? 1 : 0.4
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Frame around the screen"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                enabled: parent.can
+                checked: Config.settings.bar.frame
+                onToggled: if (parent.can) Config.set("bar.frame", !Config.settings.bar.frame)
+            }
+        }
+        Item {
+            width: parent.width; height: 30
+            // separate pills only (the glass strip's pills are flat)
+            readonly property bool can: Config.settings.bar.style === "pills"
+            opacity: can ? 1 : 0.4
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Outlines around pills"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                enabled: parent.can
+                checked: Config.settings.bar.outline
+                onToggled: if (parent.can) Config.set("bar.outline", !Config.settings.bar.outline)
+            }
+        }
         Item {
             width: parent.width; height: 30
             Label { anchors.verticalCenter: parent.verticalCenter; text: "Notifications in the bar"; size: 13 }

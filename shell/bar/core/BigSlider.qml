@@ -23,7 +23,7 @@ Item {
     readonly property real frac: Math.max(0, Math.min(1, (value - from) / (to - from)))
     readonly property var c: Config.colors
     property real fillW: Math.max(height, width * frac)
-    Behavior on fillW { enabled: !drag.pressed; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    Behavior on fillW { enabled: !drag.pressed; Anim { kind: "standard" } }
 
     component Content: Item {
         id: ct

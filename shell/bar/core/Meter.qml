@@ -16,6 +16,6 @@ Rectangle {
         radius: parent.radius
         color: m.fill
         visible: m.value > 0.001
-        Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on width { Anim { kind: "standard" } }
     }
 }

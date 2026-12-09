@@ -47,7 +47,7 @@ Pill {
                     implicitSize: 16
                     source: ic.modelData.icon
                     scale: ma.containsMouse ? 1.15 : 1
-                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                    Behavior on scale { Anim { kind: "spatialFast" } }
                 }
                 MouseArea {
                     id: ma

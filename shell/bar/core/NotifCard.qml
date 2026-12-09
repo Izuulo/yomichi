@@ -33,8 +33,8 @@ Item {
     Component.onCompleted: if (popup) enter.start()
     ParallelAnimation {
         id: enter
-        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
-        NumberAnimation { target: slide; property: "x"; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+        Anim { target: card; property: "opacity"; to: 1; kind: "effects" }
+        Anim { target: slide; property: "x"; to: 0; kind: "spatial" }
     }
 
     // timeout (popups only; critical ones stay). `remaining` runs 1 → 0 and pauses under the pointer.
@@ -53,10 +53,10 @@ Item {
         width: parent.width
         height: content.implicitHeight + 28
         radius: 18
-        color: card.popup ? Qt.alpha(card.c.surface, 0.55) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
+        color: card.popup ? Qt.alpha(card.c.surface, Config.settings.bar ? Config.settings.bar.glass : 0.82) : Qt.alpha(card.c.on_surface, hover.containsMouse ? 0.085 : 0.055)
         border.width: 1
-        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.16 : 0.06)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        border.color: card.critical ? Qt.alpha(card.c.error, 0.55) : Qt.alpha(card.c.on_surface, card.popup ? 0.08 : 0.06)   // popups: the bar's hairline
+        Behavior on color { CAnim {} }
         clip: true
 
         // critical: red wash and a stripe on the left
@@ -124,7 +124,7 @@ Item {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: 22; height: 22; radius: 11
                 opacity: card.hovered ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Behavior on opacity { Anim { kind: "effectsFast" } }
                 color: x1.containsMouse ? Qt.alpha(card.c.on_surface, 0.16) : Qt.alpha(card.c.on_surface, 0.07)
                 Label { anchors.centerIn: parent; text: String.fromCodePoint(0xF0156); size: 12; color: card.c.on_surface }
                 MouseArea {

@@ -142,3 +142,18 @@ test("edit.wiggle defaults on and only a stored false turns it off", () => {
   assert.equal(plain(S.normalize({ bars: {}, edit: { wiggle: "no" } }, "m")).edit.wiggle, true)
   assert.equal(plain(S.normalize({ bars: {}, edit: { wiggle: false } }, "m")).edit.wiggle, false)
 })
+
+test("bar look: defaults strip + frame + 0.82 glass", () => {
+  assert.deepStrictEqual(plain(S.defaults("DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
+  assert.deepStrictEqual(plain(S.normalize({ bars: {} }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
+})
+
+test("bar look: keeps valid values, cleans the rest", () => {
+  assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: { style: "pills", frame: false, glass: 0.6, outline: false } }, "DP-3")).bar,
+    { style: "pills", frame: false, glass: 0.6, outline: false })
+  assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: { style: "wobbly", frame: "no", glass: 0.1 } }, "DP-3")).bar,
+    { style: "strip", frame: true, glass: 0.35, outline: true })
+  assert.equal(plain(S.normalize({ bars: {}, bar: { glass: 3 } }, "DP-3")).bar.glass, 1)
+  assert.equal(plain(S.normalize({ bars: {}, bar: { glass: "x" } }, "DP-3")).bar.glass, 0.82)
+  assert.deepStrictEqual(plain(S.normalize({ bars: {}, bar: [] }, "DP-3")).bar, { style: "strip", frame: true, glass: 0.82, outline: true })
+})

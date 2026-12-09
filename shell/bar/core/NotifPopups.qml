@@ -14,7 +14,9 @@ PanelWindow {
     color: "transparent"
     anchors { top: true; right: true }
     // the window is wider and taller than the cards: the extra is room for their shadows
-    margins { top: Config.dev ? Config.barHeight : 0; right: 0 }
+    // with the screen frame on, the cards keep their gap from the frame rather than from the screen edge
+    readonly property bool framed: !!Config.settings.bar && Config.settings.bar.style !== "pills" && Config.settings.bar.frame
+    margins { top: Config.dev ? Config.barHeight : 0; right: framed ? 8 : 0 }
     exclusiveZone: 0
     implicitWidth: 14 + 380 + 11
     implicitHeight: 6 + col.implicitHeight + 20

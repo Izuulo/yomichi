@@ -41,9 +41,9 @@ Item {
                     readonly property bool hot: root.confirm === index
                     width: 64; height: 64; radius: 22
                     color: hot ? root.c.error : ma.containsMouse ? Qt.alpha(root.c.on_surface, 0.14) : Qt.alpha(root.c.on_surface, 0.07)
-                    Behavior on color { ColorAnimation { duration: 110 } }
+                    Behavior on color { CAnim {} }
                     scale: ma.pressed ? 0.92 : 1
-                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                    Behavior on scale { Anim { kind: "spatialFast" } }
                     Label { anchors.centerIn: parent; text: String.fromCodePoint(b.modelData.glyph); size: 24; color: b.hot ? root.c.on_error : root.c.on_surface }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.press(b.index) }
                     Tip { show: ma.containsMouse; text: b.modelData.label }
