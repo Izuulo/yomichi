@@ -684,7 +684,8 @@ def _cover_stills(outputs):
 
 def _play(args):
     """Hand the change to the skwd-wallfx instance; start it if it isn't running."""
-    cmd = ["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play", *args]
+    # --any-display: the instance records the display it started on, and a CLI call never matches it
+    cmd = ["qs", "-p", FX_SHELL, "ipc", "--any-display", "call", "wallfx", "play", *args]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode == 0 and "ok" in r.stdout:
         return True
@@ -731,7 +732,7 @@ def target():
 
 def caelestia_ipc(*args):
     try:
-        return subprocess.run([_caelestia_qs(), "-c", "caelestia", "ipc", "call", "wallpaper", *args],
+        return subprocess.run([_caelestia_qs(), "-c", "caelestia", "ipc", "--any-display", "call", "wallpaper", *args],
                               capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return None
