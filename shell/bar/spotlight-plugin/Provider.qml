@@ -13,7 +13,8 @@ ProviderBase {
                                   icon: "preferences-desktop", glyph: String.fromCodePoint(0xF0CB6), score: s }] : [])
     }
     function activate(item) {
-        // wait for Spotlight to fade out first, like the actions provider's `delay`
-        api.run(["sh", "-c", 'sleep 0.25; exec "$@"', "sh", api.home + "/.config/quickshell/menubar/scripts/bar.sh", "edit"])
+        // straight to the running bar over IPC, so the panel shows while Spotlight fades (bar.sh only when menubar isn't up)
+        api.run(["sh", "-c", 'qs -c menubar ipc call menubar edit 2>/dev/null || exec "$1" edit', "sh",
+                 api.home + "/.config/quickshell/menubar/scripts/bar.sh"])
     }
 }

@@ -2,7 +2,7 @@
 // shape with the search row on top (glyph + plain text field; it holds the keyboard: Esc leaves or cancels a drag,
 // Ctrl+Z undoes), a hairline, then the body: the modules not on this monitor's bar and the layout pieces on the left
 // (+ or drag onto any bar), every bar setting on the right, and a quiet Undo / Done strip at the foot. It opens as the
-// bare search row and grows out of it the way Spotlight's results do. The whole panel is the drop-to-remove target for
+// full panel at once, faded and scaled in the way Spotlight's window opens. The whole panel is the drop-to-remove target for
 // a pill dragged off a bar, so it reports its rectangle to Edit.
 import QtQuick
 import Quickshell
@@ -21,19 +21,19 @@ Rectangle {
     readonly property real fullWidth: Math.min(1060, (QsWindow.window ? QsWindow.window.width : 1920) - 80)
     readonly property real fullHeight: Math.min(620, (QsWindow.window ? QsWindow.window.height : 1080) - 80)
     readonly property int listW: Math.round(fullWidth * 0.38)
-    property bool expanded: false
-    width: expanded ? fullWidth : Math.min(680, fullWidth)
-    height: expanded ? fullHeight : barH
-    Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
-    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuart } }
-    Timer { id: grow; interval: 30; onTriggered: panel.expanded = true }
+    // opens at full size at once, faded and scaled in like Spotlight's own window (SpotlightWindow.qml `p`)
+    width: fullWidth
+    height: fullHeight
+    property real p: 0
+    Behavior on p { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    opacity: p
+    scale: 0.96 + 0.04 * p
 
     radius: 18
     color: Qt.alpha(c.surface, Config.spotlightOpacity)
     border.width: panel.hot ? 2 : 1
     border.color: panel.hot ? c.error : Qt.alpha(c.outline, 0.35)
     Behavior on border.color { CAnim {} }
-    clip: true   // the body is cut at the growing edges
 
     function report() {
         // a hidden panel (another monitor's, or a closed session) only clears its own rectangle
@@ -47,10 +47,10 @@ Rectangle {
     onHeightChanged: report()
     onVisibleChanged: {
         report()
-        expanded = false
-        if (visible) { search.text = ""; search.forceActiveFocus(); grow.restart() }
+        p = 0
+        if (visible) { search.text = ""; search.forceActiveFocus(); p = 1 }
     }
-    Component.onCompleted: { report(); if (visible) grow.restart() }
+    Component.onCompleted: { report(); if (visible) p = 1 }
 
     // eat clicks so they don't reach the overlay's leave-on-click
     MouseArea { anchors.fill: parent }
@@ -106,7 +106,7 @@ Rectangle {
         }
         Rectangle { y: panel.barH; width: parent.width; height: 1; color: Qt.alpha(panel.c.outline, 0.25) }
 
-        // the body, laid out at full size so growing only uncovers it
+        // the body
         ModuleList {
             mon: panel.mon
             query: search.text
