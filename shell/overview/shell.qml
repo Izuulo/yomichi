@@ -4,7 +4,8 @@
 //
 // Every monitor gets: a strip of its desktops along the top (live thumbnails, + to add, hover x to remove)
 // and the windows of its current desktop spread out below (click = focus, drag onto a desktop = move there).
-// Desktops = linked workspace pairs (ASUS 1-5 <-> LG 6-10). How many exist is owned by hyprland.lua
+// Desktops = linked workspace pairs (e.g. 1-5 on one monitor <-> 6-10 on the other; which monitor has which comes
+// from Hyprland's workspace rules). How many exist is owned by hyprland.lua
 // (spaces_add / spaces_remove, count in ~/.cache/hypr-spaces).
 import QtQuick
 import Quickshell
@@ -16,8 +17,33 @@ ShellRoot {
 
     readonly property string home: Quickshell.env("HOME")
     readonly property string wallpaper: "file://" + home + "/.cache/hypr-wallpaper-current"
-    readonly property string sideMonitor: "DP-1"
-    readonly property int link: 5
+    readonly property int link: 5      // most desktops per monitor (LINK in hyprland.lua)
+    // monitor -> offset of its desktops (offset+1 .. offset+spaces): the lowest numbered workspace Hyprland's
+    // rules bind to it, minus 1. A monitor without numbered rules has offset 0. Same as menubar's lib/screens.js.
+    property var offsets: ({})
+    Process {
+        id: rules
+        command: ["hyprctl", "workspacerules", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const out = {}
+                    for (const r of JSON.parse(text)) {
+                        if (!r || !r.monitor || !/^\d+$/.test(String(r.workspaceString))) continue
+                        const off = parseInt(r.workspaceString) - 1
+                        if (!(r.monitor in out) || off < out[r.monitor]) out[r.monitor] = off
+                    }
+                    root.offsets = out
+                } catch (e) {}
+            }
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if ((ev.name === "configreloaded" || ev.name === "monitoraddedv2" || ev.name === "monitorremovedv2") && !rules.running) rules.running = true
+        }
+    }
 
     property bool open: false
     property int spaces: 5
@@ -30,13 +56,13 @@ ShellRoot {
         command: ["test", "-e", root.home + "/.cache/hypr-workspaces-unlinked"]
         onExited: code => root.unlinked = code === 0
     }
-    Component.onCompleted: linkCheck.running = true
+    Component.onCompleted: { linkCheck.running = true; rules.running = true }
     IpcHandler {
         target: "linkbar"
         function refresh(): void { linkCheck.running = true }
     }
 
-    function offsetFor(monitorName) { return monitorName === sideMonitor ? link : 0 }
+    function offsetFor(monitorName) { return offsets[monitorName] || 0 }
 
     // ---- colours: same matugen palette as the lock screen ----
     property var colors: ({
@@ -186,9 +212,9 @@ ShellRoot {
         }
     }
 
-    // workspace pill on the LG while unlinked
+    // workspace pill while unlinked, on every monitor whose desktops don't start at 1 (the second of a linked pair)
     Variants {
-        model: Quickshell.screens.filter(s => s.name === root.sideMonitor)
+        model: Quickshell.screens.filter(s => root.offsetFor(s.name) > 0)
         LinkBar {
             required property var modelData
             screen: modelData
