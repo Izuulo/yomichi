@@ -37,24 +37,27 @@ Item {
         Ui.toggle(moduleId, screenName, p.x, pill.width, panelArg)
     }
 
+    // strip style: flat, only a rounded tint on hover / when open. pills style: a glass chip with an outline; while its
+    // panel is open the bar's glass draws pill + panel as one shape (Ui.drawn), so the chip's own background steps aside.
+    readonly property bool strip: !Config.settings.bar || Config.settings.bar.style !== "pills"
+    readonly property bool drawnByBar: !strip && (Ui.drawn[screenName] || "") === moduleId + "@" + screenName
+    onDrawnByBarChanged: { if (drawnByBar) { showBg.stop(); bg.opacity = 0 } else showBg.restart() }
+    Anim { id: showBg; target: bg; property: "opacity"; to: 1; kind: "effectsFast" }
     Rectangle {
         id: bg
         anchors.fill: parent
         radius: 10
-        // The dark base stays on hover/open (a light tint alone let light wallpapers wash out the white text);
-        // hover and open only add a faint highlight on top of it.
-        color: Qt.alpha(Config.colors.surface, 0.62)
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            color: Config.colors.on_surface
-            opacity: pill.open ? 0.10 : press.containsMouse ? 0.06 : 0
-            Behavior on opacity { Anim { kind: "effectsFast" } }
-        }
-        border.width: 1
-        border.color: Qt.alpha(Config.colors.primary, pill.open ? 0.9 : 0.45)
+        color: pill.strip ? "transparent" : Qt.alpha(Config.colors.surface, Config.settings.bar ? Config.settings.bar.glass : 0.82)
+        border.width: pill.strip ? 0 : 1
+        border.color: Qt.alpha(Config.colors.primary, 0.45)
         Behavior on color { CAnim {} }
-        Behavior on border.color { CAnim {} }
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: 10
+        color: Config.colors.on_surface
+        opacity: pill.open && !pill.drawnByBar ? 0.10 : press.containsMouse ? 0.06 : 0
+        Behavior on opacity { Anim { kind: "effectsFast" } }
     }
     // Under the content, so icons with their own MouseArea (tray, desktops) get their clicks first.
     MouseArea {

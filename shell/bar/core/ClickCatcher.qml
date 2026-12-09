@@ -1,5 +1,5 @@
 // A clear full-screen layer on every monitor that doesn't hold the open dropdown: a click there (on any window)
-// closes the dropdown, the same as a click outside the card on its own monitor (Dropdown.qml's catcher).
+// closes the dropdown, the same as a click outside the card on its own monitor (core/Bar.qml's catcher).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland

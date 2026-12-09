@@ -1,5 +1,8 @@
 // The bar on one monitor: two groups of pills (left / right), each pill loaded from modules/<id>/Pill.qml,
 // plus spacers, flexible spacers and separators wherever settings put them.
+// One full-screen layer per monitor draws the bar's glass, the screen frame and the open panel as one shape
+// (Backdrop + Drawer), so panels melt out of the bar. While nothing is open the input mask is just the bar strip;
+// while a panel is open the whole screen takes clicks (outside the panel = close). Zones.qml reserves the space.
 // The order and what's shown come from Config.bars[<this monitor>] (settings.json "bars").
 // Edit mode (Edit.active): slots wiggle and get a – badge (a hidden module, a spacer and a flexible space show as gray placeholders); one mouse area over the whole bar takes every press, so
 // pills don't open, and starts drags; the slot being dragged leaves its group and a gap opens where it would land.
@@ -26,6 +29,12 @@ PanelWindow {
     }
     // the dev copy has no exclusive zone, so next to the real bar it sits one bar-height down
     readonly property real yOff: Config.dev ? Config.barHeight : 0
+    // the look (settings.json "bar"): style strip | pills, the screen frame (strip only)
+    readonly property var look: Config.settings.bar || ({ style: "strip", frame: true, glass: 0.82 })
+    readonly property bool strip: look.style !== "pills"
+    readonly property int frame: strip && look.frame ? 8 : 0
+    readonly property var base: ({ W: content.width, H: content.height, barH: Config.barHeight, frame: bar.frame, inner: 16,
+                                   fillet: bar.strip ? 14 : 10, radius: 18, style: bar.strip ? "strip" : "pills" })
 
     // ---- edit mode ----
     // false when Edit failed to load (seen after a hot reload): every Edit.active binding then threw and kept `true`,
@@ -69,11 +78,12 @@ PanelWindow {
     }
 
     color: "transparent"
-    anchors { top: true; left: true; right: true }
-    implicitHeight: Config.barHeight
-    exclusiveZone: Config.dev ? 0 : Config.barHeight
+    anchors { top: true; left: true; right: true; bottom: true }
+    exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: Config.dev ? "menubar-dev" : "menubar"
+    WlrLayershell.keyboardFocus: drawer.open && !Config.dev ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { x: 0; y: bar.yOff; width: bar.width; height: drawer.active ? bar.height - bar.yOff : Config.barHeight }
 
     // One slot: a module's pill, or a spacer / flexible spacer / separator (Modules.EXTRAS).
     component Slot: Loader {
@@ -145,8 +155,28 @@ PanelWindow {
     Component { id: spacerC; Item { width: 16; height: 28 } }
     Component { id: stretchC; Item { width: 0; height: 28 } }
     // a separator is a sliver of pill (same dark base and outline), so it shows on light wallpapers too
-    Component { id: sepC; Item { width: 4; height: 28; Rectangle { anchors.centerIn: parent; width: 4; height: 18; radius: 2
-                color: Qt.alpha(Config.colors.surface, 0.62); border.width: 1; border.color: Qt.alpha(Config.colors.primary, 0.45) } } }
+    // in the strip a separator is a hairline; between floating pills, a sliver of pill (same glass and outline)
+    Component { id: sepC; Item { width: bar.strip ? 1 : 4; height: 28; Rectangle { anchors.centerIn: parent
+                width: bar.strip ? 1 : 4; height: bar.strip ? 16 : 18; radius: bar.strip ? 0 : 2
+                color: bar.strip ? Qt.alpha(Config.colors.on_surface, 0.15) : Qt.alpha(Config.colors.surface, bar.look.glass)
+                border.width: bar.strip ? 0 : 1; border.color: Qt.alpha(Config.colors.primary, 0.45) } } }
+
+    // everything below is in `content`: the window minus the dev copy's offset
+    Item {
+    id: content
+    y: bar.yOff
+    width: bar.width
+    height: bar.height - bar.yOff
+
+    Backdrop { anchors.fill: parent; geo: drawer.geo }
+    // while a panel is open: a click anywhere but a pill or the panel closes it (and is eaten, like Plasma's popups)
+    MouseArea {
+        anchors.fill: parent
+        enabled: drawer.active
+        acceptedButtons: Qt.AllButtons
+        onPressed: Ui.close()
+        onWheel: {}
+    }
 
     // left slots, the middle, right slots; a trailing gap after a group when the drop lands at its end
     RowLayout {
@@ -175,9 +205,11 @@ PanelWindow {
     // Edit shield: over everything while editing. Press on a badge removes; press-and-move drags. It never hides during
     // a drag, so it keeps the pointer grab even when the pointer goes onto the other monitor. It takes every button,
     // the wheel and hover too, so nothing reaches the pills (right-click menus, wheel volume, hover highlights).
+    Drawer { id: drawer; anchors.fill: parent; screenName: bar.screenName; base: bar.base }
+
     MouseArea {
         id: shield
-        anchors.fill: parent
+        x: 0; y: 0; width: parent.width; height: Config.barHeight
         z: 10
         enabled: bar.editing
         visible: bar.editing
@@ -226,5 +258,6 @@ PanelWindow {
             pressed = null
         }
         onCanceled: { if (pressed && Edit.drag) Edit.cancel(); started = false; pressed = null }
+    }
     }
 }

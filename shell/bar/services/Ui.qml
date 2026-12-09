@@ -11,6 +11,13 @@ Singleton {
     property real anchorX: 0
     property real anchorW: 0
     property string arg: ""          // e.g. the tray item a tray dropdown shows
+    // screen -> "<module>@<screen>" of the pill the bar's glass draws as part of the open panel (pills style, also
+    // while it closes): that pill hides its own background meanwhile. Set by core/Drawer.qml.
+    property var drawn: ({})
+    function setDrawn(scr, key) {
+        if ((drawn[scr] || "") === key) return
+        const o = Object.assign({}, drawn); o[scr] = key; drawn = o
+    }
 
     function isOpen(id, scr) { return openId === id && screen === scr }
     function toggle(id, scr, x, w, a) {

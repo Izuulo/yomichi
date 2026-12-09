@@ -89,13 +89,39 @@ test("h = 0 draws no bump", () => {
   assert.equal(S.outline(g({ frame: 0, panel: { x: 1000, w: 300, h: 0 } })), S.outline(g({ frame: 0 })))
 })
 
-test("clampPanel keeps the panel and its fillets inside the frame's corners or the screen", () => {
-  assert.equal(S.clampPanel(g({ panel: { x: 0, w: 300, h: 10 } })).x, 8 + 16 + 14)
-  assert.equal(S.clampPanel(g({ panel: { x: 2500, w: 300, h: 10 } })).x, 2560 - 38 - 300)
-  assert.equal(S.clampPanel(g({ frame: 0, panel: { x: -50, w: 300, h: 10 } })).x, 14)
-  assert.equal(S.clampPanel(g({ frame: 0, panel: { x: 2500, w: 300, h: 10 } })).x, 2560 - 14 - 300)
-  assert.equal(S.clampPanel(g({ W: 300, panel: { x: 0, w: 280, h: 10 } })).x, 10)   // too wide: centred
+test("clampPanel keeps the panel inside the frame (or the screen); its goal snaps flush to a near edge", () => {
+  assert.equal(S.clampPanel(g({ panel: { x: 0, w: 300, h: 10 } })).x, 8)
+  assert.equal(S.clampPanel(g({ panel: { x: 2500, w: 300, h: 10 } })).x, 2560 - 8 - 300)
+  assert.equal(S.clampPanel(g({ frame: 0, panel: { x: -50, w: 300, h: 10 } })).x, 0)
+  assert.equal(S.clampPanel(g({ panel: { x: 30, w: 300, h: 10 } })).x, 30)            // animating: no snapping
+  assert.equal(S.clampPanel(g({ snap: true, panel: { x: 50, w: 300, h: 10 } })).x, 8)   // near the left: flush
+  assert.equal(S.clampPanel(g({ snap: true, panel: { x: 2200, w: 300, h: 10 } })).x, 2252)
+  assert.equal(S.clampPanel(g({ snap: true, panel: { x: 500, w: 300, h: 10 } })).x, 500)
+  assert.equal(S.clampPanel(g({ snap: true, frame: 0, panel: { x: 30, w: 300, h: 10 } })).x, 0)
+  assert.equal(S.clampPanel(g({ W: 300, panel: { x: 0, w: 290, h: 10 } })).x, 5)        // too wide: centred
   assert.equal(S.clampPanel(g({})), null)
+})
+
+test("a panel flush with the frame merges into it, the desktop corner moves below the panel", () => {
+  const d = S.outline(g({ panel: { x: 2252, w: 300, h: 200 } }))
+  wellFormed(d)
+  assert.ok(inside(d, 2400, 100))       // panel
+  assert.ok(inside(d, 2549, 100))       // panel right next to the frame: no gap
+  assert.ok(inside(d, 2556, 100))       // frame
+  assert.ok(inside(d, 2550, 236))       // concave corner below the panel, at the frame
+  assert.ok(!inside(d, 2540, 260))      // desktop
+  assert.ok(inside(d, 2249, 35))        // the left side still has its fillet
+  assert.ok(!inside(d, 2245, 43))
+  const l = S.outline(g({ panel: { x: 8, w: 300, h: 200 } }))
+  wellFormed(l)
+  assert.ok(inside(l, 10, 100) && inside(l, 10, 236) && !inside(l, 20, 260))
+  // halfway into the edge: still well-formed, no sliver wider than the gap
+  const m = S.outline(g({ panel: { x: 12, w: 300, h: 200 } }))
+  wellFormed(m)
+  assert.ok(!inside(m, 10, 150))        // the 4 px gap is desktop
+  assert.ok(inside(m, 14, 150))
+  wellFormed(S.outline(g({ frame: 0, panel: { x: 0, w: 300, h: 200 } })))
+  wellFormed(S.outline(g({ frame: 0, panel: { x: 2260, w: 300, h: 200 } })))
 })
 
 test("short or narrow panels clamp their radii (no arc bigger than the panel allows)", () => {
@@ -140,4 +166,13 @@ test("pills: the panel is at least as wide as its pill and covers it", () => {
   assert.equal(c2.x, 1000)
   wellFormed(S.outline(gp({ panel: { x: 1000, w: 80, h: 2 } })))
   wellFormed(S.outline(gp({ panel: { x: 999, w: 300, h: 2 } })))
+})
+
+test("edge: the desktop side only (no screen-edge lines)", () => {
+  const withFrame = S.edge(g({ panel: { x: 1000, w: 300, h: 200 } }))
+  assert.ok(withFrame.startsWith("M 24 34 L 986 34 A 14"))
+  assert.ok(!/L 2560 0/.test(withFrame))
+  const noFrame = S.edge(g({ frame: 0 }))
+  assert.equal(noFrame.trim(), "M 0 34 L 2560 34")
+  assert.equal(S.edge(gp({ panel: { x: 900, w: 300, h: 200 } })), S.outline(gp({ panel: { x: 900, w: 300, h: 200 } })))
 })
