@@ -34,3 +34,8 @@ test("parse drops Nerd Font glyph names; shorter names win ties", () => {
   assert.equal(e.length, 2)
   assert.equal(E.search(e, "fire", 5)[0].entry.glyph, "🔥")
 })
+test("order: the smileys come first, the symbols before them go to the end", () => {
+  const e = E.parse("¿? question\n← left arrow\n😀 grinning face\n🔥 fire\n")
+  assert.deepStrictEqual(plain(E.order(e)).map(x => x.glyph), ["😀", "🔥", "¿?", "←"])
+  assert.equal(E.order(E.parse("🔥 fire\n")).length, 1)
+})

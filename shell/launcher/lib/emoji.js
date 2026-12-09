@@ -44,3 +44,10 @@ function search(entries, term, max) {
     hits.sort((a, b) => b.score - a.score)
     return hits.slice(0, max || 50)
 }
+
+// emojis.txt lists punctuation and arrow symbols before the real emoji; the grid should open on the smileys, so
+// everything from the first smiley on goes first and the symbols follow.
+function order(entries) {
+    const i = entries.findIndex(e => e.glyph === "😀")
+    return i <= 0 ? entries : entries.slice(i).concat(entries.slice(0, i))
+}

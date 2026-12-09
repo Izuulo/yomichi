@@ -12,7 +12,7 @@ ProviderBase {
     FileView {
         id: file
         path: Qt.resolvedUrl("emojis.txt").toString().replace("file://", "")
-        onLoaded: { em.entries = Emoji.parse(file.text()); if (em.prefixed) em.search(em.term, true) }
+        onLoaded: { em.entries = Emoji.order(Emoji.parse(file.text())); if (em.prefixed) em.search(em.term, true) }
     }
 
     function search(term, prefixed) {
