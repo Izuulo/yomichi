@@ -10,7 +10,8 @@
 //   monitorNames : optional { <connector>: label } for the Display dropdown (default: the monitor's model)
 //   bar          : { style: "strip" (one glass strip, flat pills) | "pills" (floating pills),
 //                    frame: a thin frame around the screen (strip only), glass: the surface alpha, 0.35..1,
-//                    outline: the primary-coloured outline around floating pills (pills only) }
+//                    outline: the primary-coloured outline around floating pills (pills only),
+//                    scale: zoom of everything on the bar, 0.8..1.5, position: "top" (bottom, left/right come later) }
 // `main` is the monitor that gets the default bar when the file has none (and where schema 1's lists go).
 
 var LEGACY_SIDE = "DP-1";   // schema 1's "lgBar" meant this monitor
@@ -29,15 +30,19 @@ function defaults(main) {
 }
 
 var STYLES = ["strip", "pills"];
+var POSITIONS = ["top"];   // pieces 2 (bottom) and 3 (left/right) add theirs
 // below ~0.3 Hyprland's ignore_alpha drops the blur, so the glass can't go clearer than 0.35
 function cleanLook(raw) {
     raw = raw && typeof raw === "object" ? raw : {};
     var g = typeof raw.glass === "number" && isFinite(raw.glass) ? raw.glass : 0.82;
+    var sc = typeof raw.scale === "number" && isFinite(raw.scale) ? raw.scale : 1;
     return {
         style: STYLES.indexOf(raw.style) >= 0 ? raw.style : "strip",
         frame: raw.frame !== false,
         glass: Math.max(0.35, Math.min(1, g)),
-        outline: raw.outline !== false
+        outline: raw.outline !== false,
+        scale: Math.max(0.8, Math.min(1.5, sc)),
+        position: POSITIONS.indexOf(raw.position) >= 0 ? raw.position : "top"
     };
 }
 
