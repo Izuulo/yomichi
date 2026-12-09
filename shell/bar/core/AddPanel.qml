@@ -56,7 +56,7 @@ Item {
         color: Qt.alpha(panel.c.surface_container, 0.96)
         border.width: panel.hot ? 2 : 1
         border.color: panel.hot ? panel.c.error : Qt.alpha(panel.c.on_surface, 0.12)
-        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on border.color { CAnim {} }
     }
     // eat clicks so they don't reach the overlay's leave-on-click
     MouseArea { anchors.fill: parent }

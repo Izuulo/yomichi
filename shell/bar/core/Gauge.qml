@@ -26,7 +26,7 @@ Item {
         ShapePath {
             strokeColor: g.tone; strokeWidth: 7; fillColor: "transparent"; capStyle: ShapePath.RoundCap
             PathAngleArc { centerX: g.d / 2; centerY: g.d / 2; radiusX: g.d / 2 - 5; radiusY: g.d / 2 - 5; startAngle: 135; sweepAngle: 270 * Math.max(0.001, Math.min(1, g.value))
-                Behavior on sweepAngle { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } } }
+                Behavior on sweepAngle { Anim { kind: "emphasizedDecel" } } }
         }
         Column {
             anchors.centerIn: parent

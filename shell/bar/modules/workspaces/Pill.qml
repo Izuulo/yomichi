@@ -38,7 +38,7 @@ Pill {
                     text: String.fromCodePoint(dot.urg ? 0xF06A : dot.active ? 0xF111 : dot.empty ? 0xF10C : 0xF192)
                     color: dot.urg ? Config.colors.error : dot.active || m.containsMouse ? Config.colors.primary
                          : dot.empty ? Qt.alpha(Config.colors.on_surface_variant, 0.45) : Config.colors.on_surface_variant
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on color { CAnim {} }
                 }
                 MouseArea {
                     id: m

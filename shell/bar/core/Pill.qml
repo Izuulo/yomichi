@@ -26,7 +26,7 @@ Item {
     // The bar's slot sizes from slotWidth, not width: its Loader writes the layout's width back into the pill,
     // which broke a `width:` binding mid-animation and froze the pill narrower than its content.
     property real slotWidth: implicitWidth
-    Behavior on slotWidth { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+    Behavior on slotWidth { Anim { kind: "spatialFast" } }
     width: slotWidth
     height: implicitHeight
 
@@ -49,12 +49,12 @@ Item {
             radius: parent.radius
             color: Config.colors.on_surface
             opacity: pill.open ? 0.10 : press.containsMouse ? 0.06 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { Anim { kind: "effectsFast" } }
         }
         border.width: 1
         border.color: Qt.alpha(Config.colors.primary, pill.open ? 0.9 : 0.45)
-        Behavior on color { ColorAnimation { duration: 120 } }
-        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on color { CAnim {} }
+        Behavior on border.color { CAnim {} }
     }
     // Under the content, so icons with their own MouseArea (tray, desktops) get their clicks first.
     MouseArea {

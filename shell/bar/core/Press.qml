@@ -3,6 +3,7 @@
 // without the mouse (for a change made from the keyboard). It scales `target`, by default the item it's in.
 //   Rectangle { color: press.containsMouse ? hoverColor : baseColor;  Press { id: press; onClicked: ... } }
 import QtQuick
+import qs.services
 
 MouseArea {
     id: m
@@ -21,8 +22,8 @@ MouseArea {
         bounce.stop()
         anim.stop()
         anim.to = to
-        anim.duration = squeeze ? 70 : 380
-        anim.easing.type = squeeze ? Easing.OutQuad : Easing.OutBack
+        anim.kind = squeeze ? "effectsFast" : "spatialFast"
+        anim.duration = squeeze ? 70 : anim.token.duration
         anim.start()
     }
     function pulse() {
@@ -33,10 +34,11 @@ MouseArea {
         bounce.start()
     }
 
-    NumberAnimation { id: anim; target: m.target; property: "scale"; easing.overshoot: 2.4 }
+    // the squeeze is quick (70 ms on the effects curve), the release springs back on spatialFast (its overshoot is the bounce)
+    Anim { id: anim; target: m.target; property: "scale" }
     SequentialAnimation {
         id: bounce
-        NumberAnimation { target: m.target; property: "scale"; to: m.pressScale; duration: 70; easing.type: Easing.OutQuad }
-        NumberAnimation { id: back; target: m.target; property: "scale"; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 2.4 }
+        Anim { target: m.target; property: "scale"; to: m.pressScale; kind: "effectsFast"; duration: 70 }
+        Anim { id: back; target: m.target; property: "scale"; kind: "spatialFast" }
     }
 }

@@ -8,7 +8,7 @@ Rectangle {
     property string text: ""
     visible: opacity > 0
     opacity: show && delay.ready ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 120 } }
+    Behavior on opacity { Anim { kind: "effectsFast" } }
     anchors { top: parent.bottom; topMargin: 6; horizontalCenter: parent.horizontalCenter }
     width: l.implicitWidth + 16; height: 24; radius: 8
     color: Config.colors.surface_container_high

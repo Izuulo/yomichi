@@ -92,7 +92,7 @@ PanelWindow {
         Layout.alignment: Qt.AlignVCenter
         Layout.fillWidth: modelData === "stretch"
         Layout.leftMargin: gapBefore ? bar.gapW : 0
-        Behavior on Layout.leftMargin { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+        Behavior on Layout.leftMargin { Anim { kind: "spatialFast" } }
         // follow the pill's own (animated) width rather than letting the layout resize it
         Layout.preferredWidth: modelData === "stretch" ? 0 : ph && hiddenMod ? phChip.implicitWidth : item ? (item.slotWidth !== undefined ? item.slotWidth : item.width) : 0
         sourceComponent: modelData === "spacer" ? spacerC : modelData === "separator" ? sepC : modelData === "stretch" ? stretchC : null
@@ -160,7 +160,7 @@ PanelWindow {
             readonly property bool on: !!bar.gap && bar.gap.side === "left" && bar.gap.index >= leftRep.count - (bar.lifted && bar.lifted.side === "left" ? 1 : 0)
             Layout.preferredWidth: on ? bar.gapW - 6 : 0
             visible: Layout.preferredWidth > 0.5
-            Behavior on Layout.preferredWidth { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+            Behavior on Layout.preferredWidth { Anim { kind: "spatialFast" } }
         }
         Item { id: mid; Layout.fillWidth: !bar.hasStretch; Layout.preferredWidth: 0 }
         Repeater { id: rightRep; model: bar.rightIds; Slot { side: "right" } }
@@ -168,7 +168,7 @@ PanelWindow {
             readonly property bool on: !!bar.gap && bar.gap.side === "right" && bar.gap.index >= rightRep.count - (bar.lifted && bar.lifted.side === "right" ? 1 : 0)
             Layout.preferredWidth: on ? bar.gapW - 6 : 0
             visible: Layout.preferredWidth > 0.5
-            Behavior on Layout.preferredWidth { NumberAnimation { duration: 160; easing.type: Easing.OutQuart } }
+            Behavior on Layout.preferredWidth { Anim { kind: "spatialFast" } }
         }
     }
 

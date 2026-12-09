@@ -42,7 +42,7 @@ Item {
             width: 14; height: 14; radius: 7
             color: s.dim ? s.c.on_surface_variant : s.c.primary
             scale: drag.pressed ? 1.35 : drag.containsMouse ? 1.15 : 1
-            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+            Behavior on scale { Anim { kind: "spatialFast" } }
         }
     }
     MouseArea {

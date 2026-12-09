@@ -17,7 +17,7 @@ Rectangle {
     color: filled || checked ? c.primary : press.containsMouse ? Qt.alpha(c.on_surface, 0.10) : Qt.alpha(c.on_surface, 0.06)
     border.width: filled || checked ? 0 : 1
     border.color: Qt.alpha(c.outline, 0.3)
-    Behavior on color { ColorAnimation { duration: 110 } }
+    Behavior on color { CAnim {} }
     Label {
         id: lbl
         anchors.centerIn: parent
