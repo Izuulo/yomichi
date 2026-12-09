@@ -107,7 +107,8 @@ class CaelestiaTarget(unittest.TestCase):
         vid, still = self.video()
         self.assertTrue(self.fx.caelestia_set(still, {"_target": "caelestia", "_video": vid}))
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon"])
-        self.assertEqual(self.calls[1], ("ipc", "videoOn", still))
+        self.assertEqual(self.calls[1][:3], ("ipc", "videoOn", still))
+        self.assertEqual(json.loads(self.calls[1][3]), {"type": "video", "path": vid})   # what to bring back on start
         self.assertEqual(self.calls[2][1:3], (vid, []))         # skwd-daemon plays the video itself, every screen
         self.assertEqual(self.calls[2][3], {})                  # no _target / _video leak into wall.apply
 
@@ -115,7 +116,7 @@ class CaelestiaTarget(unittest.TestCase):
         vid, _ = self.video(framed=False)
         self.assertEqual(self.fx.apply(vid, [], {}), 0)
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon"])
-        self.assertEqual(self.calls[1], ("ipc", "videoOn", ""))
+        self.assertEqual(self.calls[1][:3], ("ipc", "videoOn", ""))
 
     def scene(self, preview="preview.jpg"):
         d = os.path.join(self.tmp.name, "431960", "123")
@@ -145,7 +146,8 @@ class CaelestiaTarget(unittest.TestCase):
         still = self.scene()
         self.assertTrue(self.fx.caelestia_set(still, {"_target": "caelestia", "_we": "123"}))
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon-we"])
-        self.assertEqual(self.calls[1], ("ipc", "videoOn", still))
+        self.assertEqual(self.calls[1][:3], ("ipc", "videoOn", still))
+        self.assertEqual(json.loads(self.calls[1][3]), {"type": "we", "we_id": "123"})
         self.assertEqual(self.calls[2], ("daemon-we", "123", ["DP-3", "DP-1"]))   # every screen
 
     def test_scene_without_preview_falls_back_to_the_given_still(self):
@@ -159,7 +161,7 @@ class CaelestiaTarget(unittest.TestCase):
         self.scene(preview=None)
         self.assertEqual(self.fx.apply("", [], {"_we": "123"}), 0)
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon-we"])
-        self.assertEqual(self.calls[1], ("ipc", "videoOn", ""))
+        self.assertEqual(self.calls[1][:3], ("ipc", "videoOn", ""))
 
     def test_picture_set_is_only_the_ipc(self):
         self.assertTrue(self.fx.caelestia_set(self.new, {"_target": "caelestia"}))

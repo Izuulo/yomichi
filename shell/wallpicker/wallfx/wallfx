@@ -758,7 +758,7 @@ def caelestia_set(img, extra=None):
     we = (extra or {}).get("_we")
     if we:
         _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
-        r = caelestia_ipc("videoOn", img or "")
+        r = caelestia_ipc("videoOn", img or "", json.dumps({"type": "we", "we_id": str(we)}))
         ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")])
         return ok and bool(r) and r.returncode == 0
     video = (extra or {}).get("_video") or (img if _is_video(img) else None)
@@ -767,7 +767,7 @@ def caelestia_set(img, extra=None):
         return bool(r) and r.returncode == 0
     still = img if img != video else frame(video)
     _clear_covers([], "video")              # Workshop video players the daemon doesn't track
-    r = caelestia_ipc("videoOn", still or "")
+    r = caelestia_ipc("videoOn", still or "", json.dumps({"type": "video", "path": video}))
     ok = daemon_apply(video, [], {})
     return ok and bool(r) and r.returncode == 0
 
