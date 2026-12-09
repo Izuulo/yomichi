@@ -9,7 +9,6 @@ Item {
     required property string screenName
     property bool panel: true
     property bool shown: true        // false hides the pill and its slot (use this, not visible)
-    property bool preview: false     // edit panel preview: not registered, so IPC and dropdowns keep the real pill
     property string panelArg: ""
     property color fg: Config.colors.on_surface
     property real padL: 12
@@ -31,8 +30,8 @@ Item {
     width: slotWidth
     height: implicitHeight
 
-    Component.onCompleted: if (!preview) Ui.register(moduleId, screenName, pill)
-    Component.onDestruction: if (!preview) Ui.unregister(moduleId, screenName, pill)
+    Component.onCompleted: Ui.register(moduleId, screenName, pill)
+    Component.onDestruction: Ui.unregister(moduleId, screenName, pill)
     function toggle() {
         const p = pill.mapToItem(null, 0, 0)
         Ui.toggle(moduleId, screenName, p.x, pill.width * Config.barScale, panelArg)

@@ -1,6 +1,6 @@
 // Bar edit mode's full-screen layer on one monitor (only while Edit.active): dims the desktop, leaves the bar strip
 // to the real bar (input mask), draws the dragged pill and, on a monitor without a bar, an empty drop strip. The one on
-// Edit.origin holds the add panel and the keyboard (its search field has focus; Esc leaves, Ctrl+Z undoes).
+// Edit.origin holds the edit panel and the keyboard (its search field has focus; Esc leaves, Ctrl+Z undoes).
 // A click on the dim leaves edit mode.
 import QtQuick
 import Quickshell
@@ -41,11 +41,12 @@ PanelWindow {
     }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onClicked: Edit.done() }
 
-    AddPanel {
+    EditPanel {
         visible: win.isOrigin && win.editing   // toggles on every edit session, so the panel re-registers its rectangle
         mon: win.mon
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.22)
+        // 22 % down, but moved up to fit on a short screen (and never under the bar)
+        y: Math.max(win.barBottom + 16, Math.min(Math.round(parent.height * 0.22), parent.height - fullHeight - 40))
     }
 
     // a monitor without a bar: drop a pill here to give it one
