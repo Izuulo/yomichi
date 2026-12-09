@@ -18,8 +18,21 @@ ShellRoot {
     readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "@GREETER_USER@"  // sync.sh fills in the user
     readonly property var sessionCmd: ["start-hyprland"]
     readonly property var sessionEnv: ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"]
-    // the ASUS; on any other monitor setup fall back to the first screen so the UI is never missing
-    readonly property string mainScreen: Quickshell.screens.some(s => s.name === "DP-3") ? "DP-3" : (Quickshell.screens[0]?.name ?? "")
+    // The screen with the clock and password field: the landscape screen with the largest logical area (ties: leftmost,
+    // then topmost), else the first screen; QS_LOCK_MAIN=<name> overrides. Re-evaluated when monitors come and go.
+    // Same rule as menubar's lib/screens.js.
+    readonly property string mainScreen: {
+        const env = Quickshell.env("QS_LOCK_MAIN") ?? ""
+        const all = Quickshell.screens
+        if (env && all.some(s => s.name === env)) return env
+        let best = null
+        for (const s of all) {
+            if (s.width < s.height) continue
+            const a = s.width * s.height, b = best ? best.width * best.height : -1
+            if (a > b || (a === b && (s.x < best.x || (s.x === best.x && s.y < best.y)))) best = s
+        }
+        return (best ?? all[0])?.name ?? ""
+    }
     readonly property string wallpaper: "file://" + dataDir + "/wallpaper"
     readonly property string hintText: "type to log in"
 
@@ -134,10 +147,10 @@ ShellRoot {
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: modelData.name === root.mainScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: (modelData?.name ?? "") === root.mainScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "qs-greeter"
             color: "black"
-            LockSurface { anchors.fill: parent; lockRoot: root; isMain: modelData.name === root.mainScreen }
+            LockSurface { anchors.fill: parent; lockRoot: root; isMain: (modelData?.name ?? "") === root.mainScreen }
         }
     }
 

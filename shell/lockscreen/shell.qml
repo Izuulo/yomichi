@@ -15,7 +15,21 @@ ShellRoot {
     readonly property bool preview: Quickshell.env("QS_LOCK_PREVIEW") === "1"
     readonly property string fakePam: Quickshell.env("QS_LOCK_PAM") ?? ""
     readonly property string home: Quickshell.env("HOME")
-    readonly property string mainScreen: "DP-3"
+    // The screen with the clock and password field: the landscape screen with the largest logical area (ties: leftmost,
+    // then topmost), else the first screen; QS_LOCK_MAIN=<name> overrides. Re-evaluated when monitors come and go.
+    // Same rule as menubar's lib/screens.js.
+    readonly property string mainScreen: {
+        const env = Quickshell.env("QS_LOCK_MAIN") ?? ""
+        const all = Quickshell.screens
+        if (env && all.some(s => s.name === env)) return env
+        let best = null
+        for (const s of all) {
+            if (s.width < s.height) continue
+            const a = s.width * s.height, b = best ? best.width * best.height : -1
+            if (a > b || (a === b && (s.x < best.x || (s.x === best.x && s.y < best.y)))) best = s
+        }
+        return (best ?? all[0])?.name ?? ""
+    }
     readonly property string wallpaper: "file://" + home + "/.cache/hypr-wallpaper-current"
 
     // ---- shared state (every screen shows the same thing) ----

@@ -1,4 +1,4 @@
-// What one screen shows. The main screen (DP-3) gets the full UI; others only the dimmed, blurred wallpaper
+// What one screen shows. The main screen (lockRoot.mainScreen) gets the full UI; others only the dimmed, blurred wallpaper
 // (typing still works whichever screen has keyboard focus).
 import QtQuick
 import QtQuick.Effects
@@ -63,7 +63,7 @@ FocusScope {
     Item {
         id: fg
         anchors.fill: parent
-        visible: surf.isMain          // only the ASUS (DP-3) shows the clock/password; others are just wallpaper
+        visible: surf.isMain          // only the main screen shows the clock/password; others are just wallpaper
         opacity: surf.reveal
         transform: Translate { y: 40 * (1 - surf.reveal) }
 
