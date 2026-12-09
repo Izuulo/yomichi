@@ -176,6 +176,29 @@ Item {
         // Bar section
         Item {
             width: parent.width; height: 30
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Bar style"; size: 13 }
+            Row {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Btn { text: "Glass strip"; checked: Config.settings.bar.style === "strip"; onClicked: Config.set("bar.style", "strip") }
+                Btn { text: "Separate pills"; checked: Config.settings.bar.style === "pills"; onClicked: Config.set("bar.style", "pills") }
+            }
+        }
+        Item {
+            width: parent.width; height: 30
+            // the frame hangs off the strip, so it only exists in that style
+            readonly property bool can: Config.settings.bar.style === "strip"
+            opacity: can ? 1 : 0.4
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Frame around the screen"; size: 13 }
+            Toggle {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                enabled: parent.can
+                checked: Config.settings.bar.frame
+                onToggled: if (parent.can) Config.set("bar.frame", !Config.settings.bar.frame)
+            }
+        }
+        Item {
+            width: parent.width; height: 30
             Label { anchors.verticalCenter: parent.verticalCenter; text: "Notifications in the bar"; size: 13 }
             Toggle {
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
