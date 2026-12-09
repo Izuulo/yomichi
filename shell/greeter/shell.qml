@@ -18,7 +18,11 @@ ShellRoot {
     readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "@GREETER_USER@"  // sync.sh fills in the user
     // yomichi-session runs Hyprland in a loop so `dots switch` can swap profiles without a logout (bin/yomichi-session).
     // Plain start-hyprland when it isn't installed. One path, no arguments: greetd joins the command with spaces (user-session.sh).
-    readonly property var sessionCmd: [root.dataDir + "/user-session.sh"]
+    // safeMode: the last login ended within 10 s (this greeter started right after launching it), so this one starts
+    // plain Hyprland instead of looping back here silently. tests/greeter.test.sh checks this line.
+    readonly property var sessionCmd: safeMode ? ["start-hyprland"] : [root.dataDir + "/user-session.sh"]
+    readonly property string cacheDir: Quickshell.env("XDG_CACHE_HOME") ?? "/var/cache/qs-greeter"
+    property bool safeMode: false
     readonly property var sessionEnv: ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"]
     // The screen with the clock and password field: the landscape screen with the largest logical area (ties: leftmost,
     // then topmost), else the first screen; QS_LOCK_MAIN=<name> overrides. Re-evaluated when monitors come and go.
@@ -53,6 +57,20 @@ ShellRoot {
         tertiary: "#d8bde3", surface: "#111318", surface_container: "#1d2024", surface_container_high: "#272a2f",
         on_surface: "#e2e2e9", on_surface_variant: "#c3c6cf", outline: "#8d9199", error: "#ffb4ab"
     })
+    FileView {
+        id: lastLaunch
+        path: root.cacheDir + "/last-launch"
+        blockLoading: true
+        blockWrites: true                   // written right before Greetd.launch quits qs
+        printErrors: false
+        onLoaded: {
+            const t = parseInt(text())
+            if (!root.preview && t > 0 && Date.now() - t < 10000) {
+                root.safeMode = true
+                root.message = "your last login closed at once: this one starts plain Hyprland"
+            }
+        }
+    }
     FileView {
         path: root.dataDir + "/colors.json"
         blockLoading: true
@@ -106,6 +124,7 @@ ShellRoot {
         interval: 420                       // let the exit animation play
         onTriggered: {
             if (root.preview) { Qt.quit(); return }
+            lastLaunch.setText(String(Date.now()))
             Greetd.launch(root.sessionCmd, root.sessionEnv, true)   // quits qs; session.sh then stops Hyprland
         }
     }
