@@ -11,6 +11,7 @@ get() {  # get <dir> <url> <branch>
   else git clone -q -b "$3" "$2" "$X/$1" && echo "  $1: cloned $3"; fi
 }
 get luciole   https://github.com/noctalia-dev/luciole.git     main
+get caelestia https://github.com/Izuulo/caelestia.git          main   # our Caelestia shell + hooks (dots install caelestia also clones it)
 # The kitty-glass patch only applies on the v1.0.0 tag, so the branch is cut from there, not from main's tip.
 if ! git -C "$X/luciole" rev-parse -q --verify kitty-glass >/dev/null; then
   prev=$(git -C "$X/luciole" branch --show-current)
