@@ -58,10 +58,11 @@ FocusScope {
                 radius: 14
                 // Selection is a light tint plus an outline, not a solid primary fill: icon themes like
                 // WhiteSur-dark draw white icons, which vanish on a white (primary) button.
-                color: face.flat ? (on ? face.c.primary : Qt.alpha(face.c.surface_container_high, 0.7))
+                // Flat style: wireframe buttons, see-through like the rest of the window; the selected one gets the accent outline.
+                color: face.flat ? (on ? Qt.alpha(face.c.primary, 0.1) : "transparent")
                     : on ? Qt.alpha(face.c.on_surface, 0.16) : Qt.alpha(face.c.surface_container_high, 0.7)
-                border.width: !face.flat && on ? 1.5 : 0
-                border.color: Qt.alpha(face.c.on_surface, 0.45)
+                border.width: face.flat ? (on ? 2 : 1) : on ? 1.5 : 0
+                border.color: face.flat ? (on ? face.c.primary : Qt.alpha(face.c.on_surface, 0.28)) : Qt.alpha(face.c.on_surface, 0.45)
                 Column {
                     anchors.centerIn: parent
                     spacing: 8
@@ -79,7 +80,8 @@ FocusScope {
                         text: btn.modelData.sym
                         font.family: "Material Symbols Rounded"
                         font.pixelSize: 40
-                        color: btn.on ? face.c.on_primary : face.c.on_surface
+                        font.weight: Font.Light
+                        color: btn.on ? face.c.primary : face.c.on_surface
                     }
                     Text {
                         visible: !face.flat && !themed.visible
@@ -94,7 +96,7 @@ FocusScope {
                         text: btn.modelData.label
                         font.family: face.api ? face.api.font : ""
                         font.pixelSize: 13
-                        color: face.flat && btn.on ? face.c.on_primary : face.c.on_surface
+                        color: face.flat && btn.on ? face.c.primary : face.c.on_surface
                     }
                 }
                 Press {
