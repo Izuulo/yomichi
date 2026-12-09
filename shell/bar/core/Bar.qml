@@ -27,8 +27,9 @@ PanelWindow {
         const has = (ids, side) => ids.some((id, i) => id === "stretch" && !(lifted && lifted.side === side && lifted.index === i))
         return has(leftIds, "left") || has(rightIds, "right")
     }
-    // the dev copy has no exclusive zone, so next to the real bar it sits one bar-height down
-    readonly property real yOff: Config.dev ? Config.barHeight : 0
+    // the dev copy has no exclusive zone, so next to the real bar it sits one bar-height down; and the overview's
+    // workspace pill (linked desktops, unlinked) keeps the top of its monitor, so the bar starts below it
+    readonly property real yOff: (Config.dev ? Config.barHeight : 0) + Hypr.linkBarHeight(screenName)
     // the look (settings.json "bar"): style strip | pills, the screen frame (strip only)
     readonly property var look: Config.settings.bar || ({ style: "strip", frame: true, glass: 0.82 })
     readonly property bool strip: look.style !== "pills"

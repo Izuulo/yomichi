@@ -17,7 +17,8 @@ PanelWindow {
     // false when Edit failed to load (seen after a hot reload), so the overlay can't stay up with nothing able to close it
     readonly property bool editing: typeof Edit !== "undefined" && Edit.active
     readonly property bool isOrigin: editing && Edit.origin === mon
-    readonly property real barBottom: hasBar ? (Config.dev ? Config.barHeight * 2 : Config.barHeight) : 0
+    // the bar strip stays live: under the dev offset and the overview's workspace pill when they are there (see Bar.yOff)
+    readonly property real barBottom: hasBar ? (Config.dev ? Config.barHeight * 2 : Config.barHeight) + Hypr.linkBarHeight(mon) : 0
 
     visible: editing && (!Config.dev || mon === Hypr.main)
     color: "transparent"
