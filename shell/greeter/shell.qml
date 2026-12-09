@@ -24,7 +24,7 @@ ShellRoot {
     readonly property string cacheDir: Quickshell.env("XDG_CACHE_HOME") ?? "/var/cache/qs-greeter"
     property bool safeMode: false
     readonly property var sessionEnv: ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=Hyprland", "XDG_SESSION_DESKTOP=Hyprland"]
-    // The screen with the clock and password field: the landscape screen with the largest logical area (ties: leftmost,
+    // The screen with the clock and password field (the only one with any login UI): the landscape screen with the largest logical area (ties: leftmost,
     // then topmost), else the first screen; QS_LOCK_MAIN=<name> overrides. Re-evaluated when monitors come and go.
     // Same rule as menubar's lib/screens.js.
     readonly property string mainScreen: {
@@ -159,19 +159,64 @@ ShellRoot {
         }
     }
 
-    // ---- one full-screen layer per monitor; UI only on the main one, same as the lock ----
+    // ---- login UI on the main screen only; every other monitor is switched off while the login screen is up ----
+    // Switching off is done in the greeter's own Hyprland (hyprctl eval, no root, no /etc change); the session's Hyprland
+    // starts fresh and brings every monitor back. Until a monitor is off (or if hyprctl fails) it gets a plain black
+    // window, never a login UI. Only the main screen takes the keyboard. mainScreen is always a connected screen when
+    // there is one (unplugged ASUS, all-portrait layouts: the first screen), and isMainScreen covers screens that report
+    // no name, so a login screen is always there. If the main screen goes away, `hyprctl reload` re-applies every
+    // monitor rule (switching the others back on) and the rule above picks a new main one.
+    // QS_GREETER_KEEP_OTHERS=1 leaves the other monitors on (black).
+    function isMainScreen(s) {
+        return root.mainScreen !== "" ? s?.name === root.mainScreen : s === Quickshell.screens[0]
+    }
+    property var offByUs: []
+    property string mainSeen: ""
+    function syncMonitors() {
+        if (preview || Quickshell.env("QS_GREETER_KEEP_OTHERS") === "1") return
+        const names = Quickshell.screens.map(s => s.name)
+        if (offByUs.length > 0 && !names.includes(mainSeen)) {
+            offByUs = []
+            mainSeen = ""
+            Quickshell.execDetached(["hyprctl", "reload"])
+            return
+        }
+        if (mainScreen === "" || !names.includes(mainScreen)) return
+        mainSeen = mainScreen
+        const off = offByUs.slice()
+        for (const n of names) {
+            if (n === "" || n === mainScreen) continue
+            if (!off.includes(n)) off.push(n)
+            Quickshell.execDetached(["hyprctl", "eval", 'hl.monitor({ output = "' + n + '", disabled = true })'])
+        }
+        offByUs = off
+    }
+    Timer { id: syncSoon; interval: 400; onTriggered: root.syncMonitors() }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { syncSoon.restart() }
+    }
+    Component.onCompleted: syncSoon.start()
+
     Variants {
         model: root.preview ? [] : Quickshell.screens
         PanelWindow {
+            id: win
             required property var modelData
+            readonly property bool isMain: root.isMainScreen(modelData)
             screen: modelData
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: (modelData?.name ?? "") === root.mainScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: isMain ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             WlrLayershell.namespace: "qs-greeter"
             color: "black"
-            LockSurface { anchors.fill: parent; lockRoot: root; isMain: (modelData?.name ?? "") === root.mainScreen }
+            // Loader: other screens never build a LockSurface (no wallpaper decode, no clock, no focus scope)
+            Loader {
+                anchors.fill: parent
+                active: win.isMain
+                sourceComponent: LockSurface { lockRoot: root; isMain: true }
+            }
         }
     }
 
