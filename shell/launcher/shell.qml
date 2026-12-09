@@ -87,7 +87,10 @@ ShellRoot {
 
     // ---- the global key (Settings → Keybinds): ~/.config/hypr/spotlight-binds.lua, which hyprland.lua dofile()s ----
     // $SPOTLIGHT_HYPR_BINDS moves it (tests, dev daemons) and then Hyprland isn't reloaded.
-    readonly property string hyprBindsPath: Quickshell.env("SPOTLIGHT_HYPR_BINDS") || root.home + "/.config/hypr/spotlight-binds.lua"
+    // yomichi's hypr folder: ~/.config/hypr, or what YOMICHI_HYPR says under another dots profile (Caelestia), whose
+    // own ~/.config/hypr must not get our files. The shared keybinds (binds-shared.lua) load spotlight-binds.lua from it.
+    readonly property string yomichiHypr: Quickshell.env("YOMICHI_HYPR") || root.home + "/.config/hypr"
+    readonly property string hyprBindsPath: Quickshell.env("SPOTLIGHT_HYPR_BINDS") || root.yomichiHypr + "/spotlight-binds.lua"
     readonly property bool hyprReload: !Quickshell.env("SPOTLIGHT_HYPR_BINDS")
     readonly property string hyprBindsText: Kb.hyprBinds(settings.keybinds.global)
     property string hyprError: ""
@@ -352,7 +355,11 @@ ShellRoot {
     // ---- the guide (Ctrl+/): prefixes, Spotlight's keys, faces and the desktop keys, under the panel (lib/guide.js) ----
     property bool guide: false
     function toggleGuide() { if (open) guide = !guide }
+    // Desktop keys: the profile's hyprland.lua, the keys every profile shares (binds-shared.lua) and, under Caelestia,
+    // our hypr-user.lua. Groups with the same title merge (lib/guide.js).
     property string hyprText: ""
+    property string hyprSharedText: ""
+    property string hyprUserText: ""
     property bool hyprUnreadable: false
     FileView {
         path: root.home + "/.config/hypr/hyprland.lua"
@@ -362,7 +369,23 @@ ShellRoot {
         onLoaded: { root.hyprText = text(); root.hyprUnreadable = false }
         onLoadFailed: root.hyprUnreadable = true
     }
-    readonly property var hyprGroups: Guide.parseHyprBinds(hyprText)
+    FileView {
+        path: root.yomichiHypr + "/binds-shared.lua"
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: root.hyprSharedText = text()
+        onLoadFailed: root.hyprSharedText = ""
+    }
+    FileView {
+        path: root.home + "/.config/caelestia/hypr-user.lua"
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: root.hyprUserText = text()
+        onLoadFailed: root.hyprUserText = ""
+    }
+    readonly property var hyprGroups: Guide.parseHyprBinds([hyprText, hyprSharedText, hyprUserText])
     // A face's own keys (its `guideKeys`: [{ keys, text }]) come first. Inside a face the bar isn't typed in,
     // so the guide isn't filtered there.
     readonly property var guideGroups: {

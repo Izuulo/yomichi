@@ -133,3 +133,23 @@ test("filter: empty is everything, a query ranks and drops", () => {
     assert.equal(media[0].rows.length, all.find(g => g.title === "Media").rows.length)   // title match keeps all
     assert.deepEqual(plain(G.filter(all, "zzzqqq")), [])
 })
+
+test("parseHyprBinds: several files merge groups by title; each file starts under Other", () => {
+    const a = '-- ## Apps\nbind("SUPER + T", exec(t))   -- terminal\n'
+    const b = 'bind("SUPER + O", exec(o))   -- before any header\n-- ## Apps\nbind("SUPER + W", exec(w))   -- browser\n'
+    const g = plain(G.parseHyprBinds([a, b, ""]))
+    assert.deepEqual(g.map(x => x.title), ["Apps", "Other"])
+    assert.deepEqual(g[0].rows.map(r => r.text), ["terminal", "browser"])
+    assert.deepEqual(g[1].rows.map(r => r.text), ["before any header"])
+})
+
+test("the real hyprland.lua + binds-shared.lua: shared groups show, every shared bind has its own text", () => {
+    const dir = new URL("../../../config/hypr/", import.meta.url)
+    const main = fs.readFileSync(new URL("hyprland.lua", dir), "utf8")
+    const shared = fs.readFileSync(new URL("binds-shared.lua", dir), "utf8")
+    const titles = plain(G.parseHyprBinds([main, shared])).map(x => x.title)
+    for (const t of ["Apps", "Session", "Windows", "Workspaces", "Screenshots", "Media"]) assert.ok(titles.includes(t), t)
+    const binds = shared.split("\n").filter(l => /^\s*bind\(\s*"/.test(l))
+    assert.ok(binds.length > 40)
+    for (const l of binds) assert.match(l, /\)\s*--\s*\S/, "no trailing comment: " + l.trim())
+})
