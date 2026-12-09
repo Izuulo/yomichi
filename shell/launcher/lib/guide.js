@@ -3,7 +3,7 @@
 .import "match.js" as Match
 // The guide under the Spotlight panel (Ctrl+/): what to type and which keys do what.
 // Pure: no Qt, no files. A group is { title, section: "face" | "spotlight" | "desktop", rows: [{ keys: [..], text }] }.
-// Desktop keys come from the text of hyprland.lua: `bind("KEYS", action)` lines under `-- ## Name` headers, described
+// Desktop keys come from the text of hyprland.lua and binds-shared.lua: `bind("KEYS", action)` lines under `-- ## Name` headers, described
 // by their trailing `-- comment` or, without one, a readable form of the action.
 
 const NAMES = {
@@ -103,10 +103,13 @@ function actionText(a) {
 const BIND = /^\s*(?:hl\.)?bind\(\s*"([^"]*)"\s*(?:\.\.\s*(\w+)\s*)?,\s*(.*)$/
 const HEADER = /^\s*--\s*##\s*(.+?)\s*$/
 
+// `text` is one file's text or a list of them (hyprland.lua, binds-shared.lua, ...); each file starts under "Other".
 function parseHyprBinds(text) {
     const groups = []
     let cur = null, title = "Other"
-    for (const line of String(text || "").split("\n")) {
+    const lines = []
+    for (const t of Array.isArray(text) ? text : [text]) lines.push(...String(t || "").split("\n"), "-- ## Other")
+    for (const line of lines) {
         const h = line.match(HEADER)
         if (h) { title = h[1]; cur = null; continue }
         const b = line.match(BIND)
