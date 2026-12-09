@@ -3,7 +3,7 @@
 -- Spotlight's guide (Ctrl+/) reads this file too, so every bind keeps a `-- ## <Group>` header above it and a
 -- trailing `-- what it does` comment.
 -- Each bind first drops whatever the profile bound to the same keys (hl.unbind), so a profile's own version of a key
--- never fires next to ours. Caelestia's displaced features get other keys in config/dots/caelestia/hypr-vars.lua.
+-- never fires next to ours. Caelestia's displaced features get other keys in external/caelestia/hypr/hypr-vars.lua.
 --
 -- opts (all optional):
 --   scripts   folder of yomichi's hypr scripts (default: scripts/ next to this file)
