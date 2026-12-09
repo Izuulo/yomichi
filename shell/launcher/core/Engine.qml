@@ -32,6 +32,7 @@ Scope {
 
     // ---- colours: same matugen file as the lock screen and the overview ----
     property bool loadColors: true     // false: the host sets `colors` itself (Caelestia's scheme)
+    property bool flatIcons: false     // true: faces draw flat Material Symbols instead of the icon theme's icons (Caelestia)
     property var colors: ({
         primary: "#aec9eb", on_primary: "#0c0e12", primary_container: "#2a3a4f", secondary: "#bcc7db",
         tertiary: "#d8bde3", surface: "#111318", surface_container: "#1d2024", surface_container_high: "#272a2f",
@@ -133,6 +134,7 @@ Scope {
         id: apiObj
         readonly property string home: root.home
         readonly property var colors: root.colors
+        readonly property bool flatIcons: root.flatIcons
         // The text font (Settings → Appearance → Fonts). monoFont stays the monospaced Nerd Font: icon glyphs and code.
         readonly property string font: root.settings.appearance.font || monoFont
         readonly property string monoFont: "JetBrainsMono Nerd Font"
