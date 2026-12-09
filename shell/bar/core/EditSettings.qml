@@ -1,6 +1,6 @@
 // The edit panel's right half: every bar setting, label on the left and its control on the right. The look settings are
 // shared by every bar (settings.json `bar`); "Bars on" says which screens get one (through Edit, so Undo covers it).
-// The rows scroll when the panel is capped short; the Undo / Done footer stays pinned at the bottom.
+// The rows scroll when the panel is capped short.
 import QtQuick
 import Quickshell
 import qs.services
@@ -12,7 +12,7 @@ Item {
     readonly property var c: Config.colors
     readonly property var look: Config.settings.bar
 
-    // one 36 px settings row; a row that doesn't apply right now is dimmed and says why under its label
+    // one 38 px settings row; a row that doesn't apply right now is dimmed and says why under its label
     component SetRow: Item {
         id: row
         property string label
@@ -20,20 +20,44 @@ Item {
         property bool can: true
         property real labelWidth: width - 60
         width: parent.width
-        height: 36
+        height: 38
         opacity: can ? 1 : 0.4
         Column {
             anchors.verticalCenter: parent.verticalCenter
             width: row.labelWidth
-            Label { width: parent.width; text: row.label; size: 13 }
-            Label { visible: !row.can && !!row.hint; width: parent.width; text: row.hint; size: 10; color: root.c.on_surface_variant; font.weight: Font.Normal }
+            Text {
+                width: parent.width; elide: Text.ElideRight; text: row.label
+                font.family: Config.font; font.pixelSize: Math.round(14 * Config.spotlightTextScale)
+                color: root.c.on_surface
+            }
+            Text {
+                visible: !row.can && !!row.hint
+                width: parent.width; elide: Text.ElideRight; text: row.hint
+                font.family: Config.font; font.pixelSize: Math.round(11 * Config.spotlightTextScale)
+                color: root.c.on_surface_variant
+            }
         }
+    }
+
+    // a section header as in Spotlight's result list
+    component Header: Text {
+        height: 32
+        verticalAlignment: Text.AlignBottom
+        bottomPadding: 6
+        text: ""
+        font.family: Config.font
+        font.pixelSize: Math.round(11 * Config.spotlightTextScale)
+        font.letterSpacing: 1
+        font.weight: Font.DemiBold
+        font.capitalization: Font.AllUppercase
+        color: root.c.on_surface_variant
+        opacity: 0.7
     }
 
     Flickable {
         id: flick
         width: parent.width
-        height: footer.y - 12
+        height: parent.height
         clip: true
         contentHeight: col.implicitHeight
         interactive: contentHeight > height
@@ -42,9 +66,9 @@ Item {
         Column {
             id: col
             width: flick.width
-            spacing: 4
+            spacing: 2
 
-            Label { height: 28; verticalAlignment: Text.AlignBottom; bottomPadding: 4; text: "Look"; size: 11; color: root.c.on_surface_variant }
+            Header { text: "Look" }
 
             SetRow {
                 label: "Style"
@@ -139,7 +163,7 @@ Item {
                 }
             }
 
-            Label { height: 28; verticalAlignment: Text.AlignBottom; bottomPadding: 4; text: "Bars on"; size: 11; color: root.c.on_surface_variant }
+            Header { text: "Bars on" }
 
             Repeater {
                 model: Quickshell.screens
@@ -156,7 +180,7 @@ Item {
                 }
             }
 
-            Label { height: 28; verticalAlignment: Text.AlignBottom; bottomPadding: 4; text: "Behaviour"; size: 11; color: root.c.on_surface_variant }
+            Header { text: "Behaviour" }
 
             SetRow {
                 label: "Notifications in the bar"
@@ -180,15 +204,5 @@ Item {
                 }
             }
         }
-    }
-
-    Row {
-        id: footer
-        width: parent.width
-        y: parent.height - height
-        spacing: 8
-        layoutDirection: Qt.RightToLeft
-        Btn { text: "Done"; filled: true; onClicked: Edit.done() }
-        Btn { visible: Edit.undoStack.length > 0; text: "Undo"; glyph: 0xF054C; onClicked: Edit.undo() }
     }
 }

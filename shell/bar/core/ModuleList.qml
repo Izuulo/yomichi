@@ -40,6 +40,7 @@ Item {
         id: list
         width: parent.width
         height: parent.height
+        topMargin: 4; bottomMargin: 8
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds   // no overshoot bounce at either end
@@ -48,19 +49,25 @@ Item {
             id: r
             required property var modelData
             width: list.width
-            height: modelData.header ? 28 : 48
-            Label {
+            height: modelData.header ? 28 : 50
+            // section header and row as in Spotlight's result list
+            Text {
                 visible: !!r.modelData.header
-                x: 4
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 4
-                text: r.modelData.header || ""
-                size: 11; color: root.c.on_surface_variant
+                x: 22
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 5
+                text: (r.modelData.header || "").toUpperCase()
+                font.family: Config.font
+                font.pixelSize: Math.round(11 * Config.spotlightTextScale)
+                font.letterSpacing: 1
+                font.weight: Font.DemiBold
+                color: root.c.on_surface_variant
+                opacity: 0.7
             }
             Rectangle {
                 visible: !r.modelData.header
-                anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: 2
-                radius: 12
-                color: ma.containsMouse ? Qt.alpha(root.c.on_surface, 0.08) : "transparent"
+                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; anchors.topMargin: 1; anchors.bottomMargin: 1
+                radius: 10
+                color: ma.containsMouse ? Qt.alpha(root.c.on_surface, 0.07) : "transparent"
                 MouseArea {
                     id: ma
                     anchors.fill: parent
@@ -88,17 +95,30 @@ Item {
                     onReleased: { if (Edit.drag) Edit.finish(); down = false; started = false }
                     onCanceled: { if (started && Edit.drag) Edit.cancel(); down = false; started = false }
                 }
-                Label {
-                    x: 12; anchors.verticalCenter: parent.verticalCenter
+                Text {
+                    x: 12; width: 28
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignHCenter
                     text: r.modelData.glyph ? String.fromCodePoint(r.modelData.glyph) : "\u{F0C62}"
-                    size: 16; color: root.c.primary
+                    font.family: Config.font
+                    font.pixelSize: Math.round(20 * Config.spotlightTextScale)
+                    color: root.c.on_surface
                 }
                 Column {
-                    x: 44; anchors.verticalCenter: parent.verticalCenter
+                    x: 52; anchors.verticalCenter: parent.verticalCenter
                     width: plus.x - x - 8
-                    spacing: 1
-                    Label { width: parent.width; text: r.modelData.name || ""; size: 13 }
-                    Label { width: parent.width; text: r.modelData.note || ""; size: 11; color: root.c.on_surface_variant; font.weight: Font.Normal }
+                    Text {
+                        width: parent.width; elide: Text.ElideRight
+                        text: r.modelData.name || ""
+                        font.family: Config.font; font.pixelSize: Math.round(15 * Config.spotlightTextScale)
+                        color: root.c.on_surface
+                    }
+                    Text {
+                        width: parent.width; elide: Text.ElideRight
+                        text: r.modelData.note || ""
+                        font.family: Config.font; font.pixelSize: Math.round(12 * Config.spotlightTextScale)
+                        color: root.c.on_surface_variant; opacity: 0.8
+                    }
                 }
                 Btn {
                     id: plus
