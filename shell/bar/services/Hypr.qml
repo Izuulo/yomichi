@@ -24,6 +24,25 @@ Singleton {
     function addDesktop() { Quickshell.execDetached(["hyprctl", "repl", "return spaces_add()"]); later.restart() }
     function removeDesktop(k) { Quickshell.execDetached(["hyprctl", "repl", "return spaces_remove(" + k + ")"]); later.restart() }
     Timer { id: later; interval: 250; onTriggered: { Hyprland.refreshWorkspaces(); root.refresh() } }
+    // window border thickness (px): ~/.local/state/yomichi/border-size, read by hyprland.lua on every reload;
+    // setBorder applies it to the running Hyprland at once and saves it
+    readonly property string borderPath: Quickshell.env("HOME") + "/.local/state/yomichi/border-size"
+    property int borderSize: 3
+    function applyBorder(n) { dispatchEval("hl.config({ general = { border_size = " + n + " } })") }
+    function setBorder(n) {
+        n = Math.max(0, Math.min(10, Math.round(n)))
+        borderSize = n
+        applyBorder(n)
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" > "$1"', "sh", borderPath, String(n)])
+    }
+    function dispatchEval(lua) { Quickshell.execDetached(["hyprctl", "eval", lua]) }
+    FileView {
+        path: root.borderPath
+        watchChanges: true
+        onFileChanged: reload()
+        printErrors: false
+        onLoaded: { const n = parseInt(text()); if (n >= 0 && n <= 10) root.borderSize = n }
+    }
     function missionControl() { Quickshell.execDetached(["sh", "-c", "$HOME/.config/hypr/scripts/overview.sh"]) }
 
     // offset of a monitor's desktops: 0 for a monitor without numbered workspace rules

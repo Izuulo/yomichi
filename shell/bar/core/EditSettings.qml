@@ -163,6 +163,30 @@ Item {
                 }
             }
 
+            Header { text: "Windows" }
+
+            SetRow {
+                label: "Border thickness"
+                Slider {
+                    id: borderSlider
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    width: 200
+                    from: 0; to: 10; step: 1
+                    // the border follows the knob live; the file is written once, on release
+                    property int pending: -1
+                    readonly property int shown: pending >= 0 ? pending : Hypr.borderSize
+                    value: shown
+                    suffix: shown + " px"
+                    onMoved: v => { const n = Math.round(v); if (n !== shown) { pending = n; Hypr.applyBorder(n) } }
+                    onReleased: {
+                        if (pending < 0) return
+                        const n = pending
+                        pending = -1
+                        Hypr.setBorder(n)
+                    }
+                }
+            }
+
             Header { text: "Bars on" }
 
             Repeater {
