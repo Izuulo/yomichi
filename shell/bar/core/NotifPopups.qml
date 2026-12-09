@@ -1,4 +1,4 @@
-// Notification popups, top right of the ASUS under the bar (only when menubar is the notification server).
+// Notification popups, top right of the main screen under the bar (only when menubar is the notification server).
 // Each slides in and goes after its timeout (6 s default, paused on hover; critical ones stay); click = default action or close, x = close.
 import QtQuick
 import Quickshell
@@ -9,7 +9,7 @@ import qs.services
 
 PanelWindow {
     id: w
-    screen: Quickshell.screens.find(s => s.name === Hypr.main) || null
+    screen: Quickshell.screens.find(s => s.name === Hypr.main) || Quickshell.screens[0] || null
     visible: Notifs.shows && Notifs.popups.length > 0
     color: "transparent"
     anchors { top: true; right: true }

@@ -339,7 +339,7 @@ Scope {
     id: selectorPanel
 
     screen: Quickshell.screens.find(s => s.name === wallpaperSelector.mainMonitor)
-        ?? Quickshell.screens[0]
+        ?? Config.mainScreen
 
     anchors {
       top: true

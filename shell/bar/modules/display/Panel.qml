@@ -12,7 +12,11 @@ Item {
     implicitWidth: 360
     implicitHeight: col.implicitHeight
     Component.onCompleted: Display.refresh()
-    function nice(m) { return m.connector === "DP-3" ? "ASUS" : m.connector === "DP-1" ? "LG" : m.name }
+    // label: settings.json "monitorNames" (connector -> label), else the screen's model, else ddcutil's name
+    function nice(m) {
+        const s = Quickshell.screens.find(s => s.name === m.connector)
+        return (Config.settings.monitorNames || {})[m.connector] || (s && s.model) || m.name
+    }
 
     Column {
         id: col

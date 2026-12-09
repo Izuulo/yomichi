@@ -12,7 +12,7 @@ PanelWindow {
     id: win
     required property var modelData
     screen: modelData
-    readonly property string mon: modelData.name
+    readonly property string mon: modelData?.name ?? ""
     readonly property bool hasBar: !!Config.bars[mon]
     // false when Edit failed to load (seen after a hot reload), so the overlay can't stay up with nothing able to close it
     readonly property bool editing: typeof Edit !== "undefined" && Edit.active

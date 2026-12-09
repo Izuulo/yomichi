@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../lib/settings.js" as Settings
+import "../lib/screens.js" as Screens
 
 Singleton {
     id: root
@@ -38,18 +39,21 @@ Singleton {
 
     readonly property string settingsPath: Quickshell.env("MENUBAR_SETTINGS") || root.home + "/.config/menubar/settings.json"
     property var settings: Settings.defaults(Hypr.main)
+    // A saved bar whose layout the main screen borrows when no connected screen has one (settings.js fallbackKey)
+    readonly property string fallbackKey: dev ? "" : Settings.fallbackKey(settings.bars, Quickshell.screens.map(s => s.name))
     // monitor -> { left, right }. The dev copy (MENUBAR_DEV) shows the first configured layout on its own monitor
     // only, so it never draws over the real bar.
     readonly property var bars: {
-        if (!dev) return settings.bars
-        const k = Object.keys(settings.bars)[0]
-        const o = {}
+        if (!dev && !fallbackKey) return settings.bars
+        const k = dev ? Object.keys(settings.bars)[0] : fallbackKey
+        const o = dev ? {} : Object.assign({}, settings.bars)
         o[Hypr.main] = k ? settings.bars[k] : { left: [], right: [] }
         return o
     }
-    // The `bars` key a screen's bar is stored under. The dev copy draws the first configured layout on its own
-    // monitor (see `bars`), so edits there go to that first key.
+    // The `bars` key a screen's bar is stored under. The dev copy and a fallback bar draw another key's layout
+    // (see `bars`), so edits there go to that key.
     function keyFor(mon) {
+        if (fallbackKey && mon === Hypr.main) return fallbackKey
         if (!dev) return mon
         const k = Object.keys(settings.bars)[0]
         return k || mon

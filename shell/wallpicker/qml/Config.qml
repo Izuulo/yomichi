@@ -241,7 +241,21 @@ QtObject {
     property var _components: _data.components ?? {}
     property var _wallpaperSelector: (typeof _components.wallpaperSelector === "object" && _components.wallpaperSelector !== null) ? _components.wallpaperSelector : {}
 
-    readonly property var _screen: Quickshell.screens[0] ?? null
+    // The picker's screen: the configured "monitor" if it is connected, else the landscape screen with the largest
+    // logical area (ties: leftmost, then topmost), else the first screen. Never a connector name baked in here.
+    readonly property var mainScreen: {
+        const all = Quickshell.screens
+        const named = all.find(s => s.name === mainMonitor)
+        if (named) return named
+        let best = null
+        for (const s of all) {
+            if (s.width < s.height) continue
+            const a = s.width * s.height, b = best ? best.width * best.height : -1
+            if (a > b || (a === b && (s.x < best.x || (s.x === best.x && s.y < best.y)))) best = s
+        }
+        return best ?? all[0] ?? null
+    }
+    readonly property var _screen: mainScreen
     readonly property int _screenW: _screen ? _screen.width : 1920
     readonly property int _screenH: _screen ? _screen.height : 1080
     readonly property bool _isSmallScreen: _screenW <= 1600

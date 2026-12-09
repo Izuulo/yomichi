@@ -1,5 +1,5 @@
-// Workspace pill for the LG (portrait) monitor, shown only while workspaces are UNLINKED (Super+K),
-// so you can see which of its desktops (6-10, labelled 1-5) it's on. Same look as the waybar pills.
+// Workspace pill for a monitor whose desktops don't start at 1 (e.g. 6-10, labelled 1-5), shown only while
+// workspaces are UNLINKED (Super+K), so you can see which of its desktops it's on. Same look as the waybar pills.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -11,6 +11,7 @@ PanelWindow {
     readonly property var c: ov.colors
     readonly property var mon: Hyprland.monitorFor(screen)
     readonly property int activeId: mon?.activeWorkspace?.id ?? -1
+    readonly property int off: ov.offsetFor(screen?.name ?? "")
 
     visible: ov.unlinked
     color: "transparent"
@@ -43,7 +44,7 @@ PanelWindow {
                 Item {
                     id: btn
                     required property int index
-                    readonly property int wsId: bar.ov.link + index + 1
+                    readonly property int wsId: bar.off + index + 1
                     readonly property bool active: bar.activeId === wsId
                     readonly property bool empty: !bar.used(wsId)
                     width: 26; height: 28
@@ -71,9 +72,9 @@ PanelWindow {
         // scroll = previous / next desktop on this monitor
         WheelHandler {
             onWheel: ev => {
-                const cur = bar.activeId - bar.ov.link
+                const cur = bar.activeId - bar.off
                 const n = cur + (ev.angleDelta.y < 0 ? 1 : -1)
-                if (n >= 1 && n <= bar.ov.spaces) bar.ov.hypr('hl.dsp.focus({ workspace = ' + (bar.ov.link + n) + ' })')
+                if (n >= 1 && n <= bar.ov.spaces) bar.ov.hypr('hl.dsp.focus({ workspace = ' + (bar.off + n) + ' })')
             }
         }
     }

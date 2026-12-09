@@ -388,6 +388,11 @@ ShellRoot {
         open = true
     }
     function hide() { open = false; guide = false }
+    // the monitor Spotlight is open on was unplugged: close, or `open` stays true with no window to show it
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { if (root.open && !Quickshell.screens.some(s => s.name === root.screenName)) root.hide() }
+    }
 
     IpcHandler {
         target: "spotlight"
@@ -419,7 +424,7 @@ ShellRoot {
         Backdrop {
             required property var modelData
             screen: modelData
-            screenName: modelData.name
+            screenName: modelData?.name ?? ""
             sp: root
             ns: "quickshell-spotlight-backdrop"
         }
@@ -429,7 +434,7 @@ ShellRoot {
         Backdrop {
             required property var modelData
             screen: modelData
-            screenName: modelData.name
+            screenName: modelData?.name ?? ""
             sp: root
             ns: "quickshell-spotlight-dim"
         }
@@ -440,7 +445,7 @@ ShellRoot {
         SpotlightWindow {
             required property var modelData
             screen: modelData
-            screenName: modelData.name
+            screenName: modelData?.name ?? ""
             sp: root
             api: root.api
         }
