@@ -2,6 +2,11 @@
 # theme-mode [mono|wallpaper|toggle|status]
 #   mono      = white/grey accents on dark, whatever the wallpaper
 #   wallpaper = accents follow the wallpaper's colour (default)
+# theme-mode mode [light|dark|toggle|status]   (also just: light, dark, flip)
+#   Light or dark now (Caelestia only; yomichi's matugen pipeline is dark-only). Keeps mono/wallpaper as it is.
+# theme-mode auto [on|off|toggle|status]
+#   on  = a wallpaper change picks light or dark by the picture (Caelestia's "smart" scheme)
+#   off = the mode stays what you set, whatever the wallpaper. Same switch as Nexus > Services.
 # theme-mode wooting [on|off|toggle|status]  (also: kb)
 #   Wooting keyboard RGB follows the theme accent, or goes back to its own profile (bin/wooting-sync)
 # Bound to Super+Shift+T (toggle). Re-colours everything at once via recolour.py.
@@ -15,7 +20,48 @@ case "${1:-}" in
 esac
 # Under Caelestia (no yomichi recolour.py behind ~/.config/hypr) the same two modes are Caelestia's dynamic scheme:
 # mono = the monochrome variant, wallpaper = tonalspot (what bin/caelestia-look-init sets). Its own state is the variant.
+USAGE="usage: theme-mode [mono|wallpaper|toggle|status] | mode [light|dark|toggle|status] | auto [on|off|toggle|status] | wooting [on|off|toggle|status]"
 if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/dev/null 2>&1; then
+    scheme_mode() { caelestia scheme get 2>/dev/null | sed -n 's/^ *Mode: *//p' | head -1; }
+    shell_json="$HOME/.config/caelestia/shell.json"
+    auto_state() { grep -q '"smartScheme": *false' "$shell_json" 2>/dev/null && echo off || echo on; }
+    # light/dark: `mode …`, or the bare words
+    case "${1:-}" in light|dark|flip) set -- mode "$1" ;; esac
+    case "${1:-}" in
+        mode)
+            cm=$(scheme_mode); [ -n "$cm" ] || cm=dark
+            case "${2:-toggle}" in
+                light|dark) nm=$2 ;;
+                toggle|flip) [ "$cm" = light ] && nm=dark || nm=light ;;
+                status) echo "$cm"; exit 0 ;;
+                *) echo "$USAGE" >&2; exit 2 ;;
+            esac
+            caelestia scheme set -m "$nm" >/dev/null 2>&1 || { echo "caelestia scheme set failed" >&2; exit 1; }
+            msg="${nm^} mode"
+            [ "$(auto_state)" = on ] && msg="$msg (a wallpaper change can switch it; \`tm auto off\` stops that)"
+            notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
+            echo "mode: $nm"
+            exit 0 ;;
+        auto)
+            ca=$(auto_state)
+            case "${2:-toggle}" in
+                on|off) na=$2 ;;
+                toggle) [ "$ca" = on ] && na=off || na=on ;;
+                status) echo "$ca"; exit 0 ;;
+                *) echo "$USAGE" >&2; exit 2 ;;
+            esac
+            [ "$na" = on ] && v=true || v=false
+            if grep -q '"smartScheme"' "$shell_json" 2>/dev/null; then
+                sed -i --follow-symlinks "s/\"smartScheme\": *\(true\|false\)/\"smartScheme\": $v/" "$shell_json"
+            else
+                echo "no smartScheme in $shell_json" >&2; exit 1
+            fi
+            if [ "$na" = on ]; then msg="Auto: light or dark follows the wallpaper (from the next wallpaper change)"
+            else cm=$(scheme_mode); msg="Auto off: staying ${cm:-dark} whatever the wallpaper"; fi
+            notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
+            echo "auto: $na"
+            exit 0 ;;
+    esac
     cur=wallpaper
     caelestia scheme get 2>/dev/null | grep -q 'Variant: monochrome' && cur=mono
     case "${1:-toggle}" in
@@ -23,15 +69,19 @@ if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/d
         wallpaper|auto|colour|color) new=wallpaper ;;
         toggle)    [ "$cur" = mono ] && new=wallpaper || new=mono ;;
         status)    echo "$cur"; exit 0 ;;
-        *)         echo "usage: theme-mode [mono|wallpaper|toggle|status] | wooting [on|off|toggle|status]" >&2; exit 2 ;;
+        *)         echo "$USAGE" >&2; exit 2 ;;
     esac
     [ "$new" = mono ] && variant=monochrome || variant=tonalspot
-    caelestia scheme set -n dynamic -v "$variant" -m dark
+    keep=$(scheme_mode); [ -n "$keep" ] || keep=dark   # mono/wallpaper never flips light/dark
+    caelestia scheme set -n dynamic -v "$variant" -m "$keep"
     [ "$new" = mono ] && msg="Monochrome (white on dark)" || msg="Following the wallpaper colour"
     notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
     echo "theme: $new"
     exit 0
 fi
+case "${1:-}" in
+    mode|light|dark|flip|auto) echo "theme-mode ${1}: light mode is Caelestia-only for now (yomichi's matugen pipeline is dark-only)" >&2; exit 1 ;;
+esac
 STATE="$HOME/.cache/hypr-theme-mode"
 cur=$(cat "$STATE" 2>/dev/null || echo wallpaper)
 case "${1:-toggle}" in
@@ -39,7 +89,7 @@ case "${1:-toggle}" in
     wallpaper|auto|colour|color) new=wallpaper ;;
     toggle)    [ "$cur" = mono ] && new=wallpaper || new=mono ;;
     status)    echo "$cur"; exit 0 ;;
-    *)         echo "usage: theme-mode [mono|wallpaper|toggle|status] | wooting [on|off|toggle|status]" >&2; exit 2 ;;
+    *)         echo "$USAGE" >&2; exit 2 ;;
 esac
 echo "$new" > "$STATE"
 img=$(cat "$HOME/.cache/hypr-wallpaper" 2>/dev/null || true)
