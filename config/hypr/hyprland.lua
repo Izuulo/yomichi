@@ -327,7 +327,14 @@ hl.window_rule({ match = { class = "^(obsidian|md\\.obsidian\\.Obsidian)$" }, op
 hl.window_rule({ match = { class = "^(spotifast)$" }, opacity = "0.99 0.99" })   -- glass comes from the theme alpha (matugen templates/spotifast.json); opacity <1 makes Hyprland ignore the opaque region Spotifast declares, else see-through parts flash black when unfocused
 -- ...but solid while watching video: opacity is per window, so go opaque when the active tab is a video site
 -- (rules re-check on title change), when Brave is fullscreen, and for the picture-in-picture window.
-hl.window_rule({ name = "brave-video-opaque", match = { class = "^(brave-browser)$", title = ".* - (Twitch|YouTube|Netflix|Crunchyroll|Disney\\+|Prime Video) - Brave$" }, opacity = "1.0 1.0" })
+-- Brave titles look like "(548) YouTube - Brave" (home), "<video> - YouTube - Brave", "Reddit - The heart of the internet - Brave"
+-- and "<post> / X - Brave". Hyprland only sees the title, not the URL, so media sites are matched by name. Add a site = add a
+-- regex fragment to brave_media_sites (matched after an optional "(N) " or "<page> - " prefix, before an optional " - <tagline>").
+local brave_media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?", "AniList",
+                            "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
+local brave_media_title = "^(\\(\\d+\\) )?(.+ - )?(" .. table.concat(brave_media_sites, "|") .. ")( - .+)? - Brave$"
+                          .. "|^.+ / X - Brave$"
+hl.window_rule({ name = "brave-media-opaque", match = { class = "^(brave-browser)$", title = brave_media_title }, opacity = "1.0 1.0" })
 hl.window_rule({ name = "brave-fullscreen-opaque", match = { class = "^(brave-browser)$", fullscreen = true }, opacity = "1.0 1.0" })
 hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 1.0" })
 -- Scratch apps
