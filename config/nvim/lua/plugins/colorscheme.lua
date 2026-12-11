@@ -84,8 +84,25 @@ local function opts()
   }
 end
 
+-- Caelestia profile: kitty only gets Caelestia's background/text colours from fish, which cats sequences.txt at
+-- startup. nvim opened straight in kitty (Super+N = `kitty nvim`) skipped that, so kitty kept its dark matugen
+-- background under a light scheme and the light theme's dark text sat on dark grey. Send the terminal's
+-- foreground, background and cursor (OSC 10/11/12 only: fish resets the ANSI palette in mono mode) from here.
+local function caelestia_term_colors()
+  local k = os.getenv("CAELESTIA_KITTY")
+  if not k or k == "" or k == "/dev/null" or #vim.api.nvim_list_uis() == 0 then return end
+  local f = io.open(SCHEME_DIR .. "/sequences.txt", "r")
+  if not f then return end
+  local raw = f:read("*a")
+  f:close()
+  local out = {}
+  for seq in raw:gmatch("\27%]1[012];[^\27\7]*\27\\") do out[#out + 1] = seq end
+  if #out > 0 then pcall(vim.api.nvim_ui_send, table.concat(out)) end
+end
+
 -- called by the scheme.json watcher below, and by ~/.config/nvim/matugen-reload.sh (matugen post_hook)
 function _G.MatugenReload()
+  caelestia_term_colors()
   require("catppuccin").setup(opts())
   vim.cmd.colorscheme("catppuccin")
   return true
@@ -102,6 +119,8 @@ return {
     config = function(_, o)
       require("catppuccin").setup(o)
       vim.cmd.colorscheme("catppuccin")
+      caelestia_term_colors()
+      vim.api.nvim_create_autocmd("UIEnter", { callback = caelestia_term_colors })
       -- re-theme live when Caelestia rewrites scheme.json (watch the directory: the file is replaced, not edited)
       local timer = vim.uv.new_timer()
       local watcher = vim.uv.new_fs_event()

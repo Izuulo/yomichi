@@ -3,7 +3,7 @@
 # fastfetch art               -> show the art folder's full path, then list its art (* = in use)
 # fastfetch art <name>|next   -> switch to library/<name>.txt (or the next one), then show fastfetch
 # fastfetch art pick          -> choose with fzf (preview shows the file)
-# Braille art is drawn into logo.png by ~/.config/fastfetch/art/tint.sh (theme accent, kitty image); any other
+# Braille art is drawn into logo.png by ~/.config/fastfetch/art/tint.sh (text colour, kitty image); any other
 # .txt is shown as plain text art (fastfetch --logo-type file). Drop a .txt into the library to add one.
 # State: ~/.cache/fastfetch-art (name) and ~/.cache/fastfetch-invert.d/<name> (1/0). Anything else goes to
 # real fastfetch.
@@ -63,7 +63,7 @@ function fastfetch --wraps fastfetch --description 'fastfetch, plus inv/reg/flip
     __fastfetch_run $lib/$cur.txt $argv[2..]
 end
 
-# Real fastfetch with the art as text, in the theme accent (white in mono mode, like tint.sh) and at its own size
+# Real fastfetch with the art as text, in the terminal's text colour (art/color.sh, like tint.sh) and at its own size
 # (one cell per character), so braille is drawn by the font: sharp dots, the same as in an editor. Braille art is
 # shown from tint.sh's copy (~/.cache/fastfetch-shown/<name>.txt, inverted if set).
 # Art with a library/<name>.size file ("49x22", width x height in cells) is shown as tint.sh's image logo.png
@@ -75,8 +75,14 @@ function __fastfetch_run --argument-names art
         command fastfetch $rest
         return
     end
+    set -l name (path basename -E $art)
+    set -l color (~/.config/fastfetch/art/color.sh $name)
     set -l sizefile (path change-extension size $art)
     if test -f $sizefile
+        # logo.png is only redrawn by matugen: redraw it here when Caelestia switched light/dark since
+        set -l inv (cat ~/.cache/fastfetch-invert.d/$name 2>/dev/null; or echo 0)
+        test "$(cat ~/.cache/fastfetch-logo.stamp 2>/dev/null)" = "$name $inv $color"
+        or ~/.config/fastfetch/art/tint.sh >/dev/null
         set -l s (string match -rg '^\s*(\d+)\s*x\s*(\d+)' <$sizefile)
         if set -q s[2]
             command fastfetch --logo-width $s[1] --logo-height $s[2] $rest
@@ -90,9 +96,7 @@ function __fastfetch_run --argument-names art
         test -f $text; or set text $art
     end
     set -l lines (cat $text)
-    set -l hex (string match -rg '"keys": "(#[0-9a-fA-F]{6})"' <~/.config/fastfetch/config.jsonc)
-    test "$(cat ~/.cache/hypr-theme-mode 2>/dev/null)" = mono; or not set -q hex[1]; and set hex '#ffffff'
-    command fastfetch --logo $text --logo-type file --logo-color-1 $hex[1] \
+    command fastfetch --logo $text --logo-type file --logo-color-1 $color \
         --logo-width (math max 1, (string length --visible -- $lines | string join ,)) \
         --logo-height (count $lines) $rest
 end
