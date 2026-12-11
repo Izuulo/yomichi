@@ -18,6 +18,10 @@ def load():
     spec = importlib.util.spec_from_loader("wallfx_mod", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
+    # Never pause the real desktop's video player / Engine scene, nor resume anything from its real pid file.
+    mod._real_freeze_players = mod._freeze_players
+    mod._freeze_players = lambda: False
+    mod.FROZEN = os.path.join(tempfile.mkdtemp(), "wallfx-frozen")
     return mod
 
 
@@ -428,6 +432,131 @@ class WindowsAway(unittest.TestCase):
         fx._read_crops = lambda: ("", {})
         fx._caelestia_apply(new, [], {})
         self.assertEqual(calls, ["hide", ("wait", 100.0), "play"])
+
+
+class LiveWallpaperStart(unittest.TestCase):
+    """The "jump": a playing video / Engine scene must not snap to its first frame or still when a change starts."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.new = os.path.join(self.tmp.name, "new.png")
+        open(self.new, "wb").close()
+        self.old = os.path.join(self.tmp.name, "old-first-frame.png")    # what Caelestia holds: the first frame
+        open(self.old, "wb").close()
+        self.fx = fx = load()
+        self.calls = []
+        fx.STATE = os.path.join(self.tmp.name, "state")
+        fx.CROPS_FILE = os.path.join(self.tmp.name, "crops.json")
+        fx._monitors = lambda: [{"name": "DP-3", "width": 2560, "height": 1440, "transform": 0, "scale": 1}]
+        fx.choose = lambda img, wait=True: ("perfil", "/m.png", "/l.png")
+        fx.colors = lambda img: ("#ff0000", "#ffffff")
+        fx.caelestia_ipc = lambda *a: type("R", (), {"returncode": 0, "stdout": self.old + "\n"})()
+        fx._windows_away = lambda: None
+        fx._wait_slide = lambda at: self.calls.append("slid")
+        fx._read_crops = lambda: (self.old, {"DP-3": [0.1, 0, 0.5, 1]})
+        fx._write_crops = lambda *a: None
+        fx._freeze_players = lambda: self.calls.append("freeze") or True
+        fx._thaw_players = lambda: self.calls.append("thaw")
+        fx._shoot_now = lambda names: self.calls.append("shoot") or {n: f"/shot-{n}.png" for n in names}
+        self.play_ok = True
+        fx._play = lambda args: self.calls.append(("play", args)) or self.play_ok
+        fx.caelestia_set = lambda *a, **k: self.calls.append("set") or True
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def played(self):
+        return [c for c in self.calls if isinstance(c, tuple)][-1][1]
+
+    def test_starts_from_a_screenshot_taken_after_the_slide_and_frozen(self):
+        self.fx._caelestia_apply(self.new, [], {})
+        self.assertEqual(self.calls[:3], ["slid", "freeze", "shoot"])
+        self.assertEqual(json.loads(self.played()[6]), {"DP-3": "/shot-DP-3.png"})
+        self.assertNotIn("_oldCrops", json.loads(self.played()[8]))   # the shot is exact screen pixels
+        self.assertNotIn("thaw", self.calls)                           # stays paused until caelestia-set
+
+    def test_nothing_playing_keeps_caelestia_picture(self):
+        self.fx._freeze_players = lambda: False
+        self.fx._caelestia_apply(self.new, [], {})
+        self.assertNotIn("shoot", self.calls)
+        self.assertEqual(json.loads(self.played()[6]), {"DP-3": self.old})
+
+    def test_failed_shot_resumes_the_player(self):
+        self.fx._shoot_now = lambda names: None
+        self.fx._caelestia_apply(self.new, [], {})
+        self.assertIn("thaw", self.calls)
+        self.assertEqual(json.loads(self.played()[6]), {"DP-3": self.old})
+
+    def test_failed_play_resumes_the_player(self):
+        self.play_ok = False
+        self.fx._caelestia_apply(self.new, [], {})
+        self.assertIn("thaw", self.calls)
+
+    def test_caelestia_set_resumes_before_anything_else(self):
+        fx = load()
+        order = []
+        fx._thaw_players = lambda: order.append("thaw")
+        fx.caelestia_ipc = lambda *a: order.append("ipc") or type("R", (), {"returncode": 0, "stdout": ""})()
+        fx._clear_covers = lambda *a, **k: order.append("covers")
+        fx.daemon_apply = lambda *a, **k: order.append("daemon") or True
+        fx.caelestia_set(self.new, {})
+        self.assertEqual(order[0], "thaw")
+
+    def test_player_names_fit_proc_comm(self):
+        # /proc/*/comm holds 15 characters: "linux-wallpaperengine" never matches, "linux-wallpaper" does
+        self.assertTrue(all(len(n) <= 15 for n in self.fx.PLAYERS))
+        self.assertIn("linux-wallpaper", self.fx.PLAYERS)
+        self.assertIn("skwd-paper", self.fx.PLAYERS)
+
+    def test_thaw_resumes_the_recorded_pids(self):
+        child = subprocess.Popen(["sleep", "30"])
+        try:
+            os.kill(child.pid, 19)
+            with open(self.fx.FROZEN, "w") as f:
+                f.write(str(child.pid))
+            load_thaw = load()
+            load_thaw.FROZEN = self.fx.FROZEN
+            load_thaw._thaw_players()
+            time.sleep(0.05)
+            with open(f"/proc/{child.pid}/stat") as f:
+                self.assertNotEqual(f.read().split()[2], "T")
+            self.assertFalse(os.path.exists(self.fx.FROZEN))
+        finally:
+            child.kill()
+            child.wait()
+
+
+class LayerAnimationGuards(unittest.TestCase):
+    """Hyprland must not animate the wallpaper layers: its slide / popin moved the whole wallpaper during a change, and
+    a closing player slid out over the transition. Both dots profiles."""
+
+    NAMESPACES = ("quickshell:wallfx", "skwd-paper.*", "linux-wallpaperengine")
+    ROOT = os.path.join(HERE, "..", "..", "..")
+
+    def rules(self, path):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for ns in self.NAMESPACES:
+            self.assertRegex(text, r'layer_rule\(\{ match = \{ namespace = "' + ns.replace(".", r"\.").replace("*", r"\*")
+                             + r'" \}[^\n]*no_anim = true', f"{path}: no no_anim rule for {ns}")
+
+    def test_yomichi_profile(self):
+        self.rules(os.path.join(self.ROOT, "config", "hypr", "hyprland.lua"))
+
+    def test_caelestia_profile(self):
+        p = os.path.join(self.ROOT, "external", "caelestia", "hypr", "hypr-user.lua")
+        if not os.path.exists(p):
+            self.skipTest("no external/caelestia checkout")
+        self.rules(p)
+
+    def test_caelestia_wrapper_skips_its_crossfade_during_a_transition(self):
+        p = os.path.join(self.ROOT, "external", "caelestia", "bin", "caelestia")
+        if not os.path.exists(p):
+            self.skipTest("this Caelestia checkout has no light/dark crossfade wrapper")
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("skwd-wallfx.state", text)
+        self.assertRegex(text, r"loading\|run\|held\|fadeout\) CAELESTIA_NO_FADE=1")
 
 
 if __name__ == "__main__":
