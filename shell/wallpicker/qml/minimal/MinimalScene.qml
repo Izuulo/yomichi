@@ -70,14 +70,28 @@ FocusScope {
   function toast(msg) { toastText = msg; toastTimer.restart() }
 
   // ── apply ──
-  function applyItem(it, pickMonitors) {
+  function applyItem(it, pickMonitors, source) {
     if (!it) return
+    // every apply asks for the picker's log: what, from where, with which sheet open
+    console.log("[APPLY] " + (source || "?") + " -> " + (it.name || it.weId) + " (" + it.type + ") sheet='" + sheet
+      + "' panel='" + panel + "' modal=" + modal + " view.current=" + (view ? view.currentIndex : -1))
     if (previewMode) { toast("Preview mode: would apply " + it.name); return }
+    // Enter / Space on the wallpaper that is already on screen would only replay its
+    // transition: just close
+    if (source === "key" && !pickMonitors && isCurrentItem(it)) { closeRequested(); return }
     if (pickMonitors || Config.wallpaperPerMonitor) { picker.open(it); return }
     doApply(it, null, null, null)
   }
+  function isCurrentItem(it) {
+    return !!it && ((!!it.weId && it.weId === currentWeId) || (!!it.path && it.path === currentPath))
+  }
   function openMonitorSheet(it) { if (it) picker.open(it) }   // used by the preview harness
+  // a double click / key repeat would start a second transition over the first one
+  property double _lastApplyMs: 0
   function doApply(it, outputs, audioMap, volumeMap) {
+    var now = Date.now()
+    if (now - _lastApplyMs < 1500) { console.log("[APPLY] ignored: another apply started " + (now - _lastApplyMs) + " ms ago"); return }
+    _lastApplyMs = now
     if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap)
     else if (it.type === "video") service.applyVideo(it.path, outputs, audioMap, volumeMap)
     else service.applyStatic(it.path, outputs)
@@ -157,8 +171,8 @@ FocusScope {
     if (what === "favourite") { service.toggleFavourite(it.name, it.weId); return }
     flip.hide()
     scene.forceActiveFocus()
-    if (what === "apply") applyItem(it, false)
-    else if (what === "monitors") applyItem(it, true)
+    if (what === "apply") applyItem(it, false, "card-flip")
+    else if (what === "monitors") applyItem(it, true, "card-flip-monitors")
     else if (what === "effects") { previewItem = it; panel = ""; sheet = "effects" }
     else if (what === "steam") service.openSteamPage(it.weId)
     else if (what === "delete") deleteItem(it)
@@ -206,7 +220,25 @@ FocusScope {
     }
     function onWallpaperApplyFailed(message) { scene.toast("Couldn't apply: " + message) }
     // a download (or new file) while a sheet covers the list: select it once the sheet closes
-    function onItemAdded(item) { if (scene.sheet !== "" && item && item.path) scene._newPath = item.path }
+    function onItemAdded(item) {
+      if (scene.sheet !== "" && item && item.path) scene._newPath = item.path
+      scene._keepSelectionAfterInsert(item)
+    }
+  }
+  // A download adds its card to the list while the picker is open. The view only keeps an
+  // index, so a card inserted before the selection would silently make the selection its
+  // neighbour: the card the user is looking at stays selected.
+  function _keepSelectionAfterInsert(item) {
+    if (!_initialDone || !item || !view || !model || view.currentIndex < 0) return
+    var at = -1
+    for (var i = 0; i < model.count; i++) {
+      var it = model.get(i)
+      if (it.name === item.name && (it.weId || "") === (item.weId || "")) { at = i; break }
+    }
+    if (at >= 0 && at <= view.currentIndex && view.currentIndex + 1 < model.count) {
+      view.currentIndex = view.currentIndex + 1
+      _keepIndex = view.currentIndex
+    }
   }
   property string _newPath: ""
   onSheetChanged: {
@@ -265,7 +297,7 @@ FocusScope {
       return
     }
     if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
-      if (view) applyItem(plain(view.currentItem), !!ctrl)
+      if (view) applyItem(plain(view.currentItem), !!ctrl, "key")
       e.accepted = true
     } else if (e.key === Qt.Key_Escape) {
       if (!closeTop()) closeRequested()
@@ -466,7 +498,7 @@ FocusScope {
       if (scene.view.currentIndex >= 0) scene._keepIndex = scene.view.currentIndex
       previewTimer.restart()
     }
-    function onActivated(it, pick) { scene.applyItem(scene.plain(it), pick) }
+    function onActivated(it, pick) { scene.applyItem(scene.plain(it), pick, "click") }
     function onContextRequested(it, px, py) {
       scene.flipCard(scene.view.contextIndex, scene.view.contextRect)
     }

@@ -72,6 +72,7 @@ Item {
   function _apply(wp) {
     if (!whService || !wp) return
     if (_isLocal(wp)) { _applyLocal(wp.id); return }
+    console.log("[APPLY] wallhaven Apply button -> " + wp.id + " (download first)")
     _pendingApplyId = wp.id
     whService.downloadWallpaper(wp.id, wp.path)
   }
@@ -97,6 +98,7 @@ Item {
     function onDownloadFinished(wallhavenId, localPath) {
       if (wallhavenId === wh._pendingApplyId) {
         wh._pendingApplyId = ""
+        console.log("[APPLY] wallhaven download finished -> " + wallhavenId + " " + localPath)
         if (localPath !== "") DaemonClient.applyStatic(localPath, [], [])
         else wh._toast("Download failed")
         return
@@ -118,7 +120,14 @@ Item {
   }
   onBrowserVisibleChanged: {
     if (browserVisible) _open()
-    else { if (whService) whService.clearCache(); resultsModel.clear(); _previewWp = null }
+    else {
+      if (whService) whService.clearCache()
+      resultsModel.clear(); _previewWp = null
+      // closing the browser cancels an Apply still waiting on its download; otherwise the
+      // picture would replace the wallpaper whenever the download ends, long after
+      _pendingApplyId = ""
+      _saving = ({})
+    }
   }
   onWhServiceChanged: if (browserVisible) _open()
   Component.onCompleted: {

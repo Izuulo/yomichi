@@ -100,11 +100,12 @@ QtObject {
         })
 
         if (r.tags) try { newTags[key] = JSON.parse(r.tags) } catch(e) {}
-        if (!r.tags || r.tags === "[]") {
-          untagged++
-          var whM = type === "static" ? /^wallhaven-([A-Za-z0-9]+)\.[A-Za-z0-9]+$/.exec(name) : null
-          if (whM && r.analyzed_by !== "wallhaven") whUntagged.push(whM[1])
-        }
+        if (!r.tags || r.tags === "[]") untagged++
+        // a Wallhaven download needs its Wallhaven tags whether or not Ollama got to it first
+        // (Ollama's "woman, mountains" don't count: the names are what searches look for);
+        // the script merges them with whatever tags are there
+        var whM = type === "static" ? /^wallhaven-([A-Za-z0-9]+)\.[A-Za-z0-9]+$/.exec(name) : null
+        if (whM && r.analyzed_by !== "wallhaven") whUntagged.push(whM[1])
         if (r.colors) try { newColors[key] = JSON.parse(r.colors) } catch(e) {}
         if (r.weather) try { newWeather[key] = JSON.parse(r.weather) } catch(e) {}
         if (r.favourite === 1) newFavs[key] = true
@@ -189,6 +190,11 @@ QtObject {
     if (WallpaperAnalysisService.running) return
     console.log("[WSS] auto-tag: " + untagged + " wallpapers without tags, starting analysis")
     WallpaperAnalysisService.start()
+  }
+
+  property Timer autoTagSoon: Timer {
+    interval: 1500
+    onTriggered: service._maybeAutoTag(1)
   }
 
   function _scanWeTitles() {
@@ -325,6 +331,11 @@ QtObject {
       var idx = _findInsertIndex(item)
       service.filteredModel.insert(idx, item)
       service.itemAdded(item)
+      // a Workshop item downloaded while the list is open: its title isn't known yet (a search
+      // for the name found nothing until the next open) and it has no tags (the Ollama pass
+      // only started at open); the pass runs in the daemon, so it carries on after the picker closes
+      if (weId) service._scanWeTitles()
+      autoTagSoon.restart()
     }
 
     function _findInsertIndex(item) {
