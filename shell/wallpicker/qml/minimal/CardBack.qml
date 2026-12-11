@@ -257,7 +257,7 @@ Item {
         anchors.right: actionRow.left; anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         visible: !cb.hex
-        text: cb.confirmDelete ? "Click again to move to Trash" : cb.hoverLabel
+        text: cb.confirmDelete ? "Click again to delete permanently" : cb.hoverLabel
         font.family: cb.font; font.pixelSize: 12
         color: cb.confirmDelete ? cb.danger : cb.dimText
         elide: Text.ElideRight
@@ -288,7 +288,11 @@ Item {
           onClicked: cb.flip.action("steam", cb.it)
         }
         IconButton {
-          icon: "\u{f0a7a}"; label: "Delete…"; tint: cb.danger
+          icon: "\u{f0770}"; label: "Open folder"
+          onClicked: cb.flip.action("folder", cb.it)
+        }
+        IconButton {
+          icon: "\u{f0a7a}"; label: "Delete permanently…"; tint: cb.danger
           armed: cb.confirmDelete
           onClicked: {
             if (!cb.confirmDelete) { cb.confirmDelete = true; return }
@@ -305,7 +309,7 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
-      text: cb.confirmDelete ? "Click again to move to Trash" : cb.hoverLabel
+      text: cb.confirmDelete ? "Click again to delete permanently" : cb.hoverLabel
       font.family: cb.font; font.pixelSize: 11
       color: cb.confirmDelete ? cb.danger : cb.dimText
       elide: Text.ElideRight

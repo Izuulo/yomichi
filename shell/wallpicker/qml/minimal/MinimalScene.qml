@@ -175,6 +175,7 @@ FocusScope {
     else if (what === "monitors") applyItem(it, true, "card-flip-monitors")
     else if (what === "effects") { previewItem = it; panel = ""; sheet = "effects" }
     else if (what === "steam") service.openSteamPage(it.weId)
+    else if (what === "folder") openFolder(it)
     else if (what === "delete") deleteItem(it)
   }
 
@@ -610,20 +611,40 @@ FocusScope {
     }
   }
 
-  // ── delete ──
-  // Moves the file (or the Workshop item's folder) to the freedesktop Trash, so it can be
-  // restored, then asks the daemon to forget it. The daemon's own wall.delete would erase
-  // the file permanently; by the time it runs the file is already gone, so it only clears
+  // ── delete / open folder ──
+  // Where the wallpaper lives on disk: the file for static/video items, the Workshop
+  // item's folder for scenes and Workshop videos. "" if it can't be worked out.
+  function itemTarget(it) {
+    if (!it) return ""
+    if (it.type === "we") {
+      var id = it.weId ? String(it.weId) : ""
+      return (Config.weDir && /^[0-9]+$/.test(id)) ? Config.weDir.replace(/\/+$/, "") + "/" + id : ""
+    }
+    return it.path || ""
+  }
+
+  function openFolder(it) {
+    if (previewMode) { toast("Preview mode: would open the folder of " + it.name); return }
+    var target = itemTarget(it)
+    if (!target) { toast("Can't find the folder for " + it.name); return }
+    // a Workshop item is itself a folder; a plain wallpaper opens its parent folder
+    var dir = it.type === "we" ? target : target.replace(/\/[^\/]*$/, "")
+    openProc.command = ["xdg-open", dir || "/"]
+    openProc.running = true
+  }
+  Process { id: openProc }
+
+  // Permanently deletes the file (or the Workshop item's folder), then asks the daemon to
+  // forget it. By then the file is already gone, so the daemon's wall.delete only clears
   // the database row and broadcasts skwd.wall.file_removed.
   function deleteItem(it) {
     if (!it || trashProc.running) return
     if (previewMode) { toast("Preview mode: would delete " + it.name); return }
-    var target = it.type === "we"
-      ? (Config.weDir && it.weId ? Config.weDir + "/" + it.weId : "")
-      : (it.path || "")
-    if (!target) { toast("Can't find the file for " + it.name); return }
+    var target = itemTarget(it)
+    // never rm -r anything that isn't clearly one wallpaper
+    if (!target || target === "/" || target.indexOf("/") !== 0) { toast("Can't find the file for " + it.name); return }
     trashProc.item = { name: it.name, type: it.type, weId: it.weId || "" }
-    trashProc.command = ["gio", "trash", "--", target]
+    trashProc.command = it.type === "we" ? ["rm", "-rf", "--", target] : ["rm", "-f", "--", target]
     trashProc.running = true
   }
 
@@ -636,13 +657,13 @@ FocusScope {
       trashProc.item = null
       if (!it) return
       if (code !== 0) {
-        scene.toast("Couldn't move to Trash: " + (trashErr.text.trim() || ("exit " + code)))
+        scene.toast("Couldn't delete: " + (trashErr.text.trim() || ("exit " + code)))
         return
       }
       scene.service.deleteWallpaperItem(it.type, it.name, it.weId)
       scene.toast(it.type === "we"
-        ? "Moved to Trash. Unsubscribe on Steam too, or it will download again"
-        : "Moved " + it.name + " to Trash")
+        ? "Deleted. Unsubscribe on Steam too, or it will download again"
+        : "Deleted " + it.name)
     }
   }
 

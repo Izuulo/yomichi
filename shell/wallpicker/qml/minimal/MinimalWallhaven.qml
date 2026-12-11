@@ -154,6 +154,12 @@ Item {
     onExited: { if (found !== "") DaemonClient.applyStatic(found, [], []); found = "" }
   }
 
+  function _openFolder() {
+    openFolderProc.command = ["xdg-open", Config.wallpaperDir]
+    openFolderProc.running = true
+  }
+  Process { id: openFolderProc }
+
   function _delete(whId) {
     var safeId = whId.replace(/[^a-zA-Z0-9]/g, "")
     deleteLookup.whId = safeId
@@ -547,6 +553,11 @@ Item {
           }
           MButton {
             visible: cell.local
+            colors: wh.colors; width: 34; icon: "\u{f0770}"
+            onClicked: wh._openFolder()
+          }
+          MButton {
+            visible: cell.local
             colors: wh.colors; width: 34; icon: "\u{f01b4}"; danger: true
             onClicked: wh._delete(cell.wp.id)
           }
@@ -701,6 +712,11 @@ Item {
           enabled: parent.st !== "downloading"
           colors: wh.colors; icon: "\u{f01da}"; text: "Save"
           onClicked: wh._save(preview.wp)
+        }
+        MButton {
+          visible: parent.local
+          colors: wh.colors; icon: "\u{f0770}"; text: "Open folder"
+          onClicked: wh._openFolder()
         }
         MButton {
           visible: parent.local
