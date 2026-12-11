@@ -12,6 +12,8 @@ ShellRoot {
   id: root
   readonly property string outFile: Quickshell.env("SKWD_MINIMAL_PREVIEW_OUT") || "/tmp/skwd-minimal-preview.png"
   readonly property string state: Quickshell.env("SKWD_MINIMAL_PREVIEW_STATE") || ""
+  // SKWD_MINIMAL_PREVIEW_QUERY=asa: type that into the search first and log what it finds
+  readonly property string query: Quickshell.env("SKWD_MINIMAL_PREVIEW_QUERY") || ""
   readonly property int pw: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_W") || "2560")
   readonly property int ph: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_H") || "1440")
 
@@ -71,6 +73,16 @@ ShellRoot {
           id: shotTimer
           interval: 1500
           onTriggered: {
+            if (root.query !== "" && svc.nameQuery === "") {
+              svc.nameQuery = root.query
+              restart()
+              return
+            }
+            if (root.query !== "") {
+              var found = []
+              for (var q = 0; q < svc.filteredModel.count; q++) found.push(svc.filteredModel.get(q).name)
+              console.warn("PREVIEW query '" + root.query + "' -> " + found.length + ": " + found.join(", "))
+            }
             var s = root.state
             if (s === "filter" || s === "audio" || s === "settings") scene.panel = s
             else if (s === "wallhaven" || s === "steam" || s === "effects" || s === "advanced") scene.sheet = s

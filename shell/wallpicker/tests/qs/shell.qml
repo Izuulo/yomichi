@@ -301,6 +301,29 @@ ShellRoot {
     svc.tagWallhaven([], "q", function() { thenRan = true })
     check("selector", thenRan, "tagWallhaven with no ids still continues")
 
+    // a Workshop item is named by its id; the title comes from project.json (weSearchText)
+    svc.sortMode = "date"
+    svc.tagsDb = ({})
+    svc.weSearchText = ({ "3509516240": "Mitaka Asa-Ly0 Anime" })
+    svc.nameQuery = "asa"
+    var weItems = [
+      mkItem({ name: "3509516240", type: "we", weId: "3509516240", path: "", thumb: "/c/thumbs/3509516240.webp" }),
+      mkItem({ name: "other.webp", thumb: "/c/thumbs/other.webp.webp" })
+    ]
+    check("selector", eq(applyFilter(weItems), ["3509516240"]), "workshop item found by a word in its title got " + JSON.stringify(namesOf()))
+    svc.weSearchText = ({})
+    check("selector", applyFilter(weItems).length === 0, "workshop item with an unknown title isn't found")
+    svc.nameQuery = ""
+    // a Workshop item that arrives while the list is open gets an auto-tag pass queued (and its title rescanned: the Process starts async, so that part is checked by hand)
+    resetCache("date")
+    svc.autoTagSoon.stop()
+    cache({ name: "3624053922", type: "we", we_id: "3624053922", thumb: "/c/we-thumbs/3624053922.webp", mtime: 5 })
+    check("selector", svc.autoTagSoon.running, "a new Workshop item queues an auto-tag pass")
+    svc.autoTagSoon.stop()
+    cache({ name: "fresh2.webp", thumb: "/c/thumbs/fresh2.webp.webp", mtime: 6 })
+    check("selector", svc.autoTagSoon.running, "a new picture queues an auto-tag pass")
+    svc.autoTagSoon.stop()
+
     resetCache("date")
     cache({ name: "dup", thumb: "t", mtime: 1 })
     cache({ name: "dup", thumb: "t", mtime: 999 })
