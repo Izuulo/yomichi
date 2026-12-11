@@ -19,14 +19,43 @@ local function pick_accent(primary)
   return sat < 0.08 and WHITE or primary
 end
 
+-- The desktop colour scheme is Caelestia's: ~/.local/state/caelestia/scheme.json (rewritten whenever the
+-- wallpaper/scheme changes). Its "colours" table already uses Catppuccin's names (base, mantle, surface0, text...).
+-- lua/matugen_colors.lua (the old lean-Hyprland matugen pipeline) is only the fallback when that file is missing.
+local SCHEME_DIR = vim.fn.expand("~/.local/state/caelestia")
+local SCHEME = SCHEME_DIR .. "/scheme.json"
+local KEYS = { "base", "mantle", "crust", "surface0", "surface1", "surface2", "overlay0", "overlay1", "overlay2", "subtext0", "subtext1", "text" }
+
+local function caelestia_palette()
+  local f = io.open(SCHEME, "r")
+  if not f then return nil end
+  local raw = f:read("*a")
+  f:close()
+  local ok, data = pcall(vim.json.decode, raw)
+  local col = ok and type(data) == "table" and data.colours
+  if type(col) ~= "table" or not col.base or not col.primary then return nil end
+  local c = {}
+  for _, k in ipairs(KEYS) do
+    if col[k] then c[k] = "#" .. col[k] end
+  end
+  c.primary = "#" .. col.primary
+  return c
+end
+
 local function palette()
-  package.loaded["matugen_colors"] = nil
-  local ok, c = pcall(require, "matugen_colors")
-  c = ok and c or {}
-  accent = pick_accent(c.blue)
-  -- backgrounds/greys follow the wallpaper; Catppuccin's UI accents (blue = statusline, borders, functions,
-  -- lavender = line number, rosewater = cursor, sapphire) take the theme accent, same as the dashboard icons.
-  -- Syntax colours (mauve, peach, green, teal, ...) stay Catppuccin Mocha's own.
+  local c = caelestia_palette()
+  if c then
+    accent = c.primary
+    c.primary = nil
+  else
+    package.loaded["matugen_colors"] = nil
+    local ok, m = pcall(require, "matugen_colors")
+    c = ok and m or {}
+    accent = pick_accent(c.blue)
+  end
+  -- Catppuccin's UI accents (blue = statusline, borders, functions, lavender = line number, rosewater = cursor,
+  -- sapphire) take the theme accent, same as the dashboard icons. Syntax colours (mauve, peach, green, teal, ...)
+  -- stay Catppuccin Mocha's own.
   for _, k in ipairs({ "blue", "lavender", "rosewater", "sapphire" }) do c[k] = accent end
   c.on_primary = nil
   return c
@@ -55,7 +84,7 @@ local function opts()
   }
 end
 
--- called by ~/.config/nvim/matugen-reload.sh when the wallpaper (and so the palette) changes
+-- called by the scheme.json watcher below, and by ~/.config/nvim/matugen-reload.sh (matugen post_hook)
 function _G.MatugenReload()
   require("catppuccin").setup(opts())
   vim.cmd.colorscheme("catppuccin")
@@ -73,6 +102,16 @@ return {
     config = function(_, o)
       require("catppuccin").setup(o)
       vim.cmd.colorscheme("catppuccin")
+      -- re-theme live when Caelestia rewrites scheme.json (watch the directory: the file is replaced, not edited)
+      local timer = vim.uv.new_timer()
+      local watcher = vim.uv.new_fs_event()
+      if watcher then
+        watcher:start(SCHEME_DIR, {}, function(_, name)
+          if name ~= "scheme.json" then return end
+          timer:stop()
+          timer:start(150, 0, vim.schedule_wrap(function() _G.MatugenReload() end))
+        end)
+      end
     end,
   },
   { "LazyVim/LazyVim", opts = { colorscheme = "catppuccin" } },
