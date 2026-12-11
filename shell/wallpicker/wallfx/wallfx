@@ -633,6 +633,79 @@ def _shoot_covers(outputs, started):
     return out if len(out) == len(names) else None
 
 
+def _shoot_now(names):
+    """{output: png} of what every screen in NAMES shows right now (all at once), or None if any shot fails."""
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    # A new name every time, so the transition never reuses an image it decoded for the same path earlier. The last
+    # change's shots go now (the transition that used them is over).
+    for f in os.listdir(run):
+        if f.startswith("wallfx-shot-"):
+            try:
+                os.remove(os.path.join(run, f))
+            except OSError:
+                pass
+    stamp = time.monotonic_ns()
+    procs = {}
+    for n in names:
+        path = os.path.join(run, f"wallfx-shot-{stamp}-{n}.png")
+        procs[n] = (path, subprocess.Popen(["grim", "-l", "0", "-o", n, path],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    out = {n: path for n, (path, p) in procs.items() if p.wait() == 0}
+    return out if names and len(out) == len(names) else None
+
+
+# The video players / scene renderer, as /proc/*/comm names them (15 characters at most).
+PLAYERS = ("skwd-paper", "mpvpaper", "linux-wallpaper")
+FROZEN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "wallfx-frozen")
+THAW_AFTER = 8          # s: a frozen player is resumed by then whatever happens (load watchdog + run + hand-over)
+
+
+def _freeze_players():
+    """Pause every running video player / scene renderer (SIGSTOP: the screen keeps its last frame), so a screenshot
+    of it stays exactly what is on screen until the transition covers it. A detached safety net resumes them after
+    THAW_AFTER seconds in case nothing else does. True if any was paused."""
+    pids = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().strip() in PLAYERS:
+                        pids.append(pid)
+            except OSError:
+                pass
+    if not pids:
+        return False
+    try:
+        with open(FROZEN, "w", encoding="utf-8") as f:
+            f.write(" ".join(pids))
+    except OSError:
+        return False
+    for pid in pids:
+        try:
+            os.kill(int(pid), 19)       # SIGSTOP
+        except OSError:
+            pass
+    subprocess.Popen(["sh", "-c", f"sleep {THAW_AFTER}; kill -CONT {' '.join(pids)} 2>/dev/null"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return True
+
+
+def _thaw_players():
+    """Resume what _freeze_players paused (before anything stops or reuses those players)."""
+    try:
+        with open(FROZEN, encoding="utf-8") as f:
+            pids = f.read().split()
+        os.remove(FROZEN)
+    except OSError:
+        return
+    for pid in pids:
+        try:
+            os.kill(int(pid), 18)       # SIGCONT
+        except (OSError, ValueError):
+            pass
+
+
 def _skwd_cache():
     try:
         with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
@@ -762,6 +835,7 @@ def caelestia_set(img, extra=None):
     """A picture: Caelestia's `wallpaper set` (it stops a video that was playing). A video (IMG
     itself, or its first frame IMG with the video in extra["_video"]): the frame becomes
     Caelestia's picture for the colours, Caelestia steps aside (videoOn) and skwd-daemon plays it."""
+    _thaw_players()                         # a paused old player must run again before it is stopped or reused
     we = (extra or {}).get("_we")
     if we:
         _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
@@ -1181,7 +1255,18 @@ def _caelestia_apply(img, outputs, extra=None):
         fx_extra["_oldCrops"] = was          # what the old picture is drawn with now: the transition starts from that
     _write_crops(img, crops)                 # before the transition ends: Caelestia reads it when it switches
     _wait_slide(away)
+    if _freeze_players():
+        # A video / scene is playing: Caelestia only holds its first frame or still, so starting from that jumps from
+        # wherever it is now. It is paused here and the transition starts from a screenshot of it (the windows are away
+        # by now; exact screen pixels, so no old crop). It stays paused until caelestia-set hands over (_thaw_players).
+        shot = _shoot_now(names)
+        if shot:
+            olds = shot
+            fx_extra.pop("_oldCrops", None)
+        else:
+            _thaw_players()
     if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
+        _thaw_players()
         _write_crops(img, None)
         return _caelestia_plain(img, fx_extra)
     return 0
