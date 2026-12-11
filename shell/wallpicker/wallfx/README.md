@@ -14,6 +14,15 @@ awww holds that frame underneath, then the video goes to skwd-daemon and starts 
 frame. If a video or Wallpaper Engine scene is on screen when you change, the transition
 starts from a screenshot of it, or (windows in the way) from its first frame / preview.
 
+Crops (Caelestia target): each screen gets its own window on a still, placed on the subject
+(the cut-out above) instead of a centred cover crop, so a portrait screen shows the figure of a
+landscape picture instead of a strip of background. `wallfx` works the window out per output
+(`_crop_rect`) and hands it to the transition (`EXTRA._crops`, the old picture's as `_oldCrops`)
+and to Caelestia (`~/.local/state/caelestia/wallpaper/crops.json`, read by its `Wallpaper.qml`),
+which draw exactly that rect, so the hand-over shows the same pixels. Videos and Wallpaper Engine
+scenes keep the centred crop: their players cover-crop centred and can't be offset. Anything
+missing (no map, other picture) falls back to the centred crop.
+
 How it fits: `DaemonClient.applyStatic` / `applyVideo` run `wallfx apply FILE [OUTPUTS]` instead
 of calling the daemon. The helper makes the maps, asks the `skwd-wallfx` Quickshell instance
 (started if it isn't running) to play it, and that instance swaps awww underneath

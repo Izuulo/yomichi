@@ -315,6 +315,9 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 hl.window_rule({ match = { class = ".*" }, idle_inhibit = "fullscreen" })
 hl.window_rule({ match = { class = "^cava$" }, float = true, size = { 900, 260 }, move = { "(monitor_w-900)/2", "monitor_h-320" }, no_focus = false })
 hl.window_rule({ match = { class = "^termfx$" }, float = true, size = "(monitor_w*0.6) (monitor_h*0.6)", center = true })
+-- wallfx renders a Wallpaper Engine scene to a still with `linux-wallpaperengine --window ... --screenshot` before it plays the
+-- outline over it; that window is a throwaway (about a second), so keep it invisible and out of the way (still renders: opacity 0)
+hl.window_rule({ match = { initial_title = "^wallpaperengine$" }, float = true, opacity = "0.0 0.0", no_focus = true, no_anim = true })
 -- Dialogs
 hl.window_rule({ match = { title = "^(Open|Save|Select).*(File|Folder|As).*$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(org.pulseaudio.pavucontrol|com.saivert.pwvucontrol|blueman-manager|nm-connection-editor)$" }, float = true, size = "(monitor_w*0.5) (monitor_h*0.6)", center = true })

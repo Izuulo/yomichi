@@ -42,6 +42,7 @@ layout(std140, binding = 0) uniform buf {
     float lineW;      // outline width, px
     float sdRange;    // fieldTex B spans +-sdRange map px
     float seed;       // a different one every change: the sparks never repeat
+    float zoom;       // 0..1, how much the new picture settles from a touch closer (0 = none: it is at its final size from the start)
     vec4 cropOld;     // image uv = xy + screen uv * zw  (awww's "crop": cover, centred)
     vec4 cropNew;
     vec4 ember;       // the new palette's most vivid colour: the contagion's burning edge
@@ -108,7 +109,7 @@ vec3 contagion(vec2 uv) {
         if (flick > 0.985 && ahead < 0.02)
             c = mix(c, hot, (1.0 - ahead / 0.02) * 0.8 * glow * step(0.0, T));
     } else {
-        c = texture(newTex, newUv(uv, 1.0 + 0.025 * (1.0 - escena(t)))).rgb;   // settles from a touch closer
+        c = texture(newTex, newUv(uv, 1.0 + 0.025 * zoom * (1.0 - escena(t)))).rgb;   // settles from a touch closer
         bool edge = max(max(arrivalAt(cell + vec2(1.0, 0.0)), arrivalAt(cell - vec2(1.0, 0.0))),
                         max(arrivalAt(cell + vec2(0.0, 1.0)), arrivalAt(cell - vec2(0.0, 1.0)))) > T;
         float life = clamp((T - a) / LIFE, 0.0, 1.0);
@@ -129,8 +130,8 @@ vec3 contagion(vec2 uv) {
 vec3 outline(vec2 uv) {
     // Two cameras, barely: the character settles from a touch closer than its
     // background, which is enough to give it a little depth.
-    float zCh = 1.0 + 0.03 * (1.0 - escena(t));
-    float zBg = 1.0 + 0.015 * (1.0 - escena(t));
+    float zCh = 1.0 + 0.03 * zoom * (1.0 - escena(t));
+    float zBg = 1.0 + 0.015 * zoom * (1.0 - escena(t));
     vec4 f = texture(fieldTex, newUv(uv, zCh));
     float sdPx = (f.b * 2.0 - 1.0) * sdRange * sw * zCh / (fw * cropNew.z);
     float inside = clamp(0.5 - sdPx / max(fwidth(sdPx), 1e-3), 0.0, 1.0);

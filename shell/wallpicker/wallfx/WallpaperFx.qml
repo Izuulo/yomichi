@@ -31,6 +31,10 @@
 // Bottom layer above this one, so it starts only once the outline has played on
 // its preview: it then maps over the same still and this layer fades out under it.
 //
+// CROPS (Caelestia only). EXTRA._crops / _oldCrops hold, per output, the part of the new / old picture that screen
+// shows ([x, y, w, h], 0..1): the helper centres it on the subject, and Caelestia draws the same rect once the layer
+// steps aside. An output without one gets the centred cover crop (awww's, and a video's or scene's).
+//
 // IPC (wallfx/wallfx apply calls it):
 //   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
 //     KIND     perfil (contagio still works, nothing asks for it)
@@ -55,6 +59,7 @@ Scope {
     property int msFade: 130
     property real glow: 0.9
     property real lineW: 1.5
+    property real zoom: 0             // 1 = the new picture settles from 1.5-3% closer (it looked like a resize); 0 = already at its final size
 
     // ─── one change ───
     property string newPath: ""
@@ -64,6 +69,11 @@ Scope {
     property bool video: false        // the change is a video: newPath is its first frame
     property bool caelestia: false    // Caelestia shows the wallpaper, not awww
     property bool scene: false        // Caelestia + an Engine scene: swap after the run (see above)
+    // Per-screen crops of the pictures, {output: [x, y, w, h]} in the picture's own 0..1 space: the part of it that
+    // screen shows. The helper centres the window on the subject and Caelestia draws the same rect (see below); an
+    // output without one gets the plain centred cover crop. EXTRA._crops: the new picture, _oldCrops: the old one.
+    property var crops: ({})
+    property var oldCrops: ({})
     property string kind: "contagio"
     property string fieldPath: ""
     property string linePath: ""
@@ -92,6 +102,17 @@ Scope {
         return Qt.hsla(c.hslHue, Math.max(c.hslSaturation, 0.55),
                        Math.min(Math.max(c.hslLightness, 0.62), 0.82), 1)
     }
+    function cropMap(key) {
+        try {
+            const m = JSON.parse(root.extra)[key] || {}, ok = {}
+            for (const n in m) {
+                const r = m[n]
+                if (Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && isFinite(v))
+                        && r[2] > 0 && r[3] > 0) ok[n] = r
+            }
+            return ok
+        } catch (e) { return ({}) }
+    }
     function covers(name) { return root.outputs.length === 0 || root.outputs.indexOf(name) >= 0 }
 
     function prepare(n, k, f, l, em, ik, olds, outs, ex) {
@@ -105,6 +126,7 @@ Scope {
         try { const x = JSON.parse(root.extra); root.video = !!(x._video || x._we) } catch (e) { root.video = false }
         try { root.caelestia = JSON.parse(root.extra)._target === "caelestia" } catch (e) { root.caelestia = false }
         try { root.scene = root.caelestia && !!JSON.parse(root.extra)._we } catch (e) { root.scene = false }
+        root.crops = root.cropMap("_crops"); root.oldCrops = root.cropMap("_oldCrops")
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
         root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
@@ -162,7 +184,7 @@ Scope {
     function finish() {
         fadeIn.stop(); run.stop(); fadeOut.stop(); watchdog.stop(); settle.stop()
         root.phase = "idle"; root.fade = 0; root.t = 0
-        root.newPath = ""; root.fieldPath = ""; root.linePath = ""; root.oldPaths = ({})
+        root.newPath = ""; root.fieldPath = ""; root.linePath = ""; root.oldPaths = ({}); root.crops = ({}); root.oldCrops = ({})
     }
 
     NumberAnimation { id: fadeIn; target: root; property: "fade"; from: 0; to: 1
@@ -283,8 +305,11 @@ Scope {
             Image { id: lineImg; visible: false; asynchronous: true; cache: false
                 source: root.linePath ? "file://" + root.linePath : "" }
 
-            // awww's "crop": scale to cover the screen, centred.
-            function crop(img) {
+            // awww's "crop": scale to cover the screen, centred. Or, when the helper gave this screen a window
+            // (`rects`: the new picture's / the old one's), exactly that part of the picture.
+            function crop(img, rects) {
+                const r = rects[modelData.name]
+                if (r) return Qt.vector4d(r[0], r[1], r[2], r[3])
                 const iw = Math.max(img.implicitWidth, 1), ih = Math.max(img.implicitHeight, 1)
                 const s = Math.max(win.width / iw, win.height / ih)
                 const w = win.width / (iw * s), h = win.height / (ih * s)
@@ -311,8 +336,9 @@ Scope {
                 property real lineW: root.lineW
                 property real sdRange: 16
                 property real seed: root.seed
-                property vector4d cropOld: win.crop(oldImg)
-                property vector4d cropNew: win.crop(newImg)
+                property real zoom: root.zoom
+                property vector4d cropOld: win.crop(oldImg, root.oldCrops)
+                property vector4d cropNew: win.crop(newImg, root.crops)
                 property color ember: root.ember
                 property color ink: root.ink
                 fragmentShader: Qt.resolvedUrl("shaders/wallfx.frag.qsb")

@@ -31,7 +31,9 @@ class CaelestiaTarget(unittest.TestCase):
         self.play_ok = True
         self.choice = ("perfil", "/m.png", "/l.png")
         fx.STATE = os.path.join(self.tmp.name, "state")
-        fx._monitors = lambda: [{"name": "DP-3"}, {"name": "DP-1"}]
+        fx.CROPS_FILE = os.path.join(self.tmp.name, "crops.json")      # never the real one
+        fx._monitors = lambda: [{"name": "DP-3", "width": 2560, "height": 1440, "transform": 0, "scale": 1},
+                                {"name": "DP-1", "width": 2560, "height": 1440, "transform": 3, "scale": 1}]
         fx.choose = lambda img, wait=True: self.choice
         fx.colors = lambda img: ("#ff0000", "#ffffff")
 
@@ -57,6 +59,10 @@ class CaelestiaTarget(unittest.TestCase):
 
     def kinds(self):
         return [c[0] for c in self.calls]
+
+    def played(self):
+        """The arguments of the last play call."""
+        return [c for c in self.calls if c[0] == "play"][-1][1]
 
     def test_target_from_env(self):
         self.assertEqual(self.fx.target(), "caelestia")
@@ -167,10 +173,143 @@ class CaelestiaTarget(unittest.TestCase):
         self.assertTrue(self.fx.caelestia_set(self.new, {"_target": "caelestia"}))
         self.assertEqual(self.calls, [("ipc", "set", self.new)])
 
+    def test_picture_gets_a_window_per_screen(self):
+        self.fx._subject_crops = lambda img, field: {"DP-3": [0, 0, 1, 1], "DP-1": [0.5, 0, 0.3, 1]}
+        self.fx.apply(self.new, [], {})
+        extra = json.loads(self.played()[8])
+        self.assertEqual(extra["_crops"]["DP-1"], [0.5, 0, 0.3, 1])
+        path, rects = self.fx._read_crops()                       # and Caelestia is told, before the transition ends
+        self.assertEqual((path, rects["DP-1"]), (os.path.realpath(self.new), [0.5, 0, 0.3, 1]))
+
+    def test_old_picture_keeps_the_window_it_is_drawn_with(self):
+        self.fx._write_crops(os.path.realpath(self.old), {"DP-1": [0.2, 0, 0.3, 1]})
+        self.fx.apply(self.new, [], {})
+        extra = json.loads(self.played()[8])
+        self.assertEqual(extra["_oldCrops"], {"DP-1": [0.2, 0, 0.3, 1]})
+        self.assertNotIn("_crops", extra)                          # the stub's maps hold no subject: centred, as before
+
+    def test_other_old_picture_is_centred(self):
+        self.fx._write_crops("/somewhere/else.png", {"DP-1": [0.2, 0, 0.3, 1]})
+        self.fx.apply(self.new, [], {})
+        self.assertNotIn("_oldCrops", json.loads(self.played()[8]))
+
+    def test_scene_and_video_stay_centred(self):
+        self.fx._subject_crops = lambda img, field: {"DP-1": [0.5, 0, 0.3, 1]}
+        self.fx._scene_still = lambda we, fallback: self.new
+        self.fx.apply(self.new, [], {"_we": "123"})
+        self.assertNotIn("_crops", json.loads(self.played()[8]))
+        self.assertEqual(self.fx._read_crops()[1], {})
+
+    def test_failed_play_forgets_the_window(self):
+        self.fx._subject_crops = lambda img, field: {"DP-1": [0.5, 0, 0.3, 1]}
+        self.play_ok = False
+        self.fx.apply(self.new, [], {})
+        self.assertEqual(self.fx._read_crops()[1], {})
+
     def test_skwd_target_unchanged(self):
         os.environ["WALLFX_TARGET"] = "skwd"
         self.fx.apply(self.new, [], {})
         self.assertNotIn("ipc", self.kinds())
+
+
+def field_map(path, box, size=(64, 36)):
+    """A tiny outline map whose subject is the rectangle BOX (x0, y0, x1, y1 in 0..1): blue < 128 inside, as perfil() writes it."""
+    from PIL import Image
+    w, h = size
+    img = Image.new("RGB", size, (0, 0, 255))
+    for y in range(h):
+        for x in range(w):
+            if box[0] * w <= x < box[2] * w and box[1] * h <= y < box[3] * h:
+                img.putpixel((x, y), (0, 0, 0))
+    img.save(path)
+
+
+class SubjectCrops(unittest.TestCase):
+    """Each screen's window on the picture, placed on the subject (the transition and Caelestia draw the same rect)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = load()
+        self.fx.CROPS_FILE = os.path.join(self.tmp.name, "crops.json")
+        self.fx._monitors = lambda: [
+            {"name": "DP-3", "width": 2560, "height": 1440, "transform": 0, "scale": 1},
+            {"name": "DP-1", "width": 2560, "height": 1440, "transform": 3, "scale": 1}]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_screen_sizes_apply_rotation_and_scale(self):
+        self.fx._monitors = lambda: [{"name": "A", "width": 2560, "height": 1440, "transform": 3, "scale": 1},
+                                     {"name": "B", "width": 3840, "height": 2160, "transform": 0, "scale": 1.5}]
+        self.assertEqual(self.fx._screen_sizes(), {"A": (1440, 2560), "B": (2560, 1440)})
+
+    def test_box_from_the_map(self):
+        f = os.path.join(self.tmp.name, "f.png")
+        field_map(f, (0.5, 0.25, 0.75, 0.75))
+        x0, y0, x1, y1, cx, cy = self.fx._subject_box(f)
+        self.assertAlmostEqual(x0, 0.5, delta=0.03)
+        self.assertAlmostEqual(x1, 0.75, delta=0.03)
+        self.assertAlmostEqual(cx, 0.625, delta=0.03)
+        self.assertAlmostEqual(cy, 0.5, delta=0.03)
+
+    def test_no_subject_in_the_map(self):
+        f = os.path.join(self.tmp.name, "f.png")
+        field_map(f, (0, 0, 0, 0))
+        self.assertIsNone(self.fx._subject_box(f))
+
+    def test_landscape_screen_on_a_matching_picture_shows_all_of_it(self):
+        self.assertEqual(self.fx._crop_rect(2560, 1440, 2560, 1440, (0.4, 0.2, 0.6, 0.8, 0.5, 0.5)), [0.0, 0.0, 1.0, 1.0])
+
+    def test_portrait_window_follows_a_subject_on_the_right(self):
+        x, y, w, h = self.fx._crop_rect(2560, 1440, 1440, 2560, (0.55, 0.1, 0.85, 0.95, 0.7, 0.5))
+        self.assertAlmostEqual(w, 0.3164, places=3)             # 1440 of the 4551 px the picture is drawn at
+        self.assertEqual((y, h), (0.0, 1.0))
+        self.assertAlmostEqual(x + w / 2, 0.70, delta=0.002)    # centred on the box
+
+    def test_window_stays_inside_the_picture(self):
+        right = self.fx._crop_rect(2560, 1440, 1440, 2560, (0.9, 0.1, 1.0, 0.9, 0.96, 0.5))
+        left = self.fx._crop_rect(2560, 1440, 1440, 2560, (0.0, 0.1, 0.1, 0.9, 0.04, 0.5))
+        self.assertAlmostEqual(right[0] + right[2], 1.0, places=3)
+        self.assertEqual(left[0], 0.0)
+
+    def test_a_subject_wider_than_the_window_gets_its_mass(self):
+        x, _, w, _ = self.fx._crop_rect(2560, 1440, 1440, 2560, (0.05, 0.1, 0.95, 0.9, 0.3, 0.5))
+        self.assertAlmostEqual(x + w / 2, 0.3, delta=0.002)
+
+    def test_taller_screen_slides_vertically_on_a_tall_picture(self):
+        x, y, w, h = self.fx._crop_rect(1440, 2560, 2560, 1440, (0.1, 0.62, 0.9, 0.9, 0.5, 0.7))
+        self.assertEqual((x, w), (0.0, 1.0))
+        self.assertAlmostEqual(y + h / 2, 0.76, delta=0.002)    # the box fits: centred on it, not on the mass
+
+    def test_rect_is_on_whole_pixels_of_the_picture_as_drawn(self):
+        x, _, w, _ = self.fx._crop_rect(2560, 1440, 1440, 2560, (0.31, 0.1, 0.52, 0.9, 0.4, 0.5))
+        self.assertAlmostEqual(x * 4551, round(x * 4551), places=6)
+
+    def test_crops_for_every_screen(self):
+        from PIL import Image
+        img, f = os.path.join(self.tmp.name, "i.png"), os.path.join(self.tmp.name, "f.png")
+        Image.new("RGB", (256, 144)).save(img)
+        field_map(f, (0.6, 0.1, 0.9, 0.95))
+        crops = self.fx._subject_crops(img, f)
+        self.assertEqual(sorted(crops), ["DP-1", "DP-3"])
+        self.assertEqual(crops["DP-3"], [0.0, 0.0, 1.0, 1.0])
+        self.assertGreater(crops["DP-1"][0], 0.4)
+
+    def test_crops_fall_back_to_none(self):
+        self.assertIsNone(self.fx._subject_crops("/missing.png", "/missing-map.png"))
+
+    def test_crops_file_round_trip(self):
+        self.fx._write_crops("/p.png", {"DP-1": [0.5, 0.0, 0.3, 1.0], "DP-9": [0, 0, 1, 1]})
+        path, rects = self.fx._read_crops()
+        self.assertEqual(path, "/p.png")
+        self.assertEqual(rects, {"DP-1": [0.5, 0.0, 0.3, 1.0]})      # a screen that is not there is left out
+        with open(self.fx.CROPS_FILE) as f:
+            self.assertEqual(json.load(f)["screens"]["DP-1"]["size"], [1440, 2560])
+        self.fx._write_crops("/q.png", None)
+        self.assertEqual(self.fx._read_crops(), ("/q.png", {}))
+
+    def test_no_crops_file(self):
+        self.assertEqual(self.fx._read_crops(), ("", {}))
 
 
 if __name__ == "__main__":

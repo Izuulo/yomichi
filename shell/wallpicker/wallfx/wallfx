@@ -42,7 +42,9 @@ arrives. That "when" is a map; this script makes the maps.
   starts the video, and Caelestia stops drawing its picture (`wallpaper
   videoOn`). A Wallpaper Engine scene (--extra '{"_we": ID}', FILE = a still
   to fall back on) does the same on its Workshop preview. No maps, or
-  anything unexpected, is a plain change.
+  anything unexpected, is a plain change. A plain picture is also given a window per screen on
+  the subject (crops, see `_crop_rect`): passed to the transition in EXTRA and to Caelestia in
+  its crops.json, so both draw the same part of the picture.
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -52,6 +54,7 @@ import hashlib
 import heapq
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -772,14 +775,191 @@ def caelestia_set(img, extra=None):
     return ok and bool(r) and r.returncode == 0
 
 
+def _we_assets():
+    """Wallpaper Engine's assets folder (skwd-wall's setting, else Steam's usual place)."""
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("steamWeAssets")
+        if p and os.path.isdir(os.path.expanduser(p)):
+            return os.path.expanduser(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    p = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "common", "wallpaper_engine", "assets")
+    return p if os.path.isdir(p) else None
+
+
+def _scene_render(we_id):
+    """The scene as it is drawn on a screen: one frame, at the size of the biggest landscape screen (cached per
+    scene and size). The Workshop preview is a thumbnail the author cropped, so it often shows a different part of the
+    scene than the screen does; an outline drawn on it jumps when the real scene takes over. None if it can't be done.
+    Runs linux-wallpaperengine in a throwaway window (hyprland.lua keeps it invisible) and stops it once it has saved."""
+    if not str(we_id).isdigit():
+        return None
+    mons = _monitors()
+    land = [m for m in mons if not m.get("transform", 0) % 2]
+    big = max(land or mons, key=lambda m: m.get("width", 0) * m.get("height", 0), default=None)
+    w, h = (int(big["width"]), int(big["height"])) if big else (1920, 1080)
+    if (big or {}).get("transform", 0) % 2:
+        w, h = h, w
+    out = os.path.join(CACHE, "scene", f"{we_id}-{w}x{h}.png")
+    if os.path.isfile(out) and os.path.getsize(out) > 1000:
+        return out
+    assets = _we_assets()
+    exe = shutil.which("linux-wallpaperengine")
+    if not assets or not exe:
+        return None
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".part.png"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    p = subprocess.Popen([exe, "--silent", "--no-audio-processing", "--disable-mouse", "--assets-dir", assets,
+                          "--window", f"0x0x{w}x{h}", "--scaling", "fill", "--clamp", "border",   # as skwd-daemon runs it
+                          "--screenshot", tmp, "--screenshot-delay", "5", str(we_id)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ok = False
+    try:
+        end = time.time() + 12
+        last = -1
+        while time.time() < end and p.poll() is None:
+            time.sleep(0.1)
+            size = os.path.getsize(tmp) if os.path.exists(tmp) else -1
+            if size > 1000 and size == last:      # written, and no longer growing
+                ok = True
+                break
+            last = size
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    if ok:
+        os.replace(tmp, out)
+        return out
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    return None
+
+
 def _scene_still(we_id, fallback):
-    """A scene's still: its Workshop preview (a gif's first frame), else FALLBACK (the strip's thumbnail)."""
+    """A scene's still: a render of the scene as the screen draws it, else its Workshop preview (a gif's first
+    frame), else FALLBACK (the strip's thumbnail)."""
+    rendered = _scene_render(we_id)
+    if rendered:
+        return rendered
     still = _we_preview(we_id)
     if still and still.lower().endswith(".gif"):
         still = frame(still)
     if not still and fallback and os.path.isfile(fallback):
         still = os.path.realpath(fallback)
     return still
+
+
+# ───────────────────────── subject-aware crops ─────────────────────────
+#
+# A wallpaper is cover-cropped to each screen. Centred, a portrait screen shows a middle strip of a landscape picture and can
+# cut its subject off. Here every screen gets its own window, placed on the subject (the cut-out the outline is drawn from).
+# The window is a rect [x, y, w, h] in the picture's own 0..1 space. The transition (WallpaperFx.qml) and Caelestia
+# (Wallpaper.qml, through CROPS_FILE) draw exactly that rect, so the hand-over shows the same pixels.
+
+CROPS_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"),
+                          "caelestia", "wallpaper", "crops.json")
+
+
+def _subject_box(field):
+    """(x0, y0, x1, y1, cx, cy) of the subject in 0..1, from the outline map FIELD (its blue channel is the signed distance
+    to the silhouette: below the middle = inside). The box ignores the outer 1 % of the subject's mass on each side, so a
+    stray speck does not stretch it; (cx, cy) is its centre of mass. None if the map holds no subject."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(field) as im:
+        a = np.asarray(im.convert("RGB"))[..., 2] < 128
+    if a.sum() < 16:
+        return None
+    h, w = a.shape
+
+    def span(profile, n):
+        c = np.cumsum(profile) / profile.sum()
+        lo, hi = int(np.searchsorted(c, 0.01)), int(np.searchsorted(c, 0.99))
+        return lo / n, (hi + 1) / n
+
+    x0, x1 = span(a.sum(0).astype(float), w)
+    y0, y1 = span(a.sum(1).astype(float), h)
+    ys, xs = np.nonzero(a)
+    return x0, y0, x1, y1, (float(xs.mean()) + 0.5) / w, (float(ys.mean()) + 0.5) / h
+
+
+def _crop_rect(iw, ih, sw, sh, box):
+    """The part of an IW x IH picture a SW x SH screen shows, as [x, y, w, h] in 0..1: the cover crop, slid along the axis
+    it has room on so the subject BOX is in it (centred on the box, or on the subject's mass when the box is wider than the
+    window), and never outside the picture. Snapped to whole pixels of the picture as drawn on the screen (so the
+    transition and Caelestia sample the same texels)."""
+    s = max(sw / iw, sh / ih)
+    cw, ch = max(round(iw * s), 1), max(round(ih * s), 1)          # the picture as drawn, covering the screen
+    w, h = min(sw / cw, 1.0), min(sh / ch, 1.0)
+    x0, y0, x1, y1, mx, my = box
+
+    def place(win, lo, hi, mass, n):
+        if win >= 1.0:
+            return 0.0
+        centre = (lo + hi) / 2 if hi - lo <= win else mass
+        start = min(max(centre - win / 2, 0.0), 1.0 - win)
+        return round(start * n) / n                                  # whole pixels
+
+    x, y = place(w, x0, x1, mx, cw), place(h, y0, y1, my, ch)
+    return [x, y, w, h]
+
+
+def _screen_sizes():
+    """{output: (w, h)} in logical pixels as the screen is drawn (rotation and scale applied)."""
+    out = {}
+    for m in _monitors():
+        name, w, h = m.get("name"), m.get("width"), m.get("height")
+        if not (name and w and h):
+            continue
+        if m.get("transform", 0) % 2:
+            w, h = h, w
+        scale = float(m.get("scale") or 1) or 1.0
+        out[name] = (round(w / scale), round(h / scale))
+    return out
+
+
+def _subject_crops(img, field):
+    """{output: rect} for the still IMG whose outline map is FIELD, or None (nothing sensible: the old centred crop stays)."""
+    try:
+        from PIL import Image
+        box = _subject_box(field)
+        sizes = _screen_sizes()
+        if not box or not sizes:
+            return None
+        with Image.open(img) as im:
+            iw, ih = im.size
+        return {n: _crop_rect(iw, ih, w, h, box) for n, (w, h) in sizes.items()}
+    except Exception:
+        return None
+
+
+def _read_crops():
+    """(path, {output: rect}) of what Caelestia's picture was last drawn with; ("", {}) if there is none."""
+    try:
+        with open(CROPS_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d.get("path") or "", {n: v["rect"] for n, v in (d.get("screens") or {}).items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "", {}
+
+
+def _write_crops(img, crops):
+    """Tell Caelestia how to crop IMG on each screen (Wallpaper.qml reads this when it draws IMG). An empty CROPS
+    makes it forget: a centred crop again."""
+    sizes = _screen_sizes()
+    try:
+        os.makedirs(os.path.dirname(CROPS_FILE), exist_ok=True)
+        with open(CROPS_FILE, "w", encoding="utf-8") as f:
+            json.dump({"path": img, "screens": {n: {"rect": r, "size": list(sizes[n])}
+                                                for n, r in (crops or {}).items() if n in sizes}}, f)
+    except OSError:
+        pass
 
 
 def _caelestia_apply(img, outputs, extra=None):
@@ -813,7 +993,17 @@ def _caelestia_apply(img, outputs, extra=None):
     kind, field, line = choice
     ember, ink = colors(img)
     olds = {n: old for n in names}
+    # Each screen gets its own window on the picture, placed on the subject. Only a plain still: a video's player and an
+    # Engine scene's renderer both cover-crop centred and can't be told otherwise.
+    crops = None if (we or fx_extra.get("_video")) else _subject_crops(img, field)
+    was_path, was = _read_crops()
+    if crops:
+        fx_extra["_crops"] = crops
+    if was and was_path == old:
+        fx_extra["_oldCrops"] = was          # what the old picture is drawn with now: the transition starts from that
+    _write_crops(img, crops)                 # before the transition ends: Caelestia reads it when it switches
     if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
+        _write_crops(img, None)
         return _caelestia_plain(img, fx_extra)
     return 0
 
