@@ -19,7 +19,8 @@ FocusScope {
     readonly property real k: api ? api.textScale : 1
     readonly property var tk: api ? api.provider("tankobon") : null
     readonly property string bin: tk ? tk.bin : "tankobon-query"
-    readonly property color green: "#46c86e"   // Tankobon's done tick
+    readonly property bool lightScheme: c.surface !== undefined && Qt.color(c.surface).hslLightness > 0.5
+    readonly property color green: lightScheme ? "#1e8a45" : "#46c86e"   // Tankobon's done tick, darker on a light scheme
     implicitWidth: 1100
     implicitHeight: 640
 
