@@ -25,6 +25,27 @@ esac
 USAGE="usage: theme-mode [mono|wallpaper|toggle|status] | mode [light|dark|toggle|status] | --wallpaper [status|auto on|off|toggle|status] | wooting [on|off|toggle|status]"
 if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/dev/null 2>&1; then
     scheme_mode() { caelestia scheme get 2>/dev/null | sed -n 's/^ *Mode: *//p' | head -1; }
+    # `caelestia scheme set` rewrites ~/.config/hypr/scheme/current.lua, and Hyprland's autoreload then reloads the whole
+    # config: every window replays its open animation and a running screen recording stops. So hold autoreload off while
+    # it writes, re-run only the Caelestia modules that read the scheme colours (borders, shadow, group bar, background)
+    # and put autoreload back. Without that Hyprland (not Caelestia's Lua config) it is a plain `caelestia scheme set`.
+    scheme_set() {
+        local held=0 rc=0
+        if command -v hyprctl >/dev/null 2>&1 \
+           && [ "$(hyprctl getoption misc:disable_autoreload 2>/dev/null | awk '/^bool:/{print $2}')" = false ] \
+           && hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })' >/dev/null 2>&1; then
+            held=1
+        fi
+        caelestia scheme set "$@" >/dev/null 2>&1 || rc=$?
+        if [ "$held" = 1 ]; then
+            sleep 1   # let the file watcher see the write while autoreload is still off
+            hyprctl eval 'local m = { "scheme.current", "variables", "hyprland.general", "hyprland.decoration", "hyprland.group", "hyprland.misc" }
+                for _, n in ipairs(m) do package.loaded[n] = nil end
+                for i = 3, #m do pcall(require, m[i]) end' >/dev/null 2>&1 || true
+            hyprctl eval 'hl.config({ misc = { disable_autoreload = false } })' >/dev/null 2>&1 || true
+        fi
+        return $rc
+    }
     shell_json="$HOME/.config/caelestia/shell.json"
     auto_state() { grep -q '"smartScheme": *false' "$shell_json" 2>/dev/null && echo off || echo on; }
     # light/dark: `mode …`, or the bare words
@@ -44,7 +65,7 @@ if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/d
                 status) echo "$cm"; exit 0 ;;
                 *) echo "$USAGE" >&2; exit 2 ;;
             esac
-            caelestia scheme set -m "$nm" >/dev/null 2>&1 || { echo "caelestia scheme set failed" >&2; exit 1; }
+            scheme_set -m "$nm" || { echo "caelestia scheme set failed" >&2; exit 1; }
             msg="${nm^} mode"
             [ "$(auto_state)" = on ] && msg="$msg (a wallpaper change can switch it; \`tm --wallpaper auto off\` stops that)"
             notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
@@ -91,7 +112,7 @@ if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/d
     esac
     [ "$new" = mono ] && variant=monochrome || variant=tonalspot
     keep=$(scheme_mode); [ -n "$keep" ] || keep=dark   # mono/wallpaper never flips light/dark
-    caelestia scheme set -n dynamic -v "$variant" -m "$keep"
+    scheme_set -n dynamic -v "$variant" -m "$keep" || { echo "caelestia scheme set failed" >&2; exit 1; }
     [ "$new" = mono ] && msg="Monochrome (white on dark)" || msg="Following the wallpaper colour"
     notify-send -a Theme "Theme" "$msg" 2>/dev/null || true
     echo "theme: $new"
