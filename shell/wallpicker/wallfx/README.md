@@ -23,6 +23,15 @@ which draw exactly that rect, so the hand-over shows the same pixels. Videos and
 scenes keep the centred crop: their players cover-crop centred and can't be offset. Anything
 missing (no map, other picture) falls back to the centred crop.
 
+Windows (Caelestia target): `wallfx apply` first slides every window away (each monitor switches to an empty
+workspace; the switch borrows the special workspace's animation, like the picker's HyprWindowHider), plays the
+transition on the bare wallpaper, and slides them back when it has played. A detached watcher does the
+bringing back and follows the fx instance's phase (`$XDG_RUNTIME_DIR/skwd-wallfx.state`), so a failed or slow
+apply can't strand them: a plain change restores at once, a dead apply after 4 s, anything else after 2 min.
+By hand: `wallfx windows-show` (the spec is kept in `~/.cache/wallfx/hidden-windows`). Off:
+`WALLFX_HIDE_WINDOWS=0`. Nothing is hidden when no window is showing. The yomichi picker keeps its own
+`waitForTransition` setting.
+
 How it fits: `DaemonClient.applyStatic` / `applyVideo` run `wallfx apply FILE [OUTPUTS]` instead
 of calling the daemon. The helper makes the maps, asks the `skwd-wallfx` Quickshell instance
 (started if it isn't running) to play it, and that instance swaps awww underneath

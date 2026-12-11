@@ -4,7 +4,9 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,9 +54,11 @@ class CaelestiaTarget(unittest.TestCase):
         fx._ensure_awww = lambda: self.calls.append(("awww",)) or True
         fx._clear_covers = lambda *a, **k: self.calls.append(("covers",))
         os.environ["WALLFX_TARGET"] = "caelestia"
+        os.environ["WALLFX_HIDE_WINDOWS"] = "0"      # the real desktop's windows are never touched by a test
 
     def tearDown(self):
         os.environ.pop("WALLFX_TARGET", None)
+        os.environ.pop("WALLFX_HIDE_WINDOWS", None)
         self.tmp.cleanup()
 
     def kinds(self):
@@ -310,6 +314,120 @@ class SubjectCrops(unittest.TestCase):
 
     def test_no_crops_file(self):
         self.assertEqual(self.fx._read_crops(), ("", {}))
+
+
+class WindowsAway(unittest.TestCase):
+    """The windows slide away before the transition and come back after it (Hyprland and the fx instance are stubbed)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = fx = load()
+        fx.CACHE = self.tmp.name
+        fx.HIDDEN = os.path.join(self.tmp.name, "hidden-windows")
+        fx.STATE = os.path.join(self.tmp.name, "state")
+        self.lua = []
+        self.reply = "DP-3=2=91 DP-1=1=92"
+        fx._hypr_lua = lambda code: self.lua.append(code) or self.reply
+        fx._slide_lua = lambda: ("BEFORE ", "AFTER ")
+        fx._windows_showing = lambda outputs: True
+        os.environ.pop("WALLFX_HIDE_WINDOWS", None)
+        self._clock = (time.sleep, time.monotonic)         # some tests fake the clock: `time` is shared with everything
+
+    def tearDown(self):
+        time.sleep, time.monotonic = self._clock
+        os.environ.pop("WALLFX_HIDE_WINDOWS", None)
+        self.tmp.cleanup()
+
+    def test_hide_slides_every_monitor_to_an_empty_workspace(self):
+        self.assertEqual(self.fx._windows_hide(), "DP-3=2=91 DP-1=1=92")
+        lua = self.lua[0]
+        self.assertTrue(lua.startswith("BEFORE ") and "AFTER " in lua)      # borrows the slide, then gives it back
+        self.assertIn("set_workspace(id)", lua)
+        with open(self.fx.HIDDEN) as f:
+            self.assertEqual(f.read(), "DP-3=2=91 DP-1=1=92")                # kept, so a crash can be undone by hand
+
+    def test_nothing_showing_hides_nothing(self):
+        self.fx._windows_showing = lambda outputs: False
+        self.assertEqual(self.fx._windows_hide(), "")
+        self.assertEqual(self.lua, [])
+
+    def test_off_switch(self):
+        os.environ["WALLFX_HIDE_WINDOWS"] = "0"
+        self.assertIsNone(self.fx._windows_hide())
+        self.assertEqual(self.lua, [])
+
+    def test_hyprland_failure_is_not_fatal(self):
+        self.fx._hypr_lua = lambda code: None
+        self.assertIsNone(self.fx._windows_hide())
+        self.assertFalse(os.path.exists(self.fx.HIDDEN))
+
+    def test_garbage_in_the_reply_is_dropped(self):
+        self.reply = 'DP-3=2=91 x";os.exit()=1=2 junk'
+        self.assertEqual(self.fx._windows_hide(), "DP-3=2=91")
+
+    def test_show_puts_each_monitor_back_the_focused_one_last(self):
+        self.fx._windows_show("DP-3=2=91 DP-1=1=92")
+        lua = self.lua[0]
+        self.assertLess(lua.index('"DP-1"'), lua.index('"DP-3"'))
+        self.assertIn("id == 91 then m:set_workspace(2)", lua)               # only if it is still on the empty one
+        self.assertIn("id == 92 then m:set_workspace(1)", lua)
+
+    def test_show_forgets_the_spec(self):
+        self.fx._windows_hide()
+        self.fx._windows_show()                                              # no argument: from the kept file
+        self.assertFalse(os.path.exists(self.fx.HIDDEN))
+        self.assertIn("set_workspace(2)", self.lua[-1])
+        self.lua.clear()
+        self.fx._windows_show()                                              # again: nothing to do
+        self.assertEqual(self.lua, [])
+
+    def test_watcher_waits_for_the_transition_to_end(self):
+        seq = iter(["preparing", "loading", "run", "run", "fadeout"])
+        self.fx._read_state = lambda: next(seq)
+        self.fx.time.sleep = lambda s: None
+        self.fx._windows_watch("DP-3=2=91", str(os.getpid()))
+        self.assertIn("set_workspace(2)", self.lua[0])
+        self.assertEqual(list(seq), [])                                      # it read right up to the end phase
+
+    def test_watcher_ignores_an_idle_that_is_left_over(self):
+        states = ["idle", "preparing", "idle", "loading", "run", "idle"]
+        seq = iter(states)
+        self.fx._read_state = lambda: next(seq)
+        self.fx.time.sleep = lambda s: None
+        self.fx._windows_watch("DP-3=2=91", str(os.getpid()))
+        self.assertEqual(list(seq), [])                                      # not before a transition had begun
+
+    def test_watcher_restores_on_a_plain_change(self):
+        self.fx._read_state = lambda: "skip"
+        self.fx._windows_watch("DP-3=2=91", str(os.getpid()))
+        self.assertEqual(len(self.lua), 1)
+
+    def test_watcher_restores_when_apply_died_without_a_transition(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        clock = iter(x * 0.5 for x in range(1000))
+        self.fx.time.monotonic = lambda: next(clock)
+        self.fx.time.sleep = lambda s: None
+        self.fx._read_state = lambda: "preparing"
+        self.fx._windows_watch("DP-3=2=91", str(dead.pid))
+        self.assertEqual(len(self.lua), 1)
+
+    def test_apply_hides_before_it_plays_and_waits_for_the_slide(self):
+        calls = []
+        fx = self.fx
+        new = os.path.join(self.tmp.name, "new.png")
+        open(new, "wb").close()
+        fx._windows_away = lambda: calls.append("hide") or 100.0
+        fx._wait_slide = lambda at: calls.append(("wait", at))
+        fx._play = lambda args: calls.append("play") or True
+        fx.choose = lambda img, wait=True: ("perfil", "/m.png", "/l.png")
+        fx.colors = lambda img: ("#ff0000", "#ffffff")
+        fx.caelestia_ipc = lambda *a: type("R", (), {"returncode": 0, "stdout": ""})()
+        fx._monitors = lambda: [{"name": "DP-3"}]
+        fx._write_crops = lambda *a: None
+        fx._read_crops = lambda: ("", {})
+        fx._caelestia_apply(new, [], {})
+        self.assertEqual(calls, ["hide", ("wait", 100.0), "play"])
 
 
 if __name__ == "__main__":

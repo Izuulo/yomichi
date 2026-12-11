@@ -44,7 +44,10 @@ arrives. That "when" is a map; this script makes the maps.
   to fall back on) does the same on its Workshop preview. No maps, or
   anything unexpected, is a plain change. A plain picture is also given a window per screen on
   the subject (crops, see `_crop_rect`): passed to the transition in EXTRA and to Caelestia in
-  its crops.json, so both draw the same part of the picture.
+  its crops.json, so both draw the same part of the picture. The windows slide away first and come back
+  when it has played (`_windows_away`; WALLFX_HIDE_WINDOWS=0 turns that off).
+    wallfx windows-show [SPEC]     bring back windows a change slid away (normally automatic; the spec is kept in
+                                   ~/.cache/wallfx/hidden-windows)
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -54,6 +57,7 @@ import hashlib
 import heapq
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -855,6 +859,178 @@ def _scene_still(we_id, fallback):
     return still
 
 
+# ───────────────────────── windows out of the way ─────────────────────────
+#
+# Under Caelestia nothing hides the windows, so the transition would play behind them. `apply` slides every window away (each
+# monitor switches to an empty workspace; the switch borrows the special workspace's animation, so the windows leave like a
+# scratchpad does, the same trick as the picker's HyprWindowHider), plays the transition on the bare wallpaper, and brings them
+# back. A detached watcher does the bringing back: it follows the fx instance's phase (STATE) and is the only thing that has to
+# work, so a failed or slow apply can never leave the desktop empty. `wallfx windows-show` does it by hand.
+# Off: WALLFX_HIDE_WINDOWS=0.
+
+HIDDEN = os.path.join(CACHE, "hidden-windows")     # "DP-3=2=91 DP-1=1=92": monitor=its workspace=the empty one it is on
+SLIDE = 0.5                                        # s: how long a slide takes (the animation is ~0.4 s)
+
+
+def _hypr_lua(code):
+    """The result of running Lua in Hyprland (`hyprctl repl`), or None if it failed."""
+    try:
+        r = subprocess.run(["hyprctl", "repl", code], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _anim_spec(leaf, a):
+    """`hyprctl animations -j` entry -> hl.animation spec literal, or "" if unusable."""
+    if not a or not re.fullmatch(r"[\w:.-]*", a.get("bezier") or "") or not re.fullmatch(r"[\w %.-]*", a.get("style") or ""):
+        return ""
+    bez = a.get("bezier") or ""
+    curve = f'spring = "{bez[7:]}"' if bez.startswith("spring:") else (f'bezier = "{bez}"' if bez else "")
+    return ("{ leaf = \"%s\", enabled = %s%s%s%s }" % (
+        leaf, "true" if a.get("enabled") else "false",
+        f", speed = {a['speed']}" if a.get("speed", 0) > 0 else "",
+        f", {curve}" if curve else "",
+        f', style = "{a["style"]}"' if a.get("style") else ""))
+
+
+def _slide_lua():
+    """(before, after): Lua that makes the workspace switch slide like the special workspace does, and puts the user's own
+    workspaces animation back once it has settled. Shares `skwd_ws_base` and its timers with the picker's hider, which
+    does the same, so the two never fight over the original."""
+    try:
+        listing = json.loads(subprocess.run(["hyprctl", "animations", "-j"], capture_output=True, text=True,
+                                            timeout=5).stdout)[0]
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return "", ""
+    get = {a.get("name"): a for a in listing}
+    ws, sp = get.get("workspaces"), get.get("specialWorkspace")
+    orig, borrowed = _anim_spec("workspaces", ws), _anim_spec("workspaces", sp) if sp else ""
+    if not borrowed:
+        return "", ""
+    # the base is only (re)taken from a reading that differs from the borrowed curve: during a previous switch, workspaces
+    # holds the borrowed one and must never be saved as the original
+    base = f"skwd_ws_base = {orig} " if orig and (ws.get("bezier") or "") != (sp.get("bezier") or "") else ""
+    before = (base + "if skwd_ws_base ~= nil then if skwd_ws_timer then skwd_ws_timer:set_enabled(false) end "
+              "if skwd_ws_timer2 then skwd_ws_timer2:set_enabled(false) end "
+              f"hl.animation({borrowed}) end ")
+    after = ("if skwd_ws_base ~= nil then "
+             f"local mid = {borrowed} mid.style = skwd_ws_base.style "
+             "skwd_ws_timer2 = hl.timer(function() hl.animation(mid) end, { timeout = 50, type = \"oneshot\" }) "
+             "skwd_ws_timer = hl.timer(function() hl.animation(skwd_ws_base) end, { timeout = 1200, type = \"oneshot\" }) end ")
+    return before, after
+
+
+def _windows_hide():
+    """Slide every window away. Returns the spec to bring them back ("" if nothing was hidden, None if it failed) and
+    waits for nothing: the caller waits (SLIDE) when it has something else to do meanwhile."""
+    if os.environ.get("WALLFX_HIDE_WINDOWS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    if not _windows_showing([]):
+        return ""
+    before, after = _slide_lua()
+    out = _hypr_lua(
+        before + "local used = {} for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end "
+        "local act = hl.get_active_monitor() local mons = {} "
+        "for _, m in ipairs(hl.get_monitors()) do "
+        "if act and m.name == act.name then table.insert(mons, 1, m) else mons[#mons + 1] = m end end "
+        "local id, out = 91, {} "
+        "for _, m in ipairs(mons) do local cur = m.active_workspace and m.active_workspace.id "
+        "if cur and cur > 0 and (m.active_workspace.windows or 0) > 0 then "
+        "while used[id] do id = id + 1 end used[id] = true "
+        "out[#out + 1] = m.name .. \"=\" .. cur .. \"=\" .. id m:set_workspace(id) end end "
+        + after + "return table.concat(out, \" \")")
+    if out is None:
+        return None
+    spec = " ".join(p for p in out.split() if _HIDE_PART.fullmatch(p))
+    if spec:
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            with open(HIDDEN, "w", encoding="utf-8") as f:
+                f.write(spec)
+        except OSError:
+            pass
+    return spec
+
+
+def _windows_show(spec=None):
+    """Bring the windows back (the focused monitor last, as the picker does). Idempotent: a monitor is only switched back
+    if it is still on the empty workspace, so the watcher and a manual call never fight."""
+    if spec is None:
+        try:
+            with open(HIDDEN, encoding="utf-8") as f:
+                spec = f.read()
+        except OSError:
+            return True
+    parts = [p for p in (spec or "").split() if _HIDE_PART.fullmatch(p)]
+    try:
+        if parts:
+            before, after = _slide_lua()
+            lua = before
+            for p in reversed(parts):
+                mon, orig, tmp = p.split("=")
+                lua += ('do local m = hl.get_monitor("%s") if m and m.active_workspace and m.active_workspace.id == %s '
+                        'then m:set_workspace(%s) end end ' % (mon, tmp, orig))
+            _hypr_lua(lua + after + "return 1")
+    finally:
+        try:
+            os.remove(HIDDEN)
+        except OSError:
+            pass
+    return True
+
+
+_HIDE_PART = re.compile(r"[^=\s\"]+=\d+=\d+")
+
+
+def _read_state():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _windows_watch(spec, pid):
+    """Detached: wait until the transition has played, then bring the windows back. PID is the `apply` that started it:
+    if that is gone and no transition ever began, or after a long while, they come back anyway."""
+    t0 = time.monotonic()
+    seen = False
+    gone = None
+    while time.monotonic() - t0 < 120:
+        st = _read_state()
+        if st in ("loading", "run", "held"):
+            seen = True
+        if (seen and st in ("fadeout", "idle")) or st == "skip":
+            break
+        try:
+            os.kill(int(pid), 0)
+        except (OSError, ValueError):
+            gone = gone or time.monotonic()
+            if not seen and time.monotonic() - gone > 4:
+                break
+        time.sleep(0.05)
+    _windows_show(spec)
+
+
+def _windows_away():
+    """Hide the windows and leave a watcher to bring them back. Returns when they were hidden (monotonic) or None."""
+    spec = _windows_hide()
+    if not spec:
+        return None
+    at = time.monotonic()
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "windows-watch", spec, str(os.getpid())],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return at
+
+
+def _wait_slide(at):
+    """The windows have been sliding since AT: wait for the slide to finish, so the transition starts on a bare wallpaper."""
+    if at is not None:
+        time.sleep(max(0.0, at + SLIDE - time.monotonic()))
+
+
 # ───────────────────────── subject-aware crops ─────────────────────────
 #
 # A wallpaper is cover-cropped to each screen. Centred, a portrait screen shows a middle strip of a landscape picture and can
@@ -965,6 +1141,8 @@ def _write_crops(img, crops):
 def _caelestia_apply(img, outputs, extra=None):
     """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
     fx_extra = {"_target": "caelestia"}
+    # The windows slide away first (while the maps and a scene's still are made), and come back when it has played.
+    away = _windows_away()
     we = (extra or {}).get("_we")
     if we:
         fx_extra["_we"] = str(we)
@@ -1002,6 +1180,7 @@ def _caelestia_apply(img, outputs, extra=None):
     if was and was_path == old:
         fx_extra["_oldCrops"] = was          # what the old picture is drawn with now: the transition starts from that
     _write_crops(img, crops)                 # before the transition ends: Caelestia reads it when it switches
+    _wait_slide(away)
     if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
         _write_crops(img, None)
         return _caelestia_plain(img, fx_extra)
@@ -1089,6 +1268,11 @@ def main(argv):
             finally:
                 os._exit(0)
         return code
+    if cmd == "windows-watch":
+        _windows_watch(rest[0] if rest else "", rest[1] if len(rest) > 1 else "0")
+        return 0
+    if cmd == "windows-show":
+        return 0 if _windows_show(rest[0] if rest else None) else 1
     if cmd == "daemon-apply":
         # the fx instance calls this while it still covers the screen: a scene / video the
         # transition started from goes now, out of sight
