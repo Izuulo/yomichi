@@ -147,8 +147,13 @@ vec3 outline(vec2 uv) {
     vec2 cuv = (floor(uv * grid) + 0.5) / grid;
 
     // The character fills in from its outline...
-    float Ti = escena((t - 0.32) / 0.32) * 1.02 - 0.01;   // once the line is (almost) drawn
-    vec3 cIn = texture(fieldTex, newUv(cuv, zCh)).g <= Ti ? texture(newTex, newUv(uv, zCh)).rgb : st;
+    // It starts while the line is still finishing (0.22, not after it at 0.32): the line eases to a stop and the fill
+    // eases in, and with no overlap the whole picture stood still for ~150 ms, then the fill burst in (the "jump").
+    // The depth is 8-bit, so its first level (thousands of cells right on the outline) flipped in one frame; a per-cell
+    // jitter of 2 levels spreads that over a few frames.
+    float Ti = escena((t - 0.22) / 0.41) * 1.02 - 0.01;
+    float gIn = texture(fieldTex, newUv(cuv, zCh)).g + hash(floor(uv * grid)) * (2.0 / 255.0);
+    vec3 cIn = gIn <= Ti ? texture(newTex, newUv(uv, zCh)).rgb : st;
     // ...and then the world spreads out of it.
     float To = escena((t - 0.45) / 0.50) * 1.02 - 0.01;
     vec3 cOut = surface(newUv(cuv, zBg)) <= To ? texture(newTex, newUv(uv, zBg)).rgb : st;
