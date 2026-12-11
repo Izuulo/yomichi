@@ -11,6 +11,8 @@
 --   ws(n)     workspace for Super+n (yomichi: linked monitor pairs)
 --   step(dir) Ctrl+Super+←/→ and Super+scroll: next (1) / previous (-1) workspace (yomichi: no wrap, edge bounce)
 --   side      monitor for Super+B (the LG)
+--   launcher  command for tap Super / Super+Space (default: Spotlight's spotlight.sh; Caelestia opens its own drawer)
+--   clipboard command for Super+V (default: clipboard.sh, Spotlight's # prefix)
 return function(o)
     o = o or {}
     local here = (debug.getinfo(1, "S").source or ""):match("^@(.*)/[^/]+$") or (os.getenv("HOME") .. "/.config/hypr")
@@ -22,6 +24,8 @@ return function(o)
     local ws       = o.ws       or function(n) return n end
     local step     = o.step     or function(dir) hl.dispatch(hl.dsp.focus({ workspace = dir > 0 and "m+1" or "m-1" })) end
     local SIDE     = o.side     or "DP-1"
+    local launcher  = o.launcher
+    local clipboard = o.clipboard or (scripts .. "clipboard.sh")
     local exec = hl.dsp.exec_cmd
     local locked, rep = { locked = true }, { repeating = true }
     local function bind(keys, action, flags) pcall(hl.unbind, keys); hl.bind(keys, action, flags) end
@@ -34,11 +38,14 @@ return function(o)
         local text = f:read("*a"); f:close()
         for keys in text:gmatch('hl%.bind%("([^"]+)"') do pcall(hl.unbind, keys) end
     end
-    if not (f and pcall(dofile, sb)) then
+    if launcher then
+        bind("SUPER + SUPER_L", exec(launcher), { release = true })   -- tap Super: the launcher
+        bind("SUPER + Space",   exec(launcher))   -- launcher
+    elseif not (f and pcall(dofile, sb)) then
         bind("SUPER + SUPER_L", exec(scripts .. "spotlight.sh"), { release = true })   -- tap Super: Spotlight (rofi if its daemon is down)
         bind("SUPER + Space",   exec(scripts .. "spotlight.sh"))   -- Spotlight
     end
-    bind("SUPER + V", exec(scripts .. "clipboard.sh"))   -- clipboard history in Spotlight (fuzzel if its daemon is down)
+    bind("SUPER + V", exec(clipboard))   -- clipboard history in Spotlight (fuzzel if its daemon is down)
     bind("SUPER + T", exec(terminal))   -- terminal (kitty)
     bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim (LazyVim)
     bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))  -- music visualiser, toggle

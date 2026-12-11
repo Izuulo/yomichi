@@ -16,12 +16,14 @@ FocusScope {
         { keys: ["Enter"], text: "Run it" }, { keys: ["Esc"], text: "Back to the search" }
     ]
     readonly property string home: api ? api.home : ""
+    // Caelestia hosts Spotlight with flat icons: monochrome Material Symbols instead of the icon theme's coloured ones.
+    readonly property bool flat: api ? api.flatIcons === true : false
     readonly property var buttons: [
-        { label: "Lock", icon: "system-lock-screen", glyph: 0xF033E, argv: [home + "/.config/hypr/scripts/lock.sh"] },
-        { label: "Suspend", icon: "xfsm-suspend", glyph: 0xF0904, argv: ["systemctl", "suspend"] },
-        { label: "Log out", icon: "xfsm-logout", glyph: 0xF0343, argv: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
-        { label: "Reboot", icon: "xfsm-reboot", glyph: 0xF0709, argv: ["systemctl", "reboot"] },
-        { label: "Shut down", icon: "xfsm-shutdown", glyph: 0xF0425, argv: ["systemctl", "poweroff"] }
+        { label: "Lock", icon: "system-lock-screen", sym: "lock", glyph: 0xF033E, argv: [home + "/.config/hypr/scripts/lock.sh"] },
+        { label: "Suspend", icon: "xfsm-suspend", sym: "bedtime", glyph: 0xF0904, argv: ["systemctl", "suspend"] },
+        { label: "Log out", icon: "xfsm-logout", sym: "logout", glyph: 0xF0343, argv: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+        { label: "Reboot", icon: "xfsm-reboot", sym: "restart_alt", glyph: 0xF0709, argv: ["systemctl", "reboot"] },
+        { label: "Shut down", icon: "xfsm-shutdown", sym: "power_settings_new", glyph: 0xF0425, argv: ["systemctl", "poweroff"] }
     ]
     // Safety: these buttons lock, log out or power off. A held Enter (key repeat) or a double-click
     // on the "Open Power" result must not fall through into the face, so nothing runs until the
@@ -56,9 +58,11 @@ FocusScope {
                 radius: 14
                 // Selection is a light tint plus an outline, not a solid primary fill: icon themes like
                 // WhiteSur-dark draw white icons, which vanish on a white (primary) button.
-                color: on ? Qt.alpha(face.c.on_surface, 0.16) : Qt.alpha(face.c.surface_container_high, 0.7)
-                border.width: on ? 1.5 : 0
-                border.color: Qt.alpha(face.c.on_surface, 0.45)
+                // Flat style: wireframe buttons, see-through like the rest of the window; the selected one gets the accent outline.
+                color: face.flat ? (on ? Qt.alpha(face.c.primary, 0.1) : "transparent")
+                    : on ? Qt.alpha(face.c.on_surface, 0.16) : Qt.alpha(face.c.surface_container_high, 0.7)
+                border.width: face.flat ? (on ? 2 : 1) : on ? 1.5 : 0
+                border.color: face.flat ? (on ? face.c.primary : Qt.alpha(face.c.on_surface, 0.28)) : Qt.alpha(face.c.on_surface, 0.45)
                 Column {
                     anchors.centerIn: parent
                     spacing: 8
@@ -68,10 +72,19 @@ FocusScope {
                         width: 48; height: 48
                         sourceSize: Qt.size(96, 96)
                         source: face.api ? face.api.icon(btn.modelData.icon) : ""
-                        visible: status === Image.Ready
+                        visible: !face.flat && status === Image.Ready
+                    }
+                    Text {   // flat style: one monochrome Material Symbol, the same weight on every button
+                        visible: face.flat
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: btn.modelData.sym
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 40
+                        font.weight: Font.Light
+                        color: btn.on ? face.c.primary : face.c.on_surface
                     }
                     Text {
-                        visible: !themed.visible
+                        visible: !face.flat && !themed.visible
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: String.fromCodePoint(btn.modelData.glyph)
                         font.family: face.api ? face.api.monoFont : ""
@@ -83,7 +96,7 @@ FocusScope {
                         text: btn.modelData.label
                         font.family: face.api ? face.api.font : ""
                         font.pixelSize: 13
-                        color: face.c.on_surface
+                        color: face.flat && btn.on ? face.c.primary : face.c.on_surface
                     }
                 }
                 Press {

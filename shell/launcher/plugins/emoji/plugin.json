@@ -1,0 +1,2 @@
+{ "id": "emoji", "name": "Emoji", "prefix": ";", "order": 36, "face": true, "prefixFace": true, "faceTitle": "Emoji",
+  "glyph": "󰞅", "hint": "Search emoji and symbols" }
