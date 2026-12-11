@@ -115,8 +115,9 @@ Item {
       }
       Text {
         text: !sw.swService ? ""
-          : sw.swService.loading ? "Loading…"
-          : resultsModel.count + " wallpapers" + (sw.swService.hasMore ? " · more below" : "")
+          : sw.swService.loading && resultsModel.count === 0 ? "Loading…"
+          : resultsModel.count + " wallpapers" + (sw.swService.loading ? " · updating…"
+                                                  : sw.swService.hasMore ? " · more below" : "")
         font.family: sw._font(); font.pixelSize: 11
         color: sw._fg(0.5)
       }
@@ -352,7 +353,8 @@ Item {
     }
 
     function _maybeMore() {
-      if (contentHeight > 0 && contentY + height >= contentHeight - cellHeight * 1.5
+      // fetch the next page while it's still ~1.5 screens away, so scrolling doesn't wait
+      if (contentHeight > 0 && contentY + height >= contentHeight - Math.max(cellHeight * 1.5, height * 1.5)
           && sw.swService && sw.swService.hasMore && !sw.swService.loading)
         sw.swService.loadMore()
     }
@@ -386,7 +388,7 @@ Item {
             color: sw.colors ? sw.colors.alpha(sw.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
             // soft pulse while the thumbnail is on its way
             SequentialAnimation on opacity {
-              running: img.status === Image.Loading || img._blank
+              running: img.status === Image.Loading || img._blank || (!!cell.wp && img.source.toString() === "")
               loops: Animation.Infinite
               alwaysRunToEnd: true
               NumberAnimation { to: 0.55; duration: 700; easing.type: Easing.InOutSine }
@@ -398,7 +400,8 @@ Item {
             anchors.fill: parent
             property bool _blank: false
             property int _tries: 0
-            source: cell.wp && !_blank ? cell.wp.previewUrl : ""
+            // the small on-disk copy (see SteamWorkshopService.thumbSource); "" while it's made
+            source: cell.wp && !_blank && sw.swService ? sw.swService.thumbSource(cell.wp.previewUrl) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize.width: 480

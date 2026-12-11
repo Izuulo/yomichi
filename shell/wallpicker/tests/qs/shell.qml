@@ -186,6 +186,51 @@ ShellRoot {
     check("steam", sw._buildUrl().indexOf("requiredtags[0]=Video") !== -1, "requiredType tag")
   }
 
+  // cached first page + on-disk thumbnails (no network, no helper process)
+  function testSteamCache(mk) {
+    var file = Quickshell.env("XDG_RUNTIME_DIR") + "/steam-browse.json"
+    var sw = mk()
+    if (!sw) return
+    sw._thumbsOff = false
+    sw.thumbs = { "https://a/1": "/c/one.jpg", "https://a/2": "" }
+    check("steamcache", sw.thumbSource("https://a/1") === "file:///c/one.jpg", "cached thumb -> file url")
+    check("steamcache", sw.thumbSource("https://a/2") === "https://a/2", "failed thumb -> preview url")
+    check("steamcache", sw.thumbSource("https://a/3") === "", "pending thumb -> empty")
+    check("steamcache", sw.thumbSource("") === "", "no url -> empty")
+    sw._thumbReady("https://a/3\t/c/three.jpg")
+    sw._thumbReady("garbage")
+    sw._commitThumbs()
+    check("steamcache", sw.thumbs["https://a/3"] === "/c/three.jpg" && sw.thumbs["https://a/1"] === "/c/one.jpg",
+          "helper line lands in thumbs")
+    sw._thumbsOff = true
+    check("steamcache", sw.thumbSource("https://a/9") === "https://a/9", "helper gone -> preview url")
+
+    sw._pageCachePath = file
+    sw.sorting = "new"
+    check("steamcache", sw._cachedPage() === null, "nothing cached yet")
+    sw.currentPage = 1
+    sw.lastPage = 5
+    sw._gotPage([{ id: "1", previewUrl: "https://a/1" }, { id: "2", previewUrl: "https://a/2" }])
+    check("steamcache", sw.results.length === 2, "page 1 shown")
+    sw._gotPage([{ id: "3", previewUrl: "https://a/3" }])
+    check("steamcache", sw.results.length === 1 && sw.results[0].id === "3", "a fresh page 1 replaces the cached one")
+    sw.currentPage = 2
+    sw._gotPage([{ id: "4", previewUrl: "https://a/4" }])
+    check("steamcache", sw.results.length === 2 && sw.results[1].id === "4", "page 2 appends")
+    var c = sw._cachedPage()
+    check("steamcache", !!c && c.items.length === 1 && c.items[0].id === "3" && c.lastPage === 5,
+          "page 1 cached with lastPage")
+    sw.sorting = "toprated"
+    check("steamcache", sw._cachedPage() === null, "other filters have their own entry")
+
+    var sw2 = mk()
+    sw2._thumbsOff = true
+    sw2._pageCachePath = file
+    sw2.sorting = "new"
+    var c2 = sw2._cachedPage()
+    check("steamcache", !!c2 && c2.items.length === 1 && c2.items[0].id === "3", "cache survives a restart")
+  }
+
   function testTagPillFlow(tf) {
     if (!tf) return
     tf.retagging = false
@@ -684,6 +729,7 @@ ShellRoot {
     testSteam(comp("wallpaper/SteamWorkshopService.qml", { weDir: "/tmp/we" }))
     testSupersede(comp("wallpaper/WallhavenService.qml", { wallpaperDir: "/tmp/wp" }), "wallhaven")
     testSupersede(comp("wallpaper/SteamWorkshopService.qml", { weDir: "/tmp/we" }), "steam")
+    testSteamCache(function() { return comp("wallpaper/SteamWorkshopService.qml", { weDir: "/tmp/we", _thumbsOff: true }) })
     testSelector(comp("wallpaper/WallpaperSelectorService.qml", {
       scriptsDir: "/tmp", homeDir: "/tmp", wallpaperDir: "/tmp/wp", videoDir: "/tmp/vid",
       cacheBaseDir: "/tmp/cache", weDir: "/tmp/we", weAssetsDir: "/tmp/wea", showing: false

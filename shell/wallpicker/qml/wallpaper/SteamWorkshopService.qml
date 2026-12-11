@@ -178,7 +178,18 @@ QtObject {
     currentPage = page || 1
     loading = true
     errorText = ""
-    if (currentPage === 1) { results = []; resultsUpdated() }
+    if (currentPage === 1) {
+      results = []
+      resultsUpdated()
+      // the last answer for these filters shows at once; the fresh one replaces it
+      var cached = _cachedPage()
+      if (cached) {
+        results = cached.items
+        lastPage = cached.lastPage
+        resultsUpdated()
+        _requestThumbs(cached.items)
+      }
+    }
 
     if (Config.steamBackend === "steam") {
       var sortKey = sorting === "trend" ? "trend"
@@ -224,9 +235,8 @@ QtObject {
             creator: it.creator || ""
           }
         })
-        swService.results = swService.results.concat(mapped)
-        swService.lastPage = mapped.length >= swService.numPerPage ? currentPage + 1 : currentPage
-        swService.resultsUpdated()
+        swService.lastPage = mapped.length >= swService.numPerPage ? swService.currentPage + 1 : swService.currentPage
+        swService._gotPage(mapped)
       })
       return
     }
@@ -313,7 +323,6 @@ QtObject {
       swService.loading = false
       if (exitCode !== 0) {
         swService.errorText = "Network error (curl exit " + exitCode + ")"
-        swService.results = []
         swService.resultsUpdated()
         return
       }
@@ -355,15 +364,112 @@ QtObject {
           }
         })
 
-        swService.results = swService.results.concat(newItems)
         swService.lastPage = Math.max(1, Math.ceil(total / swService.numPerPage))
         swService.errorText = ""
+        swService._gotPage(newItems)
       } catch (e) {
         swService.errorText = "Parse error: " + e.message
-        swService.results = []
+        swService.resultsUpdated()
       }
-      swService.resultsUpdated()
       swService.scanLocalDirs()
+    }
+  }
+
+  // A fresh page: page 1 replaces whatever (cached) page was showing and is kept on disk.
+  function _gotPage(items) {
+    if (currentPage === 1) {
+      results = items
+      _storePage(items)
+    } else {
+      results = results.concat(items)
+    }
+    resultsUpdated()
+    _requestThumbs(items)
+  }
+
+  // ── first page per filter set, kept on disk ──
+  // The picker starts fresh on every open, so without this each open waited for Steam first.
+  property string _pageCachePath: Config.cacheDir + "/wallpaper/steam-browse.json"
+  property var _pageCache: null
+  property var _pageCacheFile: FileView { path: swService._pageCachePath; blockLoading: true }
+
+  function _pageKey() {
+    return JSON.stringify([Config.steamBackend, query, sorting, trendDays, requiredType, requiredTag,
+                           requiredResolution, nsfwEnabled])
+  }
+  function _loadPageCache() {
+    if (_pageCache) return _pageCache
+    try { _pageCache = JSON.parse(_pageCacheFile.text() || "{}") } catch (e) { _pageCache = {} }
+    if (typeof _pageCache !== "object" || !_pageCache) _pageCache = {}
+    return _pageCache
+  }
+  function _cachedPage() {
+    var e = _loadPageCache()[_pageKey()]
+    return (e && e.items && e.items.length) ? e : null
+  }
+  function _storePage(items) {
+    if (!items.length) return
+    var cache = _loadPageCache()
+    cache[_pageKey()] = { items: items, lastPage: lastPage, ts: Date.now() }
+    var keys = Object.keys(cache).sort(function(a, b) { return cache[b].ts - cache[a].ts })
+    for (var i = 12; i < keys.length; i++) delete cache[keys[i]]
+    _pageCacheFile.setText(JSON.stringify(cache))
+  }
+
+  // ── thumbnails: first frame, 480 px, on disk (scripts/steam-thumbs) ──
+  // Previews are full-size JPEGs and ~1 MB animated GIFs; the grid shows the small copy.
+  property var thumbs: ({})          // previewUrl -> local path ("" = could not be made)
+  property bool _thumbsOff: false    // helper missing or gone: load the previews directly
+  property var _thumbsPending: ({})
+  property string _thumbsQueued: ""
+
+  // Image source for a preview: the local thumbnail, "" while it is being made.
+  function thumbSource(url) {
+    if (!url) return ""
+    var p = thumbs[url]
+    if (p) return "file://" + p
+    if (p === "" || _thumbsOff) return url
+    return ""
+  }
+
+  function _requestThumbs(items) {
+    if (_thumbsOff) return
+    var lines = ""
+    for (var i = 0; i < items.length; i++) {
+      var u = items[i].previewUrl
+      if (u && thumbs[u] === undefined) lines += u + "\n"
+    }
+    if (!lines) return
+    if (_thumbProc.running) _thumbProc.write(lines)
+    else { _thumbsQueued += lines; _thumbProc.running = true }
+  }
+
+  function _thumbReady(line) {
+    var tab = line.indexOf("\t")
+    if (tab < 0) return
+    _thumbsPending[line.substring(0, tab)] = line.substring(tab + 1)
+    Qt.callLater(_commitThumbs)
+  }
+  function _commitThumbs() {
+    var keys = Object.keys(_thumbsPending)
+    if (!keys.length) return
+    var next = Object.assign({}, thumbs)
+    for (var i = 0; i < keys.length; i++) next[keys[i]] = _thumbsPending[keys[i]]
+    _thumbsPending = ({})
+    thumbs = next
+  }
+
+  property var _thumbProc: Process {
+    command: [Config.installDir + "/scripts/steam-thumbs", Config.cacheDir + "/wallpaper/steam-thumbs"]
+    stdinEnabled: true
+    stdout: SplitParser { onRead: data => swService._thumbReady(data) }
+    onStarted: {
+      if (swService._thumbsQueued) swService._thumbProc.write(swService._thumbsQueued)
+      swService._thumbsQueued = ""
+    }
+    onExited: function(exitCode, exitStatus) {
+      console.log("[SteamWorkshopService] steam-thumbs exited (" + exitCode + "), loading previews directly")
+      swService._thumbsOff = true
     }
   }
 }

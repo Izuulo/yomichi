@@ -20,7 +20,8 @@ ShellRoot {
   MatugenColors { id: mc; filePath: Config.resolvePath(Config.minimalUi.colorsFile) }
 
   WallhavenService { id: wh; wallpaperDir: Config.wallpaperDir; apiKey: "" }
-  SteamWorkshopService { id: sw; weDir: Config.weDir; apiKey: "" }
+  // SKWD_PREVIEW_STEAM_KEY: preview the Steam sheet with real results (the copied config has its keys blanked)
+  SteamWorkshopService { id: sw; weDir: Config.weDir; apiKey: Quickshell.env("SKWD_PREVIEW_STEAM_KEY") || "" }
 
   property bool started: false
   readonly property var whRef: wh
