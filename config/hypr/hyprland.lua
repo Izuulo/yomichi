@@ -373,6 +373,9 @@ hl.layer_rule({ match = { namespace = "quickshell-spotlight-dim" }, no_anim = tr
 hl.layer_rule({ match = { namespace = "quickshell-spotlight-backdrop" }, blur = true, ignore_alpha = 0, no_anim = true })  -- Spotlight backdrop with blur on (Settings)
 hl.layer_rule({ match = { namespace = "edgebounce" }, no_anim = true })            -- Ctrl+Super+arrow edge bounce animates itself
 hl.layer_rule({ match = { namespace = "skwd-wall.*" }, no_anim = true })           -- skwd-wall minimal picker animates itself (popin spring looked like a shake)
+hl.layer_rule({ match = { namespace = "quickshell:wallfx" }, no_anim = true })      -- wallfx transition fades itself (a popin zoomed the whole wallpaper)
+hl.layer_rule({ match = { namespace = "skwd-paper.*" }, no_anim = true })           -- video player: a closing one slid out over the transition
+hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true })  -- Engine scene renderer: the same
 
 ---------------------------------------------------------------------------
 -- Keybinds (mostly the same as Caelestia's, so muscle memory carries over)
