@@ -16,7 +16,7 @@ ShellRoot {
     readonly property string fakePam: Quickshell.env("QS_LOCK_PAM") ?? ""
     readonly property string dataDir: Quickshell.env("QS_GREETER_DATA") ?? "/var/lib/qs-greeter"
     readonly property string user: Quickshell.env("QS_GREETER_USER") ?? "@GREETER_USER@"  // sync.sh fills in the user
-    // yomichi-session runs Hyprland in a loop so `dots switch` can swap profiles without a logout (bin/yomichi-session).
+    // kigae-session runs Hyprland in a loop so `kigae switch` can swap profiles without a logout (github.com/Izuulo/kigae).
     // Plain start-hyprland when it isn't installed. One path, no arguments: greetd joins the command with spaces (user-session.sh).
     // safeMode: the last login ended within 10 s (this greeter started right after launching it), so this one starts
     // plain Hyprland instead of looping back here silently. tests/greeter.test.sh checks this line.

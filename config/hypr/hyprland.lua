@@ -131,7 +131,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
     hl.exec_cmd("hyprctl setcursor WhiteSur-cursors 24")
-    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/dots splash in")   -- "Welcome to yomichi" until the bar is up, only right after `dots switch`
+    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/kigae splash in")   -- "Welcome to yomichi" until the bar is up, only right after `kigae switch`
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("sleep 0.5 && " .. scripts .. "wallpaper.sh --restore")
     hl.exec_cmd(scripts .. "skwd-colors.py")   -- skwd-wall picks a wallpaper -> matugen re-colours everything
@@ -363,7 +363,7 @@ hl.layer_rule({ match = { namespace = "menubar" }, blur = true, ignore_alpha = 0
 hl.layer_rule({ match = { namespace = "menubar-dev" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- menubar test copy (tests/dev.sh)
 hl.layer_rule({ match = { namespace = "menubar-edit" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- menubar edit mode: the settings panel gets Spotlight's blur (the 0.28 dim stays unblurred)
 hl.layer_rule({ match = { namespace = "menubar-dev-edit" }, blur = true, ignore_alpha = 0.3, no_anim = true })   -- the same for the test copy
-hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })   -- dots switch overlay: kitty-like glass over the wallpaper
+hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })   -- kigae switch overlay: kitty-like glass over the wallpaper
 hl.layer_rule({ match = { namespace = "menubar-notify" }, blur = true, ignore_alpha = 0.3 })   -- menubar notification popups
 hl.layer_rule({ match = { namespace = "notifications" }, animation = "slide right", blur = true, ignore_alpha = 0.3 })   -- mako
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" })       -- slurp
@@ -383,7 +383,7 @@ hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true 
 local function bind(keys, action, flags) hl.bind(keys, action, flags) end
 local exec = hl.dsp.exec_cmd
 
--- Shared with every dots profile (Caelestia too): apps, Spotlight, windows, workspaces, screenshots, media.
+-- Shared with every kigae profile (Caelestia too): apps, Spotlight, windows, workspaces, screenshots, media.
 -- Below: what only yomichi has (its theme, session keys, Mission Control, linked monitors, peek, wallpapers, ...).
 -- KDE muscle memory: Ctrl+Super+Left/Right = previous/next workspace on this monitor (binds in binds-shared.lua).
 -- No wrap-around: at the first/last workspace the screen does a small macOS-style bounce instead
@@ -419,7 +419,7 @@ bind("SUPER + SHIFT + T", exec(os.getenv("HOME") .. "/.local/bin/theme-mode togg
 bind("SUPER + L",          exec(scripts .. "lock.sh"))   -- Quickshell lock screen, hyprlock as fallback
 bind("CTRL + ALT + Delete", exec(scripts .. "powermenu.sh"))   -- power menu
 bind("SUPER + SHIFT + L",  exec("systemctl suspend"))   -- suspend
-bind("SUPER + CTRL + ALT + T", exec(os.getenv("HOME") .. "/.local/bin/dots switch tsukiyo"))   -- switch back to tsukiyo, the base desktop (dots; Super+Ctrl+Alt+Y there comes here)
+bind("SUPER + CTRL + ALT + T", exec(os.getenv("HOME") .. "/.local/bin/kigae switch tsukiyo"))   -- switch back to tsukiyo, the base desktop (kigae; Super+Ctrl+Alt+Y there comes here)
 
 -- ## Workspaces
 bind("SUPER + TAB", hl.dsp.global("quickshell:overview"))   -- Mission Control (qs -c overview daemon; scripts/overview.sh starts it by hand)
