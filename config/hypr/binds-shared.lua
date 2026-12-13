@@ -1,4 +1,4 @@
--- Keybinds every desktop profile shares: yomichi's hyprland.lua and Caelestia's hypr-user.lua (dots) both run
+-- Keybinds every desktop profile shares: yomichi's hyprland.lua and Caelestia's hypr-user.lua (kigae profiles) both run
 --   dofile(<yomichi hypr dir> .. "/binds-shared.lua")(opts)
 -- Spotlight's guide (Ctrl+/) reads this file too, so every bind keeps a `-- ## <Group>` header above it and a
 -- trailing `-- what it does` comment.

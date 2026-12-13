@@ -95,6 +95,10 @@ lines and `MAIN`/`SIDE`); on a laptop, set `SIDE` to nil. skwd-wall wants API ke
 **First steps.** Log out and back in, then press <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>W</kbd>. The colour files are
 generated from the wallpaper and are not in the repo, so a fresh clone has none until you pick one.
 
+**Next to another desktop.** The desktop switcher that used to live here (`dots`) moved to
+[kigae](https://github.com/Izuulo/kigae). yomichi is a kigae profile (`kigae.profile`): `kigae add ~/yomichi`, then
+`kigae switch yomichi`; <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>T</kbd> switches back to tsukiyo.
+
 ## Update
 
 ```sh
