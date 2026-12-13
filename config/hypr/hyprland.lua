@@ -419,7 +419,7 @@ bind("SUPER + SHIFT + T", exec(os.getenv("HOME") .. "/.local/bin/theme-mode togg
 bind("SUPER + L",          exec(scripts .. "lock.sh"))   -- Quickshell lock screen, hyprlock as fallback
 bind("CTRL + ALT + Delete", exec(scripts .. "powermenu.sh"))   -- power menu
 bind("SUPER + SHIFT + L",  exec("systemctl suspend"))   -- suspend
-bind("SUPER + CTRL + ALT + C", exec(os.getenv("HOME") .. "/.local/bin/dots switch caelestia"))   -- switch to the Caelestia desktop (dots; Super+Ctrl+Alt+Y there comes back)
+bind("SUPER + CTRL + ALT + T", exec(os.getenv("HOME") .. "/.local/bin/dots switch tsukiyo"))   -- switch back to tsukiyo, the base desktop (dots; Super+Ctrl+Alt+Y there comes here)
 
 -- ## Workspaces
 bind("SUPER + TAB", hl.dsp.global("quickshell:overview"))   -- Mission Control (qs -c overview daemon; scripts/overview.sh starts it by hand)
